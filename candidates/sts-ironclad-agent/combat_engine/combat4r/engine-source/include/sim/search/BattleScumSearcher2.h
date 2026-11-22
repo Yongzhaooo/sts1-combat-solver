@@ -108,7 +108,6 @@ namespace sts::search {
         // Reused only by this searcher's sequential rollouts. No node or state
         // references escape; preserve enumeration and random-draw order.
         RolloutNode rolloutNode;
-        std::vector<int> rolloutPreferred;
         // At most 32 complete first-action states within one search() call.
         // Includes rule state and RNG; no approximate state merging.
         std::vector<std::unique_ptr<const BattleContext>> prefixStates;

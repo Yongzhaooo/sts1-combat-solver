@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <iterator>
 
-#include "combat/BattleContext.h"
+#include "combat/HandPlayRules.h"
 
 using namespace sts;
 
@@ -245,77 +245,18 @@ bool CardInstance::canUseOnAnyTarget(const BattleContext &bc) const {
     }
 }
 
+bool HandPlayRules::passesPileCheck(CardId id, const BattleContext &bc) {
+    if (id == CardId::CLASH) return canUseClash(bc);
+    const auto needed = id == CardId::SECRET_TECHNIQUE ? CardType::SKILL : CardType::ATTACK;
+    return std::any_of(bc.cards.drawPile.begin(), bc.cards.drawPile.end(),
+                       [needed](const auto &card) { return card.getType() == needed; });
+}
+
 bool CardInstance::canUse(const BattleContext &bc, int target, const bool inAutoplay) const {
-    // Energy rejection is independent of targets and card-specific conditions.
-    if (!inAutoplay && bc.player.energy < costForTurn && !isFreeToPlay(bc)) {
-        return false;
-    }
-    // A pending Awakened One rebirth keeps combat alive with no target (-1).
-    // Validate the index before looking into the monster array.
-    if (this->requiresTarget() && (target < 0 || target >= bc.monsters.monsterCount ||
-            bc.monsters.areMonstersBasicallyDead() || !bc.monsters.arr[target].isTargetable())) {
-        return false;
-    }
-
-    // this is handled elsewhere now
-//    if (purgeOnUse) {
-//        return true;
-//    }
-
-
-    // todo grand finale, signature move, reflex, deus ex machina, tactician
-    switch (getType()) {
-        case CardType::ATTACK:
-            if (bc.player.hasStatus<PS::ENTANGLED>()) {
-                return false;
-            }
-            if (getId() == CardId::CLASH && !canUseClash(bc)) {
-                return false;
-            }
-            break;
-
-        case CardType::SKILL:
-            if (id == CardId::SECRET_TECHNIQUE) {
-                const bool haveSkill = std::find_if(
-                        bc.cards.drawPile.begin(),
-                        bc.cards.drawPile.end(),
-                        [](const auto &c) { return c.getType() == CardType::SKILL; })
-                                != bc.cards.drawPile.end(); // todo maybe speed up
-                if (!haveSkill) {
-                    return false;
-                }
-            } else if (id == CardId::SECRET_WEAPON) {
-                const bool haveAttack = std::find_if(
-                        bc.cards.drawPile.begin(),
-                        bc.cards.drawPile.end(),
-                        [](const auto &c) { return c.getType() == CardType::ATTACK; })
-                                       != bc.cards.drawPile.end(); // todo maybe speed up
-                if (!haveAttack) {
-                    return false;
-                }
-            }
-            break;
-
-        case CardType::CURSE:
-            if (!bc.player.hasRelic<RelicId::BLUE_CANDLE>()) {
-                return false;
-            }
-            break;
-
-        case CardType::STATUS:
-            if (!bc.player.hasRelic<RelicId::MEDICAL_KIT>() && id != CardId::SLIMED) {
-                return false;
-            }
-            break;
-
-        case CardType::INVALID:
-            return false;
-
-        default:
-            break;
-    }
-
-    return true;
+    const auto flags = HandPlayRules::flagsFor(*this);
+    if (HandPlayRules::needsTarget(flags) && (target < 0 || target >= bc.monsters.monsterCount ||
+            bc.monsters.areMonstersBasicallyDead() || !bc.monsters.arr[target].isTargetable())) return false;
+    return HandPlayRules(bc.player).allows(*this, flags, bc, inAutoplay);
 }
 
 namespace sts {

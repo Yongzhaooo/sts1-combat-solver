@@ -49,10 +49,6 @@ assert source.count(victory)==1
 source=source.replace(victory,'''    // Terminal fight: survival dominates; among wins prefer fewer turns only (and High Focus mode's Focus).
     if (overlayHeartFight()) return 100000000.0 - 1000.0 * bc.turn + overlayFocusValue(bc);
 '''+victory,1)
-# Potion branches search in parallel threads; this debug counter is the only shared write.
-counter='std::int64_t simulationIdx = 0;'
-assert source.count(counter)==1,'upstream debug counter changed'
-source=source.replace(counter,'thread_local '+counter,1)
 # Tick every 1024 simulations: live counts for the panel and prompt cancellation.
 loop='''    for (std::int64_t simCount = 0; simCount < simulations; ++simCount) {
         step();'''
