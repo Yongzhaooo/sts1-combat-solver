@@ -16,15 +16,19 @@ Action Actions::SetState(InputState state) {
     }};
 }
 
-Action Actions::AttackEnemy(int idx, int damage, DamageType type) {
-    return {[=] (BattleContext &bc) {
-        if (bc.monsters.arr[idx].isDeadOrEscaped()) {
-            return;
-        }
+template <DamageType type>
+static void attackEnemy(BattleContext &bc, int idx, int damage) {
+    if (bc.monsters.arr[idx].isDeadOrEscaped()) {
+        return;
+    }
 
-        bc.monsters.arr[idx].attacked(bc, damage, type);
-        bc.checkCombat();
-    }};
+    bc.monsters.arr[idx].attacked(bc, damage, type);
+    bc.checkCombat();
+}
+
+Action Actions::AttackEnemy(int idx, int damage, DamageType type) {
+    return {type == DamageType::THORNS ? &attackEnemy<DamageType::THORNS> : &attackEnemy<DamageType::NORMAL>,
+            idx, damage};
 }
 
 Action Actions::RipAndTearAction(int damage, int times) {
@@ -129,14 +133,14 @@ Action Actions::AttackAllEnemy(DamageMatrix damageMatrix) {
 }
 
 Action Actions::DamageEnemy(int idx, int damage) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int idx, int damage) {
         if (bc.monsters.arr[idx].isDeadOrEscaped()) {
             return;
         }
 
         bc.monsters.arr[idx].damage(bc, damage);
         bc.checkCombat();
-    }};
+    }, idx, damage};
 }
 
 Action Actions::DamageAllEnemy(int damage) { // todo this is probably broken
@@ -153,17 +157,17 @@ Action Actions::DamageAllEnemy(int damage) { // todo this is probably broken
 }
 
 Action Actions::AttackPlayer(int idx, int damage) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int idx, int damage) {
         // DamageAction cancels remaining hits when retaliation kills its owner.
         if (!bc.monsters.arr[idx].isAlive()) return;
         bc.player.attacked(bc, idx, damage);
-    }, false};
+    }, idx, damage, false};
 }
 
 Action Actions::DamagePlayer(int damage, bool selfDamage) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int damage, int selfDamage) {
         bc.player.damage(bc, damage, selfDamage);
-    }, false};
+    }, damage, selfDamage, false};
 }
 
 Action Actions::VampireAttack(int damage) {
@@ -178,21 +182,21 @@ Action Actions::VampireAttack(int damage) {
 }
 
 Action Actions::PlayerLoseHp(int hp, bool selfDamage) { // TODO this doesn't take into account intangible or relics
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int hp, int selfDamage) {
         bc.player.loseHp(bc, hp, selfDamage);
-    }, false};
+    }, hp, selfDamage, false};
 }
 
 Action Actions::HealPlayer(int amount) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int amount, int) {
         bc.player.heal(bc, amount);
-    }, false};
+    }, amount, 0, false};
 }
 
 Action Actions::MonsterGainBlock(int idx, int amount) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int idx, int amount) {
         bc.monsters.arr[idx].addBlock(amount);
-    }};
+    }, idx, amount};
 }
 
 Action Actions::SetMove(int monsterIdx, MonsterMoveId move) {
@@ -200,10 +204,10 @@ Action Actions::SetMove(int monsterIdx, MonsterMoveId move) {
 }
 
 Action Actions::RollMove(int monsterIdx) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int monsterIdx, int) {
         Monster &m = bc.monsters.arr[monsterIdx];
         m.rollMove(bc);
-    }};
+    }, monsterIdx, 0};
 }
 
 Action Actions::ReactiveRollMove() {
@@ -219,9 +223,9 @@ Action Actions::ReactiveRollMove() {
 }
 
 Action Actions::NoOpRollMove() {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.noOpRollMove();
-    }};
+    }, 0, 0};
 }
 
 Action Actions::ChangeStance(Stance stance) {
@@ -267,15 +271,15 @@ Action Actions::GainMantra(int amount) {
 }
 
 Action Actions::GainEnergy(int amount) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int amount, int) {
         bc.player.gainEnergy(amount);
-    }};
+    }, amount, 0};
 }
 
 Action Actions::GainBlock(int amount) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int amount, int) {
         bc.player.gainBlock(bc, amount);
-    }, false};
+    }, amount, 0, false};
 }
 //
 //Action Actions::GainBlockFromCard(int amount) {
@@ -287,13 +291,13 @@ Action Actions::GainBlock(int amount) {
 //}
 
 Action Actions::DrawCards(int amount) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int amount, int) {
         bc.drawCards(amount);
-    }};
+    }, amount, 0};
 }
 
 Action Actions::EmptyDeckShuffle() {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         java::Collections::shuffle(
                 bc.cards.discardPile.begin(),
                 bc.cards.discardPile.end(),
@@ -301,7 +305,7 @@ Action Actions::EmptyDeckShuffle() {
         );
 
         bc.cards.moveDiscardPileIntoToDrawPile();
-    }};
+    }, 0, 0};
 }
 
 Action Actions::ShuffleDrawPile() {
@@ -414,27 +418,27 @@ Action Actions::DiscardNoTriggerCard() {
 }
 
 Action Actions::ClearCardQueue() {
-    return {[](BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.cardQueue.clear();
-    }};
+    }, 0, 0};
 }
 
 Action Actions::DiscardAtEndOfTurn() {
-    return {[] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.discardAtEndOfTurn();
-    }};
+    }, 0, 0};
 }
 
 Action Actions::DiscardAtEndOfTurnHelper() {
-    return {[] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.discardAtEndOfTurnHelper();
-    }};
+    }, 0, 0};
 }
 
 Action Actions::RestoreRetainedCards(int count) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int count, int) {
         bc.restoreRetainedCards(count);
-    }};
+    }, count, 0};
 }
 
 Action Actions::UnnamedEndOfTurnAction() {
@@ -443,19 +447,19 @@ Action Actions::UnnamedEndOfTurnAction() {
     //        this.turnHasEnded = true;
     //        playerHpLastTurn = AbstractDungeon.player.currentHealth;
 
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.turnHasEnded = true;
         if (!bc.skipMonsterTurn) {
             bc.addToBot(Actions::MonsterStartTurnAction());
             bc.monsterTurnIdx = 0; // monstergroup preincrements this
         }
-    }};
+    }, 0, 0};
 }
 
 Action Actions::MonsterStartTurnAction() {
-    return {[] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.monsters.applyPreTurnLogic(bc);
-    }};
+    }, 0, 0};
 }
 
 namespace {
@@ -857,15 +861,13 @@ Action Actions::EvokeOrbAction(int orbIdx, int times) {
 }
 
 Action Actions::ExhaustTopCardInHand() {
-    return {[=] (BattleContext &bc) {
-        bc.exhaustTopCardInHand();
-    }};
+    return {[](BattleContext &bc, int, int) { bc.exhaustTopCardInHand(); }, 0, 0};
 }
 
 Action Actions::ExhaustSpecificCardInHand(int idx, std::int16_t uniqueId) {
-    return {[=] (BattleContext &bc) {
-        bc.exhaustSpecificCardInHand(idx, uniqueId);
-    }};
+    return {[](BattleContext &bc, int idx, int id) {
+        bc.exhaustSpecificCardInHand(idx, static_cast<std::int16_t>(id));
+    }, idx, uniqueId};
 }
 
 Action Actions::DamageRandomEnemy(int damage) {
@@ -880,7 +882,7 @@ Action Actions::DamageRandomEnemy(int damage) {
 }
 
 Action Actions::ExhaustRandomCardInHand(int count, bool anyNumber) {
-    return {[=] (BattleContext &bc) {
+    return {[](BattleContext &bc, int count, int anyNumber) {
         // ExhaustAction skips random selection when every remaining card must be
         // exhausted and anyNumber is false. True Grit uses that form; Fiend Fire
         // uses anyNumber=true and still consumes cardRandomRng for a one-card hand.
@@ -903,7 +905,7 @@ Action Actions::ExhaustRandomCardInHand(int count, bool anyNumber) {
             bc.cards.removeFromHandAtIdx(idx);
             bc.triggerAndMoveToExhaustPile(c);
         }
-    }};
+    }, count, anyNumber};
 }
 
 Action Actions::MadnessAction() {
@@ -1084,9 +1086,9 @@ Action Actions::SpireShieldDebuff() {
 
 
 Action Actions::OnAfterCardUsed() {
-    return {[] (BattleContext &bc) {
+    return {[](BattleContext &bc, int, int) {
         bc.onAfterUseCard();
-    }, false};
+    }, 0, 0, false};
 }
 
 Action Actions::PutRandomCardsInDrawPile(CardType type, int count) {

@@ -52,7 +52,7 @@ namespace sts {
         static constexpr int ACTION_EXECUTION_LIMIT = 1000000;
 
         // begin for debugging purposes
-        inline static int sum = 0; // for preventing optimization in benchmarks
+        inline static std::uint64_t sum = 0; // for preventing optimization in benchmarks
         bool haveUsedDiscoveryAction = false;
         // Replay profile: DiscoveryAction regenerates choices on animation updates.
         // Exact RNG parity assumes this fixed frame interval throughout the action.
@@ -90,7 +90,7 @@ namespace sts {
         bool turnHasEnded = false;
         bool skipMonsterTurn = false;
 
-        ActionQueue<50> actionQueue;
+        ActionQueue<16> actionQueue;
         CardQueue cardQueue;
 
         int potionCount = 0;
@@ -250,38 +250,38 @@ namespace sts {
 
     template <PlayerStatus s>
     Action Actions::BuffPlayer(int amount) {
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int amount, int) {
             bc.player.buff<s>(amount);
-        }};
+        }, amount, 0};
     }
 
     template <PlayerStatus s>
     Action Actions::DebuffPlayer(int amount, bool isSourceMonster) {
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int amount, int isSourceMonster) {
             bc.player.debuff<s>(amount, isSourceMonster);
-        }};
+        }, amount, isSourceMonster};
     }
 
     template<PlayerStatus s>
     Action Actions::DecrementStatus(int amount) {
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int amount, int) {
             bc.player.decrementStatus<s>(amount);
-        }};
+        }, amount, 0};
     }
 
     template <PlayerStatus s>
     Action Actions::RemoveStatus() {
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int, int) {
             bc.player.setHasStatus<s>(false);
-        }};
+        }, 0, 0};
     }
 
     template<MonsterStatus s>
     Action Actions::BuffEnemy(int idx, int amount) {
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int idx, int amount) {
             // todo check if alive?
             bc.monsters.arr[idx].buff<s>(amount);
-        }};
+        }, idx, amount};
     }
 
     template <MonsterStatus s>
@@ -296,13 +296,13 @@ namespace sts {
         // todo this should just add all to bot immediately, not be called first
         // ^^ never mind i think adding to top is a workaround here
 
-        return {[=] (BattleContext &bc) {
+        return {[](BattleContext &bc, int amount, int isSourceMonster) {
             for (int i = bc.monsters.monsterCount-1; i >= 0; --i) {
                 if (bc.monsters.arr[i].isTargetable()) {
                     bc.addToTop(Actions::DebuffEnemy<s>(i, amount, isSourceMonster));
                 }
             }
-        }};
+        }, amount, isSourceMonster};
     }
 
     template <MonsterStatus s>
