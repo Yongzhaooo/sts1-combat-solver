@@ -112,12 +112,15 @@ void search::BattleScumSearcher2::search(int64_t simulations) {
             s.prefixStates.resize(32);
             s.deeperPrefixStates.clear();
             s.deeperPrefixStates.resize(256);
+            s.pathSnapshots.clear();
+            s.pathSnapshots.resize(4096);
             s.prefixCaching = true;
         }
         ~PrefixScope() {
             searcher.prefixCaching = false;
             searcher.prefixStates.clear();
             searcher.deeperPrefixStates.clear();
+            searcher.pathSnapshots.clear();
         }
     } prefixScope(*this);
 
@@ -171,39 +174,64 @@ void search::BattleScumSearcher2::step() {
         return;
     }
 
-    constexpr std::size_t checkpointDepth = 2;
-    PrefixSnapshot *checkpoint = nullptr;
-    const Node *checkpointNode = nullptr;
-    if (prefixCaching && actionStack.size() >= checkpointDepth) {
-        checkpointNode = searchStack[checkpointDepth];
-        const auto address = reinterpret_cast<std::uintptr_t>(checkpointNode);
-        checkpoint = &deeperPrefixStates[((address >> 4) ^ (address >> 13)) & 255];
-    }
+    // Reconstruct the leaf from an exact snapshot of its own ancestor. Node
+    // addresses are stable for this search call. Collisions only cause replay.
+    const auto slotFor = [](const Node *node, std::size_t mask) {
+        const auto address = reinterpret_cast<std::uintptr_t>(node);
+        return ((address >> 4) ^ (address >> 13)) & mask;
+    };
     std::size_t skipped = 0;
-    BattleContext state = [&]() {
-        if (checkpoint && checkpoint->node == checkpointNode) {
-            skipped = checkpointDepth;
-            return BattleContext(*checkpoint->state);
+    const BattleContext *start = rootState.get();
+    PrefixSnapshot *saveSlot = nullptr;
+    std::size_t saveDepth = 0;
+    if (prefixCaching && actionStack.size() >= 2) {
+        // At most one new snapshot per simulation. Do not admit deep prefixes
+        // that have seen little reuse; their descendants are cheap to replay.
+        for (std::size_t d = actionStack.size() / 3 * 3; d >= 3; d -= 3) {
+            const auto *node = searchStack[d];
+            auto &slot = pathSnapshots[slotFor(node, pathSnapshots.size() - 1)];
+            if (slot.node == node) {
+                skipped = d;
+                start = slot.state.get();
+                break;
+            }
+            if (!saveSlot && node->simulationCount >= 4) {
+                saveDepth = d;
+                saveSlot = &slot;
+            }
         }
-        if (!prefixCaching || firstEdge < 0 || firstEdge >= 32)
-            return BattleContext(*rootState);
+        if (!skipped) {
+            const auto *node = searchStack[2];
+            auto &slot = deeperPrefixStates[slotFor(node, deeperPrefixStates.size() - 1)];
+            if (slot.node == node) {
+                skipped = 2;
+                start = slot.state.get();
+            } else if (!saveSlot) {
+                saveDepth = 2;
+                saveSlot = &slot;
+            }
+        }
+    }
+    if (!skipped && prefixCaching && firstEdge >= 0 && firstEdge < 32) {
         auto &cached = prefixStates[firstEdge];
         if (!cached) {
             auto next = std::make_unique<BattleContext>(*rootState);
-            actionStack.front().execute(*next);
+            actionStack.front().executeEnumerated(*next);
             cached = std::move(next);
         }
         skipped = 1;
-        return BattleContext(*cached);
-    }();
-    if (checkpoint && skipped < checkpointDepth) {
-        for (; skipped < checkpointDepth; ++skipped) actionStack[skipped].execute(state);
-        // Allocate the complete snapshot before publishing its identity.
-        auto snapshot = std::make_unique<BattleContext>(state);
-        checkpoint->state = std::move(snapshot);
-        checkpoint->node = checkpointNode;
+        start = cached.get();
     }
-    for (std::size_t i=skipped; i<actionStack.size(); ++i) actionStack[i].execute(state);
+    auto &state = simulationState;
+    state = *start;
+    if (saveSlot) {
+        for (; skipped < saveDepth; ++skipped) actionStack[skipped].executeEnumerated(state);
+        saveSlot->node = nullptr;
+        if (saveSlot->state) *saveSlot->state = state;
+        else saveSlot->state = std::make_unique<BattleContext>(state);
+        saveSlot->node = searchStack[saveDepth];
+    }
+    for (; skipped < actionStack.size(); ++skipped) actionStack[skipped].executeEnumerated(state);
     if (isTerminalState(state)) {
         updateFromPlayout(searchStack, actionStack, state);
         return;
@@ -212,7 +240,7 @@ void search::BattleScumSearcher2::step() {
     enumerateActionsForNode(leaf, state);
     if (nn_prior::config().enabled && leaf.edges.size() > 1) nnOrderEdges(leaf, state);
     auto &edge = leaf.edges[selectFirstActionForLeafNode(leaf)];
-    edge.action.execute(state);
+    edge.action.executeEnumerated(state);
     actionStack.push_back(edge.action);
     searchStack.push_back(&edge.node);
     playoutRandom(state, actionStack);
@@ -432,7 +460,7 @@ void search::BattleScumSearcher2::playoutRandom(BattleContext &state, std::vecto
         const auto action = tempNode.edges[selectedIdx].action;
 //        action.printDesc(std::cout, state) << std::endl;
         actionStack.push_back(action);
-        action.execute(state);
+        action.executeEnumerated(state);
 
         tempNode.edges.clear();
     }

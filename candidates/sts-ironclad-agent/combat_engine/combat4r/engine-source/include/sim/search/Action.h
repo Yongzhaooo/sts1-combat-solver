@@ -29,27 +29,27 @@ namespace sts::search {
         END_TURN,
     };
 
-    // couldn't make a union work in only 32 bits
+    // The recorded action packs the type, target and source into 3, 13 and 16 bits.
     struct Action {
-//        ActionType actionType;
-//        int idx1;
-//        int idx2;
         std::uint32_t bits = -1;
 
         Action() = default;
-        Action(std::uint32_t bits);
-        Action(ActionType actionType);
-        Action(ActionType actionType, int idx1);
-        Action(ActionType actionType, int idx1, int idx2);
+        constexpr Action(std::uint32_t bits) : bits(bits) {}
+        constexpr Action(ActionType type) : Action(type, 0, 0) {}
+        constexpr Action(ActionType type, int source) : Action(type, source, 0) {}
+        constexpr Action(ActionType type, int source, int target)
+            : bits((static_cast<std::uint32_t>(type) << 29) |
+                   ((static_cast<std::uint32_t>(target) & 0x1FFFu) << 16) |
+                   (static_cast<std::uint32_t>(source) & 0xFFFFu)) {}
 
-        bool operator==(const Action &rhs) const;
-        bool operator!=(const Action &rhs) const;
+        constexpr bool operator==(const Action &rhs) const { return bits == rhs.bits; }
+        constexpr bool operator!=(const Action &rhs) const { return bits != rhs.bits; }
 
-        [[nodiscard]] ActionType getActionType() const;
-        [[nodiscard]] int getSourceIdx() const; // for card/potion actions
-        [[nodiscard]] int getTargetIdx() const; // for card/potion actions
+        [[nodiscard]] constexpr ActionType getActionType() const { return static_cast<ActionType>(bits >> 29); }
+        [[nodiscard]] constexpr int getSourceIdx() const { return bits & 0xFFFFu; }
+        [[nodiscard]] constexpr int getTargetIdx() const { return (bits >> 16) & 0x1FFFu; }
 
-        [[nodiscard]] int getSelectIdx() const;   // for single card select action
+        [[nodiscard]] constexpr int getSelectIdx() const { return getSourceIdx(); }
         [[nodiscard]] fixed_list<int,10> getSelectedIdxs() const;         // for multi card select actions
 
         [[nodiscard]] bool isValidAction(const sts::BattleContext &bc) const;
@@ -58,6 +58,12 @@ namespace sts::search {
 
 
         static std::vector<Action> enumerateCardSelectActions(const BattleContext &bc);
+
+    private:
+        friend struct BattleScumSearcher2;
+        // For tree and rollout edges generated from this exact decision state.
+        void executeEnumerated(BattleContext &bc) const;
+        void applyToBattle(BattleContext &bc) const;
     };
 
 }

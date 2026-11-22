@@ -82,6 +82,9 @@ namespace sts::search {
 
         std::unique_ptr<const BattleContext> rootState;
         Node root;
+        // Each simulation overwrites this entire state from its starting snapshot.
+        // Reusing the object preserves vector capacities between independent rollouts.
+        BattleContext simulationState;
 
         EvalFnc evalFnc;
         double explorationParameter = 3*sqrt(2);
@@ -112,11 +115,12 @@ namespace sts::search {
         bool prefixCaching = false;
         struct PrefixSnapshot {
             const Node *node = nullptr;
-            std::unique_ptr<const BattleContext> state;
+            std::unique_ptr<BattleContext> state;
         };
         // Direct-mapped, tagged cache; collisions affect cost, never results.
         // Tree node addresses are stable during search(), then all tags expire.
         std::vector<PrefixSnapshot> deeperPrefixStates;
+        std::vector<PrefixSnapshot> pathSnapshots;
 
         explicit BattleScumSearcher2(const BattleContext &bc, EvalFnc evalFnc=&evaluateEndState);
 
