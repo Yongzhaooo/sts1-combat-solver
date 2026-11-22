@@ -41,24 +41,22 @@ search::BattleScumSearcher2::Edge *search::BattleScumSearcher2::EdgeArena::alloc
     if (count == 0) return nullptr;
     if (count > std::numeric_limits<std::uint32_t>::max())
         throw std::length_error("too many search actions");
-    if (blocks.empty() || blocks.back().capacity - blocks.back().used < count) {
+    if (blocks.empty() || blocks.back().capacity() - blocks.back().size() < count) {
         const auto ordinary = blocks.empty() ? std::size_t{256}
-            : std::min(std::size_t{4096}, blocks.back().capacity * 2);
-        const auto capacity = std::max(count, ordinary);
-        // Build the complete block before publishing it. Its allocation never
-        // moves when the small vector of block owners grows.
-        auto data = std::make_unique<Edge[]>(capacity);
-        blocks.push_back({std::move(data), capacity, 0});
+            : std::min(std::size_t{4096}, blocks.back().capacity() * 2);
+        std::vector<Edge> block;
+        block.reserve(std::max(count, ordinary));
+        blocks.push_back(std::move(block));
     }
     auto &block = blocks.back();
-    auto *result = block.data.get() + block.used;
-    block.used += count;
-    return result;
+    const auto offset = block.size();
+    block.resize(offset + count);
+    return block.data() + offset;
 }
 
 std::size_t search::BattleScumSearcher2::EdgeArena::storageBytes() const {
     std::size_t bytes = 0;
-    for (const auto &block : blocks) bytes += block.capacity * sizeof(Edge);
+    for (const auto &block : blocks) bytes += block.capacity() * sizeof(Edge);
     return bytes;
 }
 
@@ -69,7 +67,7 @@ void search::BattleScumSearcher2::appendActions(Node &node, const std::vector<Ro
     auto *edges = edgeArena.allocate(size);
     if (oldSize) std::copy(node.edges.begin(), node.edges.end(), edges);
     for (std::size_t i = 0; i < actions.size(); ++i) edges[oldSize + i].action = actions[i].action;
-    node.edges = {edges, static_cast<std::uint32_t>(size)};
+    node.edges = EdgeRange(edges, static_cast<std::uint32_t>(size));
 }
 
 void search::BattleScumSearcher2::retainSubtree(const Node &node) {
@@ -84,7 +82,7 @@ void search::BattleScumSearcher2::retainSubtree(const Node &node) {
         const auto size = parent.edges.size();
         auto *children = retained.allocate(size);
         std::copy(parent.edges.begin(), parent.edges.end(), children);
-        parent.edges = {children, static_cast<std::uint32_t>(size)};
+        parent.edges.data = children;
         for (auto &edge : parent.edges)
             if (!edge.node.edges.empty()) pending.push_back(&edge.node);
     }
@@ -168,8 +166,8 @@ void search::BattleScumSearcher2::step() {
         searchStack.push_back(&edge.node);
     }
     auto &leaf = *searchStack.back();
-    if (leaf.terminalHp != -2) {
-        updateFromEvaluation(searchStack, actionStack, leaf.evaluationSum, leaf.terminalHp);
+    if (leaf.edges.terminalHp != -2) {
+        updateFromEvaluation(searchStack, actionStack, leaf.evaluationSum, leaf.edges.terminalHp);
         return;
     }
 
@@ -227,7 +225,7 @@ void search::BattleScumSearcher2::updateFromPlayout(const std::vector<Node *> &s
     const int terminalHp = endState.outcome == Outcome::UNDECIDED ? -1 : endState.player.curHp;
     // Only cache a terminal reached by tree edges, not a random continuation
     // whose start node may have many other possible outcomes.
-    if (actionStack.size() + 1 == stack.size()) stack.back()->terminalHp = terminalHp;
+    if (actionStack.size() + 1 == stack.size()) stack.back()->edges.terminalHp = terminalHp;
     updateFromEvaluation(stack, actionStack, evaluation, terminalHp);
 }
 
@@ -310,8 +308,10 @@ int search::BattleScumSearcher2::selectBestEdgeToSearch(const search::BattleScum
     }
 
     // An unvisited edge has infinite priority; preserve the original tie order.
-    for (int i = 0; i < static_cast<int>(cur.edges.size()); ++i) {
-        if (cur.edges[i].node.simulationCount == 0) return i;
+    auto &next = cur.edges.firstUnvisited;
+    while (next < cur.edges.count) {
+        if (cur.edges[next].node.simulationCount == 0) return static_cast<int>(next);
+        ++next;
     }
     const double parentLog = std::log(cur.simulationCount + 1);
     const double evalRange = bestActionValue - minActionValue;
