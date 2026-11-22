@@ -417,7 +417,7 @@ namespace sts {
             return;
         }
 
-        if (s == PS::DOUBLE_DAMAGE || s == PS::INTANGIBLE) { // todo this is definitely wrong
+        if constexpr (s == PS::DOUBLE_DAMAGE || s == PS::INTANGIBLE) { // todo this is definitely wrong
             setJustApplied<s>(true);
         }
 
@@ -458,7 +458,7 @@ namespace sts {
             return;
         }
 
-        if (s == PS::WEAK || s == PS::FRAIL || s == PS::VULNERABLE || s == PS::DRAW_REDUCTION) {
+        if constexpr (s == PS::WEAK || s == PS::FRAIL || s == PS::VULNERABLE || s == PS::DRAW_REDUCTION) {
             if (isSourceMonster && !hasStatus<s>()) {
                 setJustApplied<s>(true);
             }

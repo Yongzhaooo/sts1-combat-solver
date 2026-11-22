@@ -242,26 +242,6 @@ bool Monster::isAlive() const {
     return curHp > 0;
 }
 
-bool Monster::isTargetable() const {
-    return !isDeadOrEscaped();
-}
-
-bool Monster::isDying() const {
-    return curHp <= 0;
-}
-
-bool Monster::isEscaping() const {
-    return isEscapingB;
-}
-
-bool Monster::isDeadOrEscaped() const {
-    return isDying() || isHalfDead() || isEscaping();
-}
-
-bool Monster::isHalfDead() const {
-    return halfDead;
-}
-
 bool Monster::doesEscapeNext() const {
     return escapeNext;
 }

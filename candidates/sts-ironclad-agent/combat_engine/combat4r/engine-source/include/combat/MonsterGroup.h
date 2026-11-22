@@ -23,7 +23,13 @@ namespace sts {
         std::bitset<5> extraRollMoveOnTurn;
         std::bitset<5> skipTurn;
 
-        [[nodiscard]] bool areMonstersBasicallyDead() const;
+        [[nodiscard]] bool areMonstersBasicallyDead() const {
+            if (monstersAlive > 0) return false;
+            for (int i = 0; i < monsterCount; ++i) {
+                if (arr[i].id == MonsterId::AWAKENED_ONE && arr[i].halfDead) return false;
+            }
+            return true;
+        }
         [[nodiscard]] int getAliveCount() const;
         [[nodiscard]] int getTargetableCount() const; // calculated here, not fast
         [[nodiscard]] int getFirstTargetable() const;

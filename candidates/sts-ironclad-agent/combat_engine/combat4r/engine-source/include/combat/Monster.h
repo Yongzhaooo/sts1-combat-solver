@@ -5,6 +5,7 @@
 #ifndef STS_LIGHTSPEED_MONSTER_H
 #define STS_LIGHTSPEED_MONSTER_H
 
+#include <algorithm>
 #include <functional>
 #include <random>
 #include <map>
@@ -128,11 +129,11 @@ namespace sts {
         template <MonsterStatus> [[nodiscard]] bool wasJustApplied() const;
 
         [[nodiscard]] bool isAlive() const;
-        [[nodiscard]] bool isTargetable() const;
-        [[nodiscard]] bool isDying() const;
-        [[nodiscard]] bool isEscaping() const;
-        [[nodiscard]] bool isDeadOrEscaped() const;
-        [[nodiscard]] bool isHalfDead() const;
+        [[nodiscard]] bool isTargetable() const { return !isDeadOrEscaped(); }
+        [[nodiscard]] bool isDying() const { return curHp <= 0; }
+        [[nodiscard]] bool isEscaping() const { return isEscapingB; }
+        [[nodiscard]] bool isDeadOrEscaped() const { return isDying() || isHalfDead() || isEscaping(); }
+        [[nodiscard]] bool isHalfDead() const { return halfDead; }
         [[nodiscard]] bool doesEscapeNext() const;
         [[nodiscard]] bool isAttacking() const;
 

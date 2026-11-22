@@ -4,11 +4,14 @@
 
 #include "combat/CardInstance.h"
 
+#include <algorithm>
+#include <iterator>
+
 #include "combat/BattleContext.h"
 
 using namespace sts;
 
-CardInstance::CardInstance(CardId id, bool upgraded) : id(id), upgraded(upgraded) {
+CardInstance::CardInstance(CardId id, bool upgraded) : id(id), upgraded(upgraded), freeToPlayOnce(false), retain(false) {
     if (id == CardId::RITUAL_DAGGER) specialData = 15;
     // GeneticAlgorithm.java starts with misc = 1 and baseBlock = misc.
     else if (id == CardId::GENETIC_ALGORITHM) specialData = 1;
@@ -24,35 +27,11 @@ CardInstance::CardInstance(const Card &card) : CardInstance(card.getId(), card.i
     }
 }
 
-CardId CardInstance::getId() const {
-    return id;
-}
-
-CardType CardInstance::getType() const {
-    return getCardType(id);
-}
-
 const char *CardInstance::getName() const {
     if (upgraded) {
 
     }
     return cardNames[static_cast<int>(id)];
-}
-
-std::int16_t CardInstance::getUniqueId() const {
-    return uniqueId;
-}
-
-bool CardInstance::isUpgraded() const {
-    return upgraded;
-}
-
-int CardInstance::getUpgradeCount() const {
-    if (id == CardId::SEARING_BLOW) {
-        return specialData;
-    } else {
-        return upgraded & 0x1;
-    }
 }
 
 bool CardInstance::canUpgrade() const {
@@ -73,14 +52,6 @@ bool CardInstance::doesExhaust() const {
     return exhaust || doesCardExhaust(id, upgraded);
 }
 
-bool CardInstance::hasSelfRetain() const {
-    return doesCardSelfRetain(id, upgraded);
-}
-
-bool CardInstance::requiresTarget() const {
-    return cardTargetsEnemy(id, isUpgraded());
-}
-
 bool CardInstance::isXCost() const {
     return sts::isXCost(id);
 }
@@ -96,10 +67,6 @@ int CardInstance::recycleEnergyGain(const int currentEnergy) const {
         return costForTurn;
     }
     return 0;
-}
-
-bool CardInstance::isBloodCard() const {
-    return getId() == CardId::BLOOD_FOR_BLOOD || getId() == CardId::MASTERFUL_STAB;
 }
 
 bool CardInstance::usesSpecialData() const {
@@ -136,17 +103,6 @@ void CardInstance::updateCost(int amount) {
 void CardInstance::setCostForCombat(int newCost) {
     // todo should this set costForTurn to newCost? this isn't used exactly like this in game
     cost = static_cast<int8_t>(newCost);
-}
-
-void CardInstance::setCostForTurn(int newCost) {
-//#ifdef sts_asserts
-//    assert(newCost >= 0);
-//#endif
-    // AbstractCard.setCostForTurn leaves an X cost (-1) alone: those cards never
-    // take a this-turn override, they spend whatever energy is available.
-    if (costForTurn >= 0) {
-        costForTurn = static_cast<int8_t>(std::max(0,newCost));
-    }
 }
 
 void CardInstance::setUniqueId(int _uniqueId) {
