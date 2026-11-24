@@ -139,7 +139,11 @@ def to_view(observation, root, rng_names, character):
     # the run context real while letting a Defect board through, as check_defect_parity does.
     view = view_from_state(copy.deepcopy(root))
     view['game'] = to_game_state(observation, {'game': root['game_state']}, character)
-    view['rng'] = {name: _rng(observation['rng'][key]) for key, name in rng_names.items()}
+    # `rng_state` is the optional full state of each stream; without it only the counter is known
+    # and the seed words are zero, which is enough until something draws from the stream again.
+    state = observation.get('rng_state')
+    view['rng'] = {name: dict(state[key]) if state else _rng(observation['rng'][key])
+                   for key, name in rng_names.items()}
     return view
 
 

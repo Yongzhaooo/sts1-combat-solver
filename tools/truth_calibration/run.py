@@ -55,6 +55,9 @@ OBSERVATION = {
     'potions': [str],
     'rng': {name: int for name in RNG_STREAMS},
 }
+# Optional, additive: the full state of each stream, for fixtures whose recorder saw it. An adapter
+# never returns it, so the runner drops it before comparing and the format check validates it apart.
+RNG_STATE = {name: {'seed0': int, 'seed1': int, 'counter': int} for name in RNG_STREAMS}
 
 
 def shape_problems(value, template=OBSERVATION, path=''):
@@ -183,7 +186,8 @@ def run_case(adapter, case):
     problems = validate_case(case)
     if problems:
         return 'fail', 'invalid case: ' + '; '.join(problems)
-    expected = {c['after']: c['observation'] for c in case['checkpoints']}
+    expected = {c['after']: {k: v for k, v in c['observation'].items() if k != 'rng_state'}
+                for c in case['checkpoints']}
     try:
         reply = adapter.request({'op': 'new', 'seed': case['seed'], 'character': case['character'],
                                  'ascension': case['ascension']})
@@ -213,7 +217,12 @@ def check_case(case):
     problems = validate_case(case)
     for index, checkpoint in enumerate(case.get('checkpoints') or [] if isinstance(case, dict) else []):
         if isinstance(checkpoint, dict) and isinstance(checkpoint.get('observation'), dict):
-            problems += [f'checkpoints[{index}].observation{p}' for p in shape_problems(checkpoint['observation'])]
+            observation = dict(checkpoint['observation'])
+            state = observation.pop('rng_state', None)
+            problems += [f'checkpoints[{index}].observation{p}' for p in shape_problems(observation)]
+            if state is not None:
+                problems += [f'checkpoints[{index}].observation/rng_state{p}'
+                             for p in shape_problems(state, RNG_STATE)]
     return problems
 
 
