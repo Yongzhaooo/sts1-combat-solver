@@ -1246,7 +1246,7 @@ bool refinePlanWithInsertions(const BattleContext &initial, BattleContext &termi
 
 // ---- Driver (CombatSearchReuse.h playoutReusing, with one switch per option)
 enum : unsigned { LOSS_RESCUE = 1, FINISH = 2, PLAN_REPAIR = 4, POTION_FREE = 8 };
-constexpr unsigned IMPLEMENTED = LOSS_RESCUE | FINISH | PLAN_REPAIR;
+constexpr unsigned IMPLEMENTED = LOSS_RESCUE | FINISH | PLAN_REPAIR | POTION_FREE;
 
 // Opening search with potions removed from the tree (upstream seekCardOnlyOpening, same checkpoints).
 static bool seekCardOnlyOpening(BattleContext &battle, std::int64_t budget, int target, std::int64_t &sims,

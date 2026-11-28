@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 import sys
 
-OPTIONS = dict(loss_rescue=1, finish=2, plan_repair=4)
+OPTIONS = dict(loss_rescue=1, finish=2, plan_repair=4, potion_free=8)
 
 
 def load_roots(fixtures, sts, live, native):
