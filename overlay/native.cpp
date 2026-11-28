@@ -22,6 +22,13 @@ thread_local int initialHp=0, initialFairies=0;
 thread_local int initialTurn=0;
 thread_local bool smokeProbe=false;
 thread_local int smokeLossThreshold=15;
+// R11 behavior options (r11_behavior.h), bit per option; off by default. The mask is set under the GIL before searches.
+unsigned r11Mask=0;
+// Added to the MCTS stream seed (bc.seed+bc.floorNum) to repeat a search with another stream; 0 keeps the engine's seed.
+long long mctsSeedOffset=0;
+thread_local bool r11OmitPotions=false, r11RankLoss=false, r11NoFastReady=false;
+thread_local std::vector<std::string> r11Events;  // options that changed the plan, in order
+thread_local long long r11Work=0;                  // plan-edit and replay steps the options spent
 thread_local Random originalPotionRng;
 // Set under the GIL before any search starts; searches only read them.
 bool discoveryReroll=true;
@@ -78,6 +85,7 @@ bool overlaySearchTick(long long done, int roundBestHp, long long arenaBytes) {
     memoryMcts=std::max(memoryMcts,arenaBytes);
     return memoryTick(arenaBytes) || stopRequested.load() || searchGeneration!=generation.load();
 }
+long long overlaySeedOffset() { return mctsSeedOffset; }
 bool overlayInterrupted() { return memoryCapped || stopRequested.load() || searchGeneration!=generation.load(); }
 bool overlayFastReady() { return fastReady; }
 bool overlayDiscoveryReroll() { return discoveryReroll; }
@@ -89,7 +97,7 @@ const std::vector<CardId> *overlayCardPool(CardType type) {
     return found==actualPools.end()?nullptr:&found->second;
 }
 bool overlayPotionAllowed(const BattleContext &bc, int slot) {
-    if(slot<0 || slot>=16)return false;
+    if(slot<0 || slot>=16 || r11OmitPotions)return false;
     // Smoke is an immediate opening policy branch, never a rollout action.
     if(bc.potions[slot]==Potion::SMOKE_BOMB)return false;
     if(allowGeneratedPotions && bc.potionRng.counter!=originalPotionRng.counter
@@ -148,7 +156,7 @@ static int fairyCount(const BattleContext &bc) {
 static bool relicsHeld(const BattleContext &bc);
 static bool newPermanentCurse(const BattleContext &bc);
 bool overlayAcceptTerminal(const BattleContext &bc, const std::vector<search::Action> &actions) {
-    if(bc.outcome!=Outcome::PLAYER_VICTORY || bc.player.curHp<=0)return false;
+    if(bc.outcome!=Outcome::PLAYER_VICTORY || bc.player.curHp<=0 || r11NoFastReady)return false;
     if(newPermanentCurse(bc))return false;
     if(smokeProbe) {
         if(std::max(0,initialHp-bc.player.curHp)<smokeLossThreshold
@@ -221,7 +229,10 @@ static double deckCurseHp(const BattleContext &bc) {
 static bool newPermanentCurse(const BattleContext &bc) {
     return initialParasiteRisk && deckCurseHp(bc)==CURSE_HP;
 }
+double getNonMinionMonsterCurHpRatio(const BattleContext &bc);
 double overlayRankTerminal(const BattleContext &bc, double value) {
+    // R11 loss rescue: a failed retry is ranked by the enemy HP it removed.
+    if(r11RankLoss && bc.outcome==Outcome::PLAYER_LOSS)return 1.0+100.0*(1.0-getNonMinionMonsterCurHpRatio(bc));
     if(!initialParasiteRisk)return value;
     const int tier=bc.outcome==Outcome::PLAYER_VICTORY ? (newPermanentCurse(bc) ? 1 : 2)
         : bc.outcome==Outcome::PLAYER_ESCAPE ? 2 : 0;
@@ -319,6 +330,7 @@ static bool overlayNearVictory(const BattleContext &a, const BattleContext &refe
 #include "sim/search/nn_prior.h"
 #include "loop_beam.h"
 #include "smoke_opening.h"
+#include "r11_behavior.h"
 static bool overlayBeamTick() {
     if (auto *p=live()) {
         if (loop_beam::stats.transitions-p->transitions.load(std::memory_order_relaxed)>=256)
@@ -369,6 +381,11 @@ PYBIND11_MODULE(overlay_search, m) {
     m.def("set_beam_only", [](long long perSim) { beamOnlyPerSim=perSim; });
     m.def("set_rescue", [](long long perSim, long long perSimNoGate, int maxWidth, bool plateau) {
         rescuePerSim=perSim; rescuePerSimNoGate=perSimNoGate; loop_beam::rescueMaxWidth=maxWidth; loop_beam::rescuePlateau=plateau;
+    });
+    m.def("set_mcts_seed_offset", [](long long offset) { mctsSeedOffset=offset; });
+    m.def("set_r11", [](unsigned mask) {
+        if(mask & ~r11::IMPLEMENTED)throw std::invalid_argument("undefined R11 option bit");
+        r11Mask=mask;
     });
     m.def("set_memory_budget", [](long long bytes) {
         if(bytes<=0)throw std::invalid_argument("memory budget must be positive");
@@ -475,6 +492,7 @@ PYBIND11_MODULE(overlay_search, m) {
         searchGeneration=generation.load();
         finishedRounds=0;
         memoryPeak=memoryMcts=memoryBeam=0; memoryCapped=false;
+        r11Events.clear(); r11Work=0; r11OmitPotions=r11RankLoss=r11NoFastReady=false;
         MemoryShare memoryShare;
         auto &live=progress[index];
         live.simulations=0; live.rounds=0; live.turn=root.turn; live.bestHp=-1; live.done=0;
@@ -555,7 +573,8 @@ PYBIND11_MODULE(overlay_search, m) {
                 }
             } else {
                 live.transitions=loop_beam::stats.transitions; live.phase=1;
-                result=combat_search::playoutReusing(predicted,simulations,4.0,false,false,true,true,true);
+                result=r11Mask ? r11::playout(predicted,simulations)
+                    : combat_search::playoutReusing(predicted,simulations,4.0,false,false,true,true,true);
             }
             // Small-loop rescue: only when the MCTS line loses or costs a lot of HP (formed simple loops are found faster by MCTS).
             // The beam gets rescuePerSim state transitions per MCTS simulation and wins only on the planner's own end-state value.
@@ -657,6 +676,7 @@ PYBIND11_MODULE(overlay_search, m) {
         out["loop_gate"]=loop_beam::cyclePotential(root);
         out["memory_peak"]=memoryPeak; out["memory_mcts"]=memoryMcts; out["memory_beam"]=memoryBeam;
         out["memory_capped"]=memoryCapped;
+        out["r11_events"]=r11Events; out["r11_work"]=r11Work;
         return out;
     },py::arg("root"),py::arg("simulations"),py::arg("slots"),py::arg("recovery"),py::arg("index"),py::arg("kill_thieves")=false,py::arg("generated_potions")=false,py::arg("boss_fast")=false,py::arg("smoke_opening")=false,py::arg("bounded")=false,py::arg("smoke_loss_threshold")=15);
     m.def("cancel", []() { stopRequested=true; ++generation; });

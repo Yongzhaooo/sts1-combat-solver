@@ -49,6 +49,11 @@ assert source.count(victory)==1
 source=source.replace(victory,'''    // Terminal fight: survival dominates; among wins prefer fewer turns only (and High Focus mode's Focus).
     if (overlayHeartFight()) return 100000000.0 - 1000.0 * bc.turn + overlayFocusValue(bc);
 '''+victory,1)
+# Diagnostic seed offset for repeating a search with another MCTS stream (0 changes nothing).
+seed='randGen(bc.seed+bc.floorNum)'
+assert source.count(seed)==1,'upstream searcher seeding changed'
+source=source.replace(seed,'randGen(bc.seed+bc.floorNum+overlaySeedOffset())',1)
+source=source.replace('extern bool overlayFastReady();','extern bool overlayFastReady();'+chr(10)+'extern long long overlaySeedOffset();',1)
 # Tick every 1024 simulations: live counts for the panel and prompt cancellation.
 loop='''    for (std::int64_t simCount = 0; simCount < simulations; ++simCount) {
         step();'''
