@@ -1337,7 +1337,7 @@ _BEAM_ONLY_ROOMS = {k: int(v) for k, v in json.loads(_tier('STS_BEAM_ONLY_ROOMS'
 # R11 behavior options from the upstream combat4r R11 driver, one switch each (overlay/r11_behavior.h), all off unless set to
 # a value other than "" or "0": STS_R11_LOSS_RESCUE, STS_R11_FINISH, STS_R11_PLAN_REPAIR, STS_R11_POTION_FREE.
 # A headless stage selects them in its headless_tiers.json; the environment overrides the file.
-_R11_MASK = sum(bit for key, bit in () if _tier(key) not in ('', '0'))
+_R11_MASK = sum(bit for key, bit in (('STS_R11_LOSS_RESCUE', 1),) if _tier(key) not in ('', '0'))
 if (_ACT13_DIVISOR > 1 or _ACT13_ROOM_DIVISORS or _NN_WEIGHTS or _RESCUE_ARGS != _RESCUE_DEFAULT or _BEAM_ONLY
         or _BEAM_ONLY_ROOMS or _R11_MASK):
     _act13_divisor = [1]
