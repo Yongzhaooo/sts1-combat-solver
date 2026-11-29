@@ -284,10 +284,12 @@ namespace sts::digest {
 
     // digest: CardSelectInfo
     template<class X> void visitCardSelectInfo(Walker &v, X &x, bool selecting) {
-        // cards and cardSelectTask are never initialised; only a card-select screen defines them.
+        // cards and cardSelectTask are never initialised. A card-select screen sets the task; only Codex
+        // and Discovery fill cards (every other task leaves stale or uninitialised stack bytes there).
         if (selecting) {
-            for (int i = 0; i < 3; ++i) { auto s = v.in("cards", i); v.leaf("v", x.cards[i]); }
             LEAF(cardSelectTask);
+            if (x.cardSelectTask == CardSelectTask::CODEX || x.cardSelectTask == CardSelectTask::DISCOVERY)
+                for (int i = 0; i < 3; ++i) { auto s = v.in("cards", i); v.leaf("v", x.cards[i]); }
         }
         LEAF(canPickZero); LEAF(canPickAnyNumber); LEAF(pickCount); LEAF(data0); LEAF(discoveryZeroCost);
         LEAF(discoveryFrameRng); LEAF(discoveryType);
