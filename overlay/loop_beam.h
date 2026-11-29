@@ -334,7 +334,40 @@ struct KeyRef {
 };
 struct KeyHash { std::size_t operator()(const KeyRef &r) const { return r.hash; } };
 struct KeyEq { bool operator()(const KeyRef &a, const KeyRef &b) const { return a.hash == b.hash && *a.key == *b.key; } };
-using KeySet = std::unordered_set<KeyRef, KeyHash, KeyEq>;
+// Open-addressing set of the same keys. Only membership is ever asked (insert, size, clear), so the order and the table layout cannot
+// change a result; clear() resets just the slots in use, and the table keeps its storage for the next layer and lane (an
+// unordered_set paid a node allocation per insert and a bucket sweep per clear).
+class KeySet {
+public:
+    struct Inserted { bool second; };
+    Inserted insert(const KeyRef &ref) {
+        if (2 * (used_.size() + 1) > slots_.size()) grow();
+        for (std::size_t i = ref.hash & mask_;; i = (i + 1) & mask_) {
+            if (!slots_[i].key) { slots_[i] = ref; used_.push_back(i); return {true}; }
+            if (KeyEq{}(slots_[i], ref)) return {false};
+        }
+    }
+    std::size_t size() const { return used_.size(); }
+    void clear() {
+        for (const std::size_t i : used_) slots_[i].key = nullptr;
+        used_.clear();
+    }
+private:
+    void grow() {
+        std::vector<KeyRef> old(std::max<std::size_t>(64, 2 * slots_.size()));
+        old.swap(slots_);
+        mask_ = slots_.size() - 1;
+        for (std::size_t &index : used_) {
+            std::size_t i = old[index].hash & mask_;
+            while (slots_[i].key) i = (i + 1) & mask_;
+            slots_[i] = old[index];
+            index = i;
+        }
+    }
+    std::vector<KeyRef> slots_;      // key == nullptr: empty slot
+    std::vector<std::size_t> used_;  // indices of the occupied slots
+    std::size_t mask_ = 0;
+};
 inline KeyRef keyRef(Node &n) { bucketKey(n); return {&n.key, n.keyHash}; }
 
 // One beam pass of the given width; stops at `cap` total transitions (stats.transitions) or when cancelled().
