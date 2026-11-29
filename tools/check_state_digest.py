@@ -26,7 +26,7 @@ that has been built with tools/build_solver_runtime.py; both builds must contain
       plan() in a fresh process must agree on every field of the plan and on the end-state digest.
 
 Add --runtime ROOT to run the single-build modes against another build (default: this checkout).
-Limits: a queued Action is compared by kind and arguments, not by function pointer; list sizes are
+Limits: a queued Action is compared by position and clear flag, not by callable (ring layout differs between builds); list sizes are
 compared but not flipped; random walks cover the engine's step function, not the search.
 """
 import argparse
@@ -104,6 +104,9 @@ class Runtime:
             shuffle = view['game']['combat_state'].get('end_turn_shuffle')
             if shuffle and shuffle.get('mode') == 'headless_xs128':      # same rewrite as the r11 root evaluation
                 view['game']['combat_state']['end_turn_shuffle'] = dict(mode='basemod_seeded', shared_rng_initialized=False)
+            player = view['game']['combat_state']['player']
+            if player.get('stance') == 'NEUTRAL':                        # roots recorded before the importer took the game's spelling
+                player['stance'] = 'Neutral'
             bc = self._import_view(view)
             self.target = {}
         self.root = bc

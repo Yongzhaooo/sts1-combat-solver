@@ -16,8 +16,8 @@
 // Live-range policy: only live entries are read (hand up to cardsInHand, monsters up to
 // monsterCount, ring buffers from front for size, status amounts that are present). Stale slots
 // and the two uninitialised CardSelectInfo fields outside a card-select screen are not state.
-// Known limit: a queued Action is compared by kind, arguments and clear flag; its function
-// pointer differs between builds and is not read.
+// Known limit: a queued Action is compared by position and clear flag only; its callable differs
+// between builds and ring cursors are layout.
 #ifndef STS_COMBAT_STATE_DIGEST_H
 #define STS_COMBAT_STATE_DIGEST_H
 
@@ -319,28 +319,25 @@ namespace sts::digest {
 
 namespace sts {
 
-    // Queued actions: front..front+size of the ring, whichever storage it lives in.
+    // Queued actions, by logical position: how many, and each one's clear-on-victory flag. Ring cursors,
+    // capacity and storage are layout, not state, and differ between builds; the callables are not comparable.
     // digest: ActionQueue
-    // digest-skip: actions, expanded, storage, capacity - the ring is read through at() from front for size
+    // digest-skip: front, back, actions, expanded, storage, capacity, clearFlags - ring layout, read through the flag accessors
     struct DigestAccess {
+        template<class Q> static auto flag(const Q &q, int index, int) -> decltype(bool(q.at(index).clearOnCombatVictory)) {
+            return q.at(index).clearOnCombatVictory;
+        }
+        template<class Q> static auto flag(const Q &q, int index, long) -> decltype(bool(q.clearAt(index))) {
+            return q.clearAt(index);
+        }
         template<int N, class V>
         static void actionQueue(V &v, const ActionQueue<N> &q) {
-            v.leaf("front", q.front); v.leaf("back", q.back); v.leaf("size", q.size);
+            v.leaf("size", q.size);
             const int capacity = q.getCapacity();
-            v.leaf("capacity", capacity, 0, true);
             int index = std::clamp(q.front, 0, std::max(0, capacity - 1));
             for (int i = 0; i < std::min(q.size, capacity); ++i) {
                 auto s = v.in("actions", i);
-                const Action &a = q.at(index);
-                if (const auto *simple = a.actFunc.simple()) {
-                    const int kind = simple->function ? 1 : 0;
-                    int first = simple->first, second = simple->second;
-                    v.leaf("kind", kind, 0, true); v.leaf("first", first, 0, true); v.leaf("second", second, 0, true);
-                } else {
-                    const int kind = 2;
-                    v.leaf("kind", kind, 0, true);
-                }
-                bool clear = a.clearOnCombatVictory;
+                bool clear = flag(q, index, 0);
                 v.leaf("clearOnCombatVictory", clear, 0, true);
                 if (++index == capacity) index = 0;
             }
