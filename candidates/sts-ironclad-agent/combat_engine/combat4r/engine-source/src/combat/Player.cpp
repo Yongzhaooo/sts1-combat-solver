@@ -30,6 +30,32 @@ namespace {
     }
 }
 
+namespace {
+    // A value copy of powerOrder for loops whose callbacks can remove powers (so the iteration must not follow the live
+    // list). The usual short list lives in the object; only an unusually long one touches the heap.
+    class PowerSnapshot {
+        static constexpr std::size_t inlineCapacity = 32;
+        Player::PowerRef inlineRefs[inlineCapacity];
+        std::vector<Player::PowerRef> heapRefs;
+        const Player::PowerRef *first;
+        std::size_t count;
+    public:
+        explicit PowerSnapshot(const std::vector<Player::PowerRef> &source) : count(source.size()) {
+            if (count <= inlineCapacity) {
+                std::copy(source.begin(), source.end(), inlineRefs);
+                first = inlineRefs;
+            } else {
+                heapRefs = source;
+                first = heapRefs.data();
+            }
+        }
+        PowerSnapshot(const PowerSnapshot &) = delete;
+        PowerSnapshot &operator=(const PowerSnapshot &) = delete;
+        const Player::PowerRef *begin() const { return first; }
+        const Player::PowerRef *end() const { return first + count; }
+    };
+}
+
 void Player::updatePowerOrder(PlayerStatus status, bool present, int bombId) {
     const auto found = std::find_if(powerOrder.begin(), powerOrder.end(),
             [=](const PowerRef &power) { return power.status == status && power.bombId == bombId; });
@@ -474,7 +500,7 @@ void Player::wouldDie(BattleContext &bc) {
 void Player::applyEndOfTurnPowers(BattleContext &bc) {
     // Some callbacks remove their power synchronously in the simulator.
     // Iterate a value copy so those removals cannot skip the next callback.
-    const auto ordered = powerOrder;
+    const PowerSnapshot ordered(powerOrder);
     for (const auto &power : ordered) {
         if (power.status == PS::THE_BOMB) {
             if (bc.monsters.areMonstersBasicallyDead()) continue;
@@ -727,7 +753,7 @@ void Player::applyStartOfTurnRelics(BattleContext &bc) {
 
 void Player::applyStartOfTurnPowers(BattleContext &bc) {
     // ****** Player powers atStartOfTurn ******
-    const auto ordered = powerOrder;
+    const PowerSnapshot ordered(powerOrder);
     for (const auto &power : ordered) {
         if (!statusMap.contains(power.status) || !hasStatusRuntime(power.status)) {
             continue;
@@ -861,7 +887,7 @@ void Player::applyStartOfTurnPostDrawRelics(BattleContext &bc) {
 
 void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
     // ****** Player Powers AtStartOfTurnPostDraw ******
-    const auto ordered = powerOrder;
+    const PowerSnapshot ordered(powerOrder);
     for (const auto &power : ordered) {
         if (!statusMap.contains(power.status) || !hasStatusRuntime(power.status)) {
             continue;
