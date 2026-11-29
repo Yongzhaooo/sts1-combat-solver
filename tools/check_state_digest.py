@@ -193,6 +193,8 @@ def worker(root):
                 table = runtime.bc.state_leaf_table()
                 ok, runtime.bc = runtime.bc.state_flip([r[0] for r in table].index(field), int(bit))
             reply = dict(error=error) if error else state()
+            if inject and steps == int(inject.split(':')[0]):
+                reply['injected'] = True
         elif cmd == 'leaves':
             reply = dict(leaves=runtime.bc.state_leaves(), digest=runtime.bc.state_digest())
         elif cmd == 'describe':
@@ -245,7 +247,7 @@ def expand(paths):
 
 def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
     a, b = Peer(base), Peer(cand, inject)
-    findings, checked, skipped = [], 0, []
+    findings, checked, skipped, injected, ended = [], 0, [], 0, 0
 
     def both(**msg):
         a.send(**msg); b.send(**msg)
@@ -281,11 +283,13 @@ def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
                     break
                 legal = ra['legal']
                 if ra['outcome'] or not legal:
+                    ended += 1
                     break
                 playable = [x for x in legal if not x[1]]
                 bits = rng.choice(playable if playable and rng.random() < 0.9 else legal)[0]
                 text = a.call(cmd='describe', bits=bits)['text']
                 ra, rb = both(cmd='step', bits=bits)
+                injected += bool(rb.get('injected'))
                 trail.append(bits)
                 checked += 1
                 if ('error' in ra) != ('error' in rb) or ra.get('error') != rb.get('error'):
@@ -301,7 +305,7 @@ def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
     a.close(); b.close()
     if not quiet:
         print(f'diff: {checked} steps over {len(roots)} roots, {len(findings)} findings, {len(skipped)} roots neither build imports')
-    diff_run.skipped = skipped
+    diff_run.skipped, diff_run.injected, diff_run.ended = skipped, injected, ended
     return findings, checked
 
 
@@ -538,13 +542,12 @@ def main():
         base, cand = (args.diff + [str(REPO)])[:2] if args.diff else (str(REPO), str(REPO))
         findings, steps = diff_run(base, cand, roots, args.walks, args.steps, args.seed, quiet=True)
         report('step differential', [json.dumps(f) for f in findings],
-               f'{steps} steps, {len(roots)} roots ({len(diff_run.skipped)} that neither build imports), base={base} cand={cand}')
-        usable = len(roots) - len(diff_run.skipped)
+               f'{steps} steps, {len(roots)} roots ({len(diff_run.skipped)} that neither build imports), {diff_run.ended} walks reached the end of the combat, base={base} cand={cand}')
         # the differential must report a difference that is planted in the candidate
         planted, _ = diff_run(base, cand, roots, 1, args.steps, args.seed, quiet=True, inject='2:player.curHp:0')
         wrong = [f for f in planted if f['step'] != 1 or not f.get('fields') or f['fields'][0][0] != 'player.curHp']
-        report('step differential self-check', wrong or ([] if len(planted) == usable else ['planted bit not reported on every root']),
-               f'a bit flipped in player.curHp after step 2 is reported on {len(planted)}/{usable} roots')
+        report('step differential self-check', wrong or ([] if len(planted) == diff_run.injected else ['planted bit not reported on every walk']),
+               f'a bit flipped in player.curHp after step 2 is reported on {len(planted)}/{diff_run.injected} walks that reached it')
     if args.determinism or args.smoke:
         runtime = locals().get('runtime') or Runtime(args.runtime)
         problems, checked = determinism(runtime, roots, args.sims, args.threads)
