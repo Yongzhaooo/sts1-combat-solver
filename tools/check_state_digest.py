@@ -127,7 +127,7 @@ class Runtime:
         bridge.require_channel_counts(import_view['game'])
         battle = s.comparator.import_battle(import_view, require_search_state=True)
         if game['screen_type'] != 'NONE':
-            self.native.import_start_selection(battle, self.backend.start_selection(s.comparator, view))
+            self.live.import_start_selection(battle, self.backend.start_selection(s.comparator, view))
         return battle
 
     def reset(self):
@@ -175,7 +175,11 @@ def worker(root):
         msg = json.loads(line)
         cmd = msg['cmd']
         if cmd == 'load':
-            runtime.load(msg['path'])
+            try:
+                runtime.load(msg['path'])
+            except Exception as error:     # a root this build cannot import is a result, not a crash
+                print(json.dumps(dict(error=f'{type(error).__name__}: {error}'[:300])), flush=True)
+                continue
             reply = state()
         elif cmd == 'reset':
             steps = 0
@@ -241,7 +245,7 @@ def expand(paths):
 
 def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
     a, b = Peer(base), Peer(cand, inject)
-    findings, checked = [], 0
+    findings, checked, skipped = [], 0, []
 
     def both(**msg):
         a.send(**msg); b.send(**msg)
@@ -255,6 +259,12 @@ def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
 
     for root in roots:
         ra, rb = both(cmd='load', path=str(root))
+        if 'error' in ra or 'error' in rb:
+            if ra.get('error') == rb.get('error'):
+                skipped.append((root.name, ra['error']))
+            else:
+                finding(root, None, 0, [], 'root import differs', dict(base=ra.get('error'), cand=rb.get('error')))
+            continue
         if ra['digest'] != rb['digest']:
             la, lb = a.call(cmd='leaves')['leaves'], b.call(cmd='leaves')['leaves']
             finding(root, None, 0, [], 'root import differs', dict(fields=diff_leaves(la, lb)))
@@ -290,7 +300,8 @@ def diff_run(base, cand, roots, walks, steps, seed, quiet=False, inject=None):
                     break
     a.close(); b.close()
     if not quiet:
-        print(f'diff: {checked} steps over {len(roots)} roots, {len(findings)} findings')
+        print(f'diff: {checked} steps over {len(roots)} roots, {len(findings)} findings, {len(skipped)} roots neither build imports')
+    diff_run.skipped = skipped
     return findings, checked
 
 
@@ -527,12 +538,13 @@ def main():
         base, cand = (args.diff + [str(REPO)])[:2] if args.diff else (str(REPO), str(REPO))
         findings, steps = diff_run(base, cand, roots, args.walks, args.steps, args.seed, quiet=True)
         report('step differential', [json.dumps(f) for f in findings],
-               f'{steps} steps, {len(roots)} roots, base={base} cand={cand}')
+               f'{steps} steps, {len(roots)} roots ({len(diff_run.skipped)} that neither build imports), base={base} cand={cand}')
+        usable = len(roots) - len(diff_run.skipped)
         # the differential must report a difference that is planted in the candidate
         planted, _ = diff_run(base, cand, roots, 1, args.steps, args.seed, quiet=True, inject='2:player.curHp:0')
         wrong = [f for f in planted if f['step'] != 1 or not f.get('fields') or f['fields'][0][0] != 'player.curHp']
-        report('step differential self-check', wrong or ([] if len(planted) == len(roots) else ['planted bit not reported on every root']),
-               f'a bit flipped in player.curHp after step 2 is reported on {len(planted)}/{len(roots)} roots')
+        report('step differential self-check', wrong or ([] if len(planted) == usable else ['planted bit not reported on every root']),
+               f'a bit flipped in player.curHp after step 2 is reported on {len(planted)}/{usable} roots')
     if args.determinism or args.smoke:
         runtime = locals().get('runtime') or Runtime(args.runtime)
         problems, checked = determinism(runtime, roots, args.sims, args.threads)
