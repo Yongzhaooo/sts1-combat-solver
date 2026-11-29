@@ -51,6 +51,21 @@ namespace sts {
         int frontIdx = 0;
         std::array<CardQueueItem, capacity> arr;
 
+        CardQueue() = default;
+        CardQueue(const CardQueue &) = default;
+        // Only the queued items are copied: a slot outside [frontIdx, frontIdx + size) is never read (a push overwrites
+        // a slot before it counts), and this queue is almost always empty when the search copies a state.
+        CardQueue &operator=(const CardQueue &other) {
+            size = other.size;
+            backIdx = other.backIdx;
+            frontIdx = other.frontIdx;
+            for (int i = 0, index = frontIdx; i < size; ++i) {
+                arr[index] = other.arr[index];
+                if (++index == capacity) index = 0;
+            }
+            return *this;
+        }
+
         void clear();
         void pushFront(CardQueueItem item);
         void pushBack(CardQueueItem item);
