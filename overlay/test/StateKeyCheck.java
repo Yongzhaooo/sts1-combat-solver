@@ -45,6 +45,20 @@ public class StateKeyCheck {
         before = SolverMod.key(opening);
         monster.addProperty("intent", "DEFEND");
         if (before.equals(SolverMod.key(opening))) throw new AssertionError("intent must stay in the key outside pickers");
+        monster.addProperty("is_gone", true);
+        before = SolverMod.key(opening);
+        monster.addProperty("intent", "ATTACK"); monster.addProperty("move_adjusted_damage", 8);
+        if (!before.equals(SolverMod.key(opening))) throw new AssertionError("gone monster intent changes cancel the route");
+        monster.addProperty("is_gone", false);
+        for (boolean halfDead : new boolean[]{false, true}) {
+            monster.addProperty("half_dead", halfDead);
+            before = SolverMod.key(opening);
+            monster.addProperty("move_adjusted_damage", halfDead ? 8 : 11);
+            if (before.equals(SolverMod.key(opening))) throw new AssertionError("monster damage lost for half_dead=" + halfDead);
+            before = SolverMod.key(opening);
+            monster.addProperty("intent", halfDead ? "ATTACK" : "DEFEND");
+            if (before.equals(SolverMod.key(opening))) throw new AssertionError("monster intent lost for half_dead=" + halfDead);
+        }
         // Headbutt kills a minion then opens GRID: the game freezes room.update,
         // so waiting for that monster's death animation would deadlock the picker.
         for (com.megacrit.cardcrawl.dungeons.AbstractDungeon.CurrentScreen screen
