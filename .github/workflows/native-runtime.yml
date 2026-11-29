@@ -109,6 +109,7 @@ jobs:
       - run: python tools/check_backend_protocol.py
       - run: python tools/check_loop_gate.py
       - run: python tools/check_executor_tiers.py
+      - run: python tools/check_r11_options.py
   macos-package:
     # Self-hosted on the maintainer's Mac; fork PRs never reach it.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
