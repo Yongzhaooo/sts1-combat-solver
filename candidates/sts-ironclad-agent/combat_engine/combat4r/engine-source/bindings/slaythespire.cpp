@@ -23,6 +23,7 @@
 #include "game/Game.h"
 
 #include "combat/BattleContext.h"
+#include "combat/StateDigest.h"
 #include "combat/Player.h"
 #include "combat/Monster.h"
 #include "combat/CardInstance.h"
@@ -1842,6 +1843,46 @@ PYBIND11_MODULE(slaythespire, m) {
             values["centennial_puzzle_used"] = !bc.player.hasRelic<RelicId::CENTENNIAL_PUZZLE>();
             return values;
         })
+        // Full-state digest (combat/StateDigest.h): read-only, equal states give equal values on every platform.
+        .def("state_digest", [](const BattleContext &bc) { return digest::stateDigest(bc); },
+             "64-bit digest of every live field of the battle state")
+        .def("state_leaves", [](const BattleContext &bc) {
+            pybind11::dict values;
+            for (const auto &leaf : digest::stateLeaves(bc)) values[pybind11::str(leaf.name)] = leaf.value;
+            return values;
+        }, "every live field as name -> raw integer, in digest order")
+        .def("state_leaf_table", [](const BattleContext &bc) {
+            pybind11::list rows;
+            for (const auto &leaf : digest::stateLeaves(bc))
+                rows.append(pybind11::make_tuple(leaf.name, leaf.value, leaf.width, leaf.readOnly));
+            return rows;
+        }, "(name, value, bit width, read-only) per leaf, in digest order")
+        .def("state_flip", [](const BattleContext &bc, long ordinal, int bit) {
+            bool ok = false;
+            BattleContext copy = digest::flipLeaf(bc, ordinal, bit, ok);
+            return pybind11::make_tuple(ok, std::move(copy));
+        }, "copy of the battle with one bit of one leaf flipped, for checker self-tests")
+        .def("state_mutation_audit", [](const BattleContext &bc) {
+            const auto base = digest::stateDigest(bc);
+            const auto table = digest::stateLeaves(bc);
+            long flips = 0;
+            pybind11::list missed;
+            for (std::size_t k = 0; k < table.size(); ++k) {
+                if (table[k].readOnly) continue;
+                for (int bit = 0; bit < table[k].width; ++bit) {
+                    bool ok = false;
+                    const BattleContext copy = digest::flipLeaf(bc, static_cast<long>(k), bit, ok);
+                    if (!ok) continue;
+                    ++flips;
+                    if (digest::stateDigest(copy) == base) missed.append(pybind11::make_tuple(table[k].name, bit));
+                }
+            }
+            pybind11::dict out;
+            out["leaves"] = table.size();
+            out["flips"] = flips;
+            out["undetected"] = missed;
+            return out;
+        }, "flip every bit of every writable leaf in a copy; undetected lists the flips the digest missed")
         .def("__repr__", [](const BattleContext &bc) {
             std::ostringstream os;
             os << bc;
