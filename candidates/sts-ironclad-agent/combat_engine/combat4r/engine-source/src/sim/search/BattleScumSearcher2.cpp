@@ -4,6 +4,7 @@
 
 #include "sim/search/BattleScumSearcher2.h"
 #include "sim/search/ExpertKnowledge.h"
+#include "combat/HandPlayRules.h"
 
 #include <utility>
 #include <string>
@@ -15,11 +16,10 @@
 #include "sim/search/nn_prior.h"
 using namespace sts;
 
-std::int64_t simulationIdx = 0; // for debugging
-
 namespace sts::search {
     thread_local search::BattleScumSearcher2 *g_debug_scum_search;
     template<class NodeLike> void enumerateActionsImpl(NodeLike &, const BattleContext &, bool preservePotions);
+    static Action sampleNormalAction(BattleScumSearcher2 &, const BattleContext &);
     template<class NodeLike> void enumerateCardActionsImpl(NodeLike &, const BattleContext &);
     template<class NodeLike> void enumeratePotionActionsImpl(NodeLike &, const BattleContext &, bool preservePotions);
     template<class NodeLike> void enumerateCardSelectActionsImpl(NodeLike &, const BattleContext &);
@@ -41,24 +41,22 @@ search::BattleScumSearcher2::Edge *search::BattleScumSearcher2::EdgeArena::alloc
     if (count == 0) return nullptr;
     if (count > std::numeric_limits<std::uint32_t>::max())
         throw std::length_error("too many search actions");
-    if (blocks.empty() || blocks.back().capacity - blocks.back().used < count) {
+    if (blocks.empty() || blocks.back().capacity() - blocks.back().size() < count) {
         const auto ordinary = blocks.empty() ? std::size_t{256}
-            : std::min(std::size_t{4096}, blocks.back().capacity * 2);
-        const auto capacity = std::max(count, ordinary);
-        // Build the complete block before publishing it. Its allocation never
-        // moves when the small vector of block owners grows.
-        auto data = std::make_unique<Edge[]>(capacity);
-        blocks.push_back({std::move(data), capacity, 0});
+            : std::min(std::size_t{4096}, blocks.back().capacity() * 2);
+        std::vector<Edge> block;
+        block.reserve(std::max(count, ordinary));
+        blocks.push_back(std::move(block));
     }
     auto &block = blocks.back();
-    auto *result = block.data.get() + block.used;
-    block.used += count;
-    return result;
+    const auto offset = block.size();
+    block.resize(offset + count);
+    return block.data() + offset;
 }
 
 std::size_t search::BattleScumSearcher2::EdgeArena::storageBytes() const {
     std::size_t bytes = 0;
-    for (const auto &block : blocks) bytes += block.capacity * sizeof(Edge);
+    for (const auto &block : blocks) bytes += block.capacity() * sizeof(Edge);
     return bytes;
 }
 
@@ -69,7 +67,7 @@ void search::BattleScumSearcher2::appendActions(Node &node, const std::vector<Ro
     auto *edges = edgeArena.allocate(size);
     if (oldSize) std::copy(node.edges.begin(), node.edges.end(), edges);
     for (std::size_t i = 0; i < actions.size(); ++i) edges[oldSize + i].action = actions[i].action;
-    node.edges = {edges, static_cast<std::uint32_t>(size)};
+    node.edges = EdgeRange(edges, static_cast<std::uint32_t>(size));
 }
 
 void search::BattleScumSearcher2::retainSubtree(const Node &node) {
@@ -84,7 +82,7 @@ void search::BattleScumSearcher2::retainSubtree(const Node &node) {
         const auto size = parent.edges.size();
         auto *children = retained.allocate(size);
         std::copy(parent.edges.begin(), parent.edges.end(), children);
-        parent.edges = {children, static_cast<std::uint32_t>(size)};
+        parent.edges.data = children;
         for (auto &edge : parent.edges)
             if (!edge.node.edges.empty()) pending.push_back(&edge.node);
     }
@@ -114,12 +112,15 @@ void search::BattleScumSearcher2::search(int64_t simulations) {
             s.prefixStates.resize(32);
             s.deeperPrefixStates.clear();
             s.deeperPrefixStates.resize(256);
+            s.pathSnapshots.clear();
+            s.pathSnapshots.resize(4096);
             s.prefixCaching = true;
         }
         ~PrefixScope() {
             searcher.prefixCaching = false;
             searcher.prefixStates.clear();
             searcher.deeperPrefixStates.clear();
+            searcher.pathSnapshots.clear();
         }
     } prefixScope(*this);
 
@@ -168,53 +169,77 @@ void search::BattleScumSearcher2::step() {
         searchStack.push_back(&edge.node);
     }
     auto &leaf = *searchStack.back();
-    if (leaf.terminalHp != -2) {
-        updateFromEvaluation(searchStack, actionStack, leaf.evaluationSum, leaf.terminalHp);
+    if (leaf.edges.terminalHp != -2) {
+        updateFromEvaluation(searchStack, actionStack, leaf.evaluationSum, leaf.edges.terminalHp);
         return;
     }
 
-    constexpr std::size_t checkpointDepth = 2;
-    PrefixSnapshot *checkpoint = nullptr;
-    const Node *checkpointNode = nullptr;
-    if (prefixCaching && actionStack.size() >= checkpointDepth) {
-        checkpointNode = searchStack[checkpointDepth];
-        const auto address = reinterpret_cast<std::uintptr_t>(checkpointNode);
-        checkpoint = &deeperPrefixStates[((address >> 4) ^ (address >> 13)) & 255];
-    }
+    // Reconstruct the leaf from an exact snapshot of its own ancestor. Node
+    // addresses are stable for this search call. Collisions only cause replay.
+    const auto slotFor = [](const Node *node, std::size_t mask) {
+        const auto address = reinterpret_cast<std::uintptr_t>(node);
+        return ((address >> 4) ^ (address >> 13)) & mask;
+    };
     std::size_t skipped = 0;
-    BattleContext state = [&]() {
-        if (checkpoint && checkpoint->node == checkpointNode) {
-            skipped = checkpointDepth;
-            return BattleContext(*checkpoint->state);
+    const BattleContext *start = rootState.get();
+    PrefixSnapshot *saveSlot = nullptr;
+    std::size_t saveDepth = 0;
+    if (prefixCaching && actionStack.size() >= 2) {
+        // At most one new snapshot per simulation. Do not admit deep prefixes
+        // that have seen little reuse; their descendants are cheap to replay.
+        for (std::size_t d = actionStack.size() / 3 * 3; d >= 3; d -= 3) {
+            const auto *node = searchStack[d];
+            auto &slot = pathSnapshots[slotFor(node, pathSnapshots.size() - 1)];
+            if (slot.node == node) {
+                skipped = d;
+                start = slot.state.get();
+                break;
+            }
+            if (!saveSlot && node->simulationCount >= 4) {
+                saveDepth = d;
+                saveSlot = &slot;
+            }
         }
-        if (!prefixCaching || firstEdge < 0 || firstEdge >= 32)
-            return BattleContext(*rootState);
+        if (!skipped) {
+            const auto *node = searchStack[2];
+            auto &slot = deeperPrefixStates[slotFor(node, deeperPrefixStates.size() - 1)];
+            if (slot.node == node) {
+                skipped = 2;
+                start = slot.state.get();
+            } else if (!saveSlot) {
+                saveDepth = 2;
+                saveSlot = &slot;
+            }
+        }
+    }
+    if (!skipped && prefixCaching && firstEdge >= 0 && firstEdge < 32) {
         auto &cached = prefixStates[firstEdge];
         if (!cached) {
             auto next = std::make_unique<BattleContext>(*rootState);
-            actionStack.front().execute(*next);
+            actionStack.front().executeEnumerated(*next);
             cached = std::move(next);
         }
         skipped = 1;
-        return BattleContext(*cached);
-    }();
-    if (checkpoint && skipped < checkpointDepth) {
-        for (; skipped < checkpointDepth; ++skipped) actionStack[skipped].execute(state);
-        // Allocate the complete snapshot before publishing its identity.
-        auto snapshot = std::make_unique<BattleContext>(state);
-        checkpoint->state = std::move(snapshot);
-        checkpoint->node = checkpointNode;
+        start = cached.get();
     }
-    for (std::size_t i=skipped; i<actionStack.size(); ++i) actionStack[i].execute(state);
+    auto &state = simulationState;
+    state = *start;
+    if (saveSlot) {
+        for (; skipped < saveDepth; ++skipped) actionStack[skipped].executeEnumerated(state);
+        saveSlot->node = nullptr;
+        if (saveSlot->state) *saveSlot->state = state;
+        else saveSlot->state = std::make_unique<BattleContext>(state);
+        saveSlot->node = searchStack[saveDepth];
+    }
+    for (; skipped < actionStack.size(); ++skipped) actionStack[skipped].executeEnumerated(state);
     if (isTerminalState(state)) {
         updateFromPlayout(searchStack, actionStack, state);
         return;
     }
-    ++simulationIdx;
     enumerateActionsForNode(leaf, state);
     if (nn_prior::config().enabled && leaf.edges.size() > 1) nnOrderEdges(leaf, state);
     auto &edge = leaf.edges[selectFirstActionForLeafNode(leaf)];
-    edge.action.execute(state);
+    edge.action.executeEnumerated(state);
     actionStack.push_back(edge.action);
     searchStack.push_back(&edge.node);
     playoutRandom(state, actionStack);
@@ -227,7 +252,7 @@ void search::BattleScumSearcher2::updateFromPlayout(const std::vector<Node *> &s
     const int terminalHp = endState.outcome == Outcome::UNDECIDED ? -1 : endState.player.curHp;
     // Only cache a terminal reached by tree edges, not a random continuation
     // whose start node may have many other possible outcomes.
-    if (actionStack.size() + 1 == stack.size()) stack.back()->terminalHp = terminalHp;
+    if (actionStack.size() + 1 == stack.size()) stack.back()->edges.terminalHp = terminalHp;
     updateFromEvaluation(stack, actionStack, evaluation, terminalHp);
 }
 
@@ -310,8 +335,10 @@ int search::BattleScumSearcher2::selectBestEdgeToSearch(const search::BattleScum
     }
 
     // An unvisited edge has infinite priority; preserve the original tie order.
-    for (int i = 0; i < static_cast<int>(cur.edges.size()); ++i) {
-        if (cur.edges[i].node.simulationCount == 0) return i;
+    auto &next = cur.edges.firstUnvisited;
+    while (next < cur.edges.count) {
+        if (cur.edges[next].node.simulationCount == 0) return static_cast<int>(next);
+        ++next;
     }
     const double parentLog = std::log(cur.simulationCount + 1);
     const double evalRange = bestActionValue - minActionValue;
@@ -353,88 +380,28 @@ int search::BattleScumSearcher2::selectFirstActionForLeafNode(const search::Batt
 }
 
 void search::BattleScumSearcher2::playoutRandom(BattleContext &state, std::vector<Action> &actionStack) {
-    auto &tempNode = rolloutNode;
-    auto &preferred = rolloutPreferred;
-    tempNode.edges.clear();
-    preferred.clear();
     while (!isTerminalState(state)) {
-        ++simulationIdx;
-        enumerateActionsImpl(tempNode, state, preservePotions);
-        if (tempNode.edges.empty()) {
-            // A Defect state with no legal action cannot be continued. Ending the
-            // rollout here keeps the search alive; aborting the process would
-            // take the whole backend down with a state we can still score.
-            // Ironclad keeps the original diagnostics and assert.
-            if (state.player.cc == CharacterClass::DEFECT) break;
-            std::cerr << state.seed << " " << simulationIdx << std::endl;
-            std::cerr << state.monsters.arr[0].getName() << " " << state.floorNum << " " << monsterEncounterStrings[static_cast<int>(state.encounter)] << std::endl;
-            assert(false);
-        }
-
-        auto dist = std::uniform_int_distribution<int>(0, static_cast<int>(tempNode.edges.size())-1);
-        // Tree expansion still includes every legal action. Only the rollout
-        // policy gives END_TURN one tenth the weight while cards are playable.
-        const bool hasCard = std::any_of(tempNode.edges.begin(), tempNode.edges.end(),
-            [](const auto &edge) { return edge.action.getActionType() == ActionType::CARD; });
-        int selectedIdx;
-        std::uniform_int_distribution<int> keepEndTurn(0, 9);
-        do {
-            selectedIdx = dist(randGen);
-        } while (hasCard && tempNode.edges[selectedIdx].action.getActionType() == ActionType::END_TURN
-                 && keepEndTurn(randGen) != 0);
-
-        // Preserve the accepted sampler's CARD/POTION/END_TURN choice.
-        // On half of CARD draws (three quarters for combat4), prefer expert ordering;
-        // sample uniformly among tied cards/targets. Tree expansion is unchanged.
-        if (tempNode.edges[selectedIdx].action.getActionType() == ActionType::CARD
-                && (combat4Enabled ? std::uniform_int_distribution<int>(0, 3)(randGen) != 0
-                                   : std::uniform_int_distribution<int>(0, 1)(randGen) == 1)) {
-            int bestOrder = std::numeric_limits<int>::max();
-            preferred.clear();
-            for (int i = 0; i < static_cast<int>(tempNode.edges.size()); ++i) {
-                const auto &candidate = tempNode.edges[i].action;
-                if (candidate.getActionType() != ActionType::CARD) continue;
-                const int order = search::Expert::getPlayOrdering(
-                    state.cards.hand[candidate.getSourceIdx()].getId());
-                if (order < bestOrder) {
-                    bestOrder = order;
-                    preferred.clear();
-                }
-                if (order == bestOrder) preferred.push_back(i);
+        rolloutNode.edges.clear();
+        Action action;
+        if (state.inputState == InputState::PLAYER_NORMAL) {
+            action = sampleNormalAction(*this, state);
+        } else {
+            enumerateActionsImpl(rolloutNode, state, preservePotions);
+            if (rolloutNode.edges.empty()) {
+                // A Defect state with no legal action cannot be continued. Ending the
+                // rollout here keeps the search alive; aborting the process would
+                // take the whole backend down with a state we can still score.
+                // Ironclad keeps the original diagnostics and assert.
+                if (state.player.cc == CharacterClass::DEFECT) break;
+                std::cerr << state.seed << " " << state.turn << std::endl;
+                std::cerr << state.monsters.arr[0].getName() << " " << state.floorNum << " " << monsterEncounterStrings[static_cast<int>(state.encounter)] << std::endl;
+                assert(false);
             }
-            selectedIdx = preferred[std::uniform_int_distribution<int>(
-                0, static_cast<int>(preferred.size()) - 1)(randGen)];
+            const int count = static_cast<int>(rolloutNode.edges.size());
+            action = rolloutNode.edges[std::uniform_int_distribution<int>(0, count - 1)(randGen)].action;
         }
-
-        if (focusTargets) {
-            const auto chosen = tempNode.edges[selectedIdx].action;
-            if (chosen.getActionType() == ActionType::CARD) {
-                const auto &card = state.cards.hand[chosen.getSourceIdx()];
-                if (card.getType() == CardType::ATTACK && card.requiresTarget()) {
-                    int bestDurability = state.monsters.arr[chosen.getTargetIdx()].curHp
-                                       + state.monsters.arr[chosen.getTargetIdx()].block;
-                    // Change only the target of this sampled attack. All options
-                    // come from the legal-action list; ties keep the sampled target.
-                    for (int i = 0; i < static_cast<int>(tempNode.edges.size()); ++i) {
-                        const auto a = tempNode.edges[i].action;
-                        if (a.getActionType() != ActionType::CARD ||
-                            a.getSourceIdx() != chosen.getSourceIdx()) continue;
-                        const auto &m = state.monsters.arr[a.getTargetIdx()];
-                        const int durability = m.curHp + m.block;
-                        if (durability < bestDurability) {
-                            bestDurability = durability;
-                            selectedIdx = i;
-                        }
-                    }
-                }
-            }
-        }
-        const auto action = tempNode.edges[selectedIdx].action;
-//        action.printDesc(std::cout, state) << std::endl;
         actionStack.push_back(action);
-        action.execute(state);
-
-        tempNode.edges.clear();
+        action.executeEnumerated(state);
     }
 }
 
@@ -470,61 +437,152 @@ void enumerateActionsImpl(NodeLike &node,
 #endif
 }
 
+// The same hand description supplies exhaustive tree edges and random rollouts.
+// A targeted card contributes one action per target, in descending monster order.
+struct PlayableHand {
+    fixed_list<std::pair<int,int>, CardManager::MAX_HAND_SIZE> slots;
+    fixed_list<int, 5> targets;
+    unsigned targetedSlots = 0;
+    int actionCount = 0;
+    int preferredCount = 0;
+    int onlyPreferredSlot = -1;
+    int preferredOrder = std::numeric_limits<int>::max();
+
+    bool needsTarget(int slot) const { return (targetedSlots & (1u << slot)) != 0; }
+    int width(int slot) const { return needsTarget(slot) ? targets.size() : 1; }
+
+    void sortSlots() {
+        // At most ten slots. Move only the preceding slots of higher rank;
+        // equal ranks keep their original hand order in the returned actions.
+        for (int i = 1; i < slots.size(); ++i) {
+            const auto value = slots[i];
+            int j = i;
+            while (j > 0 && value.second < slots[j - 1].second) {
+                slots[j] = slots[j - 1];
+                --j;
+            }
+            slots[j] = value;
+        }
+    }
+};
+
+template<bool forRollout>
+static PlayableHand describeHand(const BattleContext &bc) {
+    PlayableHand hand;
+    if (!bc.isCardPlayAllowed()) return hand;
+    for (int i = bc.monsters.monsterCount - 1; i >= 0; --i) {
+        if (bc.monsters.arr[i].isTargetable())
+            hand.targets.push_back(i);
+    }
+    const bool hasLegalTarget = !hand.targets.empty() && !bc.monsters.areMonstersBasicallyDead();
+    const HandPlayRules rules(bc.player, hasLegalTarget);
+    for (int slot = 0; slot < bc.cards.cardsInHand; ++slot) {
+        const auto &card = bc.cards.hand[slot];
+        const unsigned flags = HandPlayRules::flagsFor(card);
+        if (!rules.allows(card, flags, bc)) continue;
+        if (slot > 0) {
+            const auto &previous = bc.cards.hand[slot - 1];
+            if (card.id == previous.id && card.costForTurn == previous.costForTurn &&
+                card.cost == previous.cost && card.freeToPlayOnce == previous.freeToPlayOnce &&
+                card.specialData == previous.specialData &&
+                (card.upgraded == previous.upgraded || card.id == CardId::SEARING_BLOW)) continue;
+        }
+
+        const int order = Expert::getPlayOrdering(card.id);
+        hand.slots.push_back({slot, order});
+        if (HandPlayRules::needsTarget(flags)) hand.targetedSlots |= 1u << slot;
+        if constexpr (forRollout) {
+            const int width = hand.width(slot);
+            hand.actionCount += width;
+            if (order < hand.preferredOrder) {
+                hand.preferredOrder = order;
+                hand.preferredCount = width;
+                hand.onlyPreferredSlot = slot;
+            } else if (order == hand.preferredOrder) {
+                hand.preferredCount += width;
+                hand.onlyPreferredSlot = -1;
+            }
+        }
+    }
+    return hand;
+}
+
 template<class NodeLike>
-void enumerateCardActionsImpl(NodeLike &node,
-                                                            const BattleContext &bc) {
-    if (!bc.isCardPlayAllowed()) {
-        return;
-    }
-
-    fixed_list<std::pair<int,int>, 10> playableHandIdxs;
-    for (int handIdx = 0; handIdx < bc.cards.cardsInHand; ++handIdx) {
-        const auto &c = bc.cards.hand[handIdx];
-        if (!c.canUseOnAnyTarget(bc)) {
-            continue;
-        }
-
-        bool isUniqueAction = true;
-
-        if (handIdx > 0) {
-            const auto &lastCard = bc.cards.hand[handIdx-1];
-
-            bool isEqualToLastCard = c.id == lastCard.id &&
-                    c.getUpgradeCount() == lastCard.getUpgradeCount() &&
-                    // both should be less than deck size c.uniqueId < bc.cards.deck
-                    c.costForTurn == lastCard.costForTurn &&
-                    c.cost == lastCard.cost &&
-                    c.freeToPlayOnce == lastCard.freeToPlayOnce &&
-                    c.specialData == lastCard.specialData;
-
-            if (isEqualToLastCard) {
-                isUniqueAction = false;
-            }
-        }
-
-        if (isUniqueAction) {
-            playableHandIdxs.push_back( {handIdx, search::Expert::getPlayOrdering(c.getId())} );
-        }
-    }
-
-    std::sort(playableHandIdxs.begin(), playableHandIdxs.end(), [](auto a, auto b) { return a.second < b.second; });
-
-    for (auto pair : playableHandIdxs) {
-        const auto handIdx = pair.first;
-        const auto &c = bc.cards.hand[handIdx];
-
-        if (c.requiresTarget()) {
-            for (int tIdx = bc.monsters.monsterCount-1; tIdx >= 0; --tIdx) {
-                if (!bc.monsters.arr[tIdx].isTargetable()) {
-                    continue;
-                }
-                node.edges.push_back({Action(ActionType::CARD, handIdx, tIdx)});
-            }
+void enumerateCardActionsImpl(NodeLike &node, const BattleContext &bc) {
+    auto hand = describeHand<false>(bc);
+    hand.sortSlots();
+    for (const auto &entry : hand.slots) {
+        const int slot = entry.first;
+        if (hand.needsTarget(slot)) {
+            for (int target : hand.targets)
+                node.edges.push_back({Action(ActionType::CARD, slot, target)});
         } else {
-            node.edges.push_back({Action(ActionType::CARD, handIdx)});
+            node.edges.push_back({Action(ActionType::CARD, slot)});
         }
     }
+}
 
+static Action sampleNormalAction(BattleScumSearcher2 &searcher, const BattleContext &bc) {
+    auto hand = describeHand<true>(bc);
+    auto &potions = searcher.rolloutNode;
+    enumeratePotionActionsImpl(potions, bc, searcher.preservePotions);
+    // The full list is cards, potions, then END_TURN. All random draws use
+    // its original indices even when the selected action needs no sorted hand.
+    const int endTurn = hand.actionCount + static_cast<int>(potions.edges.size());
+    auto &rng = searcher.randGen;
+    std::uniform_int_distribution<int> keepEndTurn(0, 9);
+    int index;
+    do {
+        index = std::uniform_int_distribution<int>(0, endTurn)(rng);
+    } while (hand.actionCount != 0 && index == endTurn && keepEndTurn(rng) != 0);
+    if (index == endTurn) return Action(ActionType::END_TURN);
+    if (index >= hand.actionCount) return potions.edges[index - hand.actionCount].action;
+
+    const bool prefer = searcher.combat4Enabled ? std::uniform_int_distribution<int>(0, 3)(rng) != 0
+                                                 : std::uniform_int_distribution<int>(0, 1)(rng) == 1;
+    if (prefer) index = std::uniform_int_distribution<int>(0, hand.preferredCount - 1)(rng);
+    int slot;
+    if (prefer && hand.onlyPreferredSlot >= 0) {
+        slot = hand.onlyPreferredSlot;
+    } else if (hand.slots.size() == 1) {
+        slot = hand.slots.front().first;
+    } else {
+        // Use a stable hand-slot tie rule for equal priorities. When a rollout
+        // requests a preferred card, only minimum-rank slots can contribute.
+        if (prefer) {
+            int i = 0;
+            for (;; ++i) {
+                const auto &entry = hand.slots[i];
+                if (entry.second != hand.preferredOrder) continue;
+                const int width = hand.width(entry.first);
+                if (index < width) break;
+                index -= width;
+            }
+            slot = hand.slots[i].first;
+        } else {
+            hand.sortSlots();
+            int i = 0;
+            while (index >= hand.width(hand.slots[i].first)) {
+                index -= hand.width(hand.slots[i].first);
+                ++i;
+            }
+            slot = hand.slots[i].first;
+        }
+    }
+    if (!hand.needsTarget(slot)) return Action(ActionType::CARD, slot);
+    int target = hand.targets[index];
+    if (searcher.focusTargets && hand.targets.size() > 1 && bc.cards.hand[slot].getType() == CardType::ATTACK) {
+        const auto durability = [&](int i) { return bc.monsters.arr[i].curHp + bc.monsters.arr[i].block; };
+        int best = durability(target);
+        for (int other : hand.targets) {
+            const int value = durability(other);
+            if (value < best) {
+                best = value;
+                target = other;
+            }
+        }
+    }
+    return Action(ActionType::CARD, slot, target);
 }
 
 template<class NodeLike>

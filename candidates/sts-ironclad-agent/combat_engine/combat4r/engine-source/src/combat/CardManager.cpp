@@ -427,13 +427,15 @@ void CardManager::draw(BattleContext &bc, int amount) {
 
         }
 
-        for (const auto &power : bc.player.powerOrder) {
-            if (power.status == PS::EVOLVE && c.getType() == CardType::STATUS &&
-                    !bc.player.hasStatus<PS::NO_DRAW>()) {
-                bc.addToBot(Actions::DrawCards(bc.player.getStatus<PS::EVOLVE>()));
-            } else if (power.status == PS::FIRE_BREATHING &&
-                    (c.getType() == CardType::STATUS || c.getType() == CardType::CURSE)) {
-                bc.addToBot(Actions::DamageAllEnemy(bc.player.getStatus<PS::FIRE_BREATHING>()));
+        const auto type = c.getType();
+        if (type == CardType::STATUS || type == CardType::CURSE) {
+            for (const auto &power : bc.player.powerOrder) {
+                if (power.status == PS::EVOLVE && type == CardType::STATUS &&
+                        !bc.player.hasStatus<PS::NO_DRAW>()) {
+                    bc.addToBot(Actions::DrawCards(bc.player.getStatus<PS::EVOLVE>()));
+                } else if (power.status == PS::FIRE_BREATHING) {
+                    bc.addToBot(Actions::DamageAllEnemy(bc.player.getStatus<PS::FIRE_BREATHING>()));
+                }
             }
         }
 

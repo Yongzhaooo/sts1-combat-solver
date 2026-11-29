@@ -10,13 +10,6 @@
 
 using namespace sts;
 
-bool MonsterGroup::areMonstersBasicallyDead() const {
-    if (monstersAlive > 0) return false;
-    for (int i=0;i<monsterCount;++i)
-        if (arr[i].id==MonsterId::AWAKENED_ONE && arr[i].halfDead) return false;
-    return true;
-}
-
 int MonsterGroup::getTargetableCount() const {
     int count = 0;
     for (int i = 0; i < monsterCount; ++i) {

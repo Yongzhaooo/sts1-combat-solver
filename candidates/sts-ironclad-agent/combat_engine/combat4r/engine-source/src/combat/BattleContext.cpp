@@ -783,8 +783,7 @@ void BattleContext::executeActions() {
 
         if (!actionQueue.isEmpty()) {
             // do a action
-            auto a = actionQueue.popFront();
-            a(*this);
+            actionQueue.executeFront(*this);
             continue;
         }
 

@@ -8,47 +8,6 @@
 
 using namespace sts;
 
-search::Action::Action(std::uint32_t bits) : bits(bits) {}
-search::Action::Action(search::ActionType actionType) : bits(static_cast<int>(actionType) << 29) {}
-search::Action::Action(search::ActionType actionType, int idx1) : bits((static_cast<int>(actionType) << 29) | (idx1 & 0xFFFF)) {}
-search::Action::Action(search::ActionType actionType, int idx1, int idx2) : bits((static_cast<int>(actionType) << 29) | ((idx2 & 0x1FFF) << 16) | (idx1 & 0xFFFF)) {}
-//
-//search::Action::Action(search::ActionType actionType) : Action(actionType, 0, 0) {}
-//
-//search::Action::Action(search::ActionType actionType, int idx1) : Action(actionType, idx1, 0) {}
-//
-//search::Action::Action(search::ActionType actionType, int idx1, int idx2) : actionType(actionType), idx1(idx1),
-//                                                                            idx2(idx2) {}
-
-bool search::Action::operator==(const search::Action &rhs) const {
-    return bits == rhs.bits;
-//    return actionType == rhs.actionType && idx1 == rhs.idx1 && idx2 == rhs.idx2;
-}
-
-bool search::Action::operator!=(const search::Action &rhs) const {
-    return !(rhs == *this);
-}
-
-search::ActionType search::Action::getActionType() const {
-    return static_cast<ActionType>((bits >> 29) & 0xF);
-//    return actionType;
-}
-
-int search::Action::getSourceIdx() const {
-//    return idx1;
-    return bits & 0xFFFF;
-}
-
-int search::Action::getTargetIdx() const {
-//    return idx2;
-    return (bits >> 16) & 0x1FFF;
-}
-
-int search::Action::getSelectIdx() const {
-//    return idx1;
-    return bits & 0xFFFF;
-}
-
 fixed_list<int, 10> search::Action::getSelectedIdxs() const {
     fixed_list<int,10> ret;
     int i = 0;
@@ -503,7 +462,18 @@ void search::Action::execute(BattleContext &bc) const {
         assert(false);
     }
 #endif
+    applyToBattle(bc);
+}
 
+void search::Action::executeEnumerated(BattleContext &bc) const {
+#if defined(sts_asserts) && !defined(NDEBUG)
+    execute(bc);
+#else
+    applyToBattle(bc);
+#endif
+}
+
+void search::Action::applyToBattle(BattleContext &bc) const {
     if (getActionType() == ActionType::SINGLE_CARD_SELECT &&
         ((bc.cardSelectInfo.cardSelectTask == CardSelectTask::FORETHOUGHT && bc.cardSelectInfo.canPickAnyNumber) ||
          (bc.cardSelectInfo.cardSelectTask == CardSelectTask::LIQUID_MEMORIES_POTION && bc.cardSelectInfo.pickCount > 1))) {

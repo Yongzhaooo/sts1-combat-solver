@@ -4,11 +4,14 @@
 
 #include "combat/CardInstance.h"
 
-#include "combat/BattleContext.h"
+#include <algorithm>
+#include <iterator>
+
+#include "combat/HandPlayRules.h"
 
 using namespace sts;
 
-CardInstance::CardInstance(CardId id, bool upgraded) : id(id), upgraded(upgraded) {
+CardInstance::CardInstance(CardId id, bool upgraded) : id(id), upgraded(upgraded), freeToPlayOnce(false), retain(false) {
     if (id == CardId::RITUAL_DAGGER) specialData = 15;
     // GeneticAlgorithm.java starts with misc = 1 and baseBlock = misc.
     else if (id == CardId::GENETIC_ALGORITHM) specialData = 1;
@@ -24,35 +27,11 @@ CardInstance::CardInstance(const Card &card) : CardInstance(card.getId(), card.i
     }
 }
 
-CardId CardInstance::getId() const {
-    return id;
-}
-
-CardType CardInstance::getType() const {
-    return getCardType(id);
-}
-
 const char *CardInstance::getName() const {
     if (upgraded) {
 
     }
     return cardNames[static_cast<int>(id)];
-}
-
-std::int16_t CardInstance::getUniqueId() const {
-    return uniqueId;
-}
-
-bool CardInstance::isUpgraded() const {
-    return upgraded;
-}
-
-int CardInstance::getUpgradeCount() const {
-    if (id == CardId::SEARING_BLOW) {
-        return specialData;
-    } else {
-        return upgraded & 0x1;
-    }
 }
 
 bool CardInstance::canUpgrade() const {
@@ -73,14 +52,6 @@ bool CardInstance::doesExhaust() const {
     return exhaust || doesCardExhaust(id, upgraded);
 }
 
-bool CardInstance::hasSelfRetain() const {
-    return doesCardSelfRetain(id, upgraded);
-}
-
-bool CardInstance::requiresTarget() const {
-    return cardTargetsEnemy(id, isUpgraded());
-}
-
 bool CardInstance::isXCost() const {
     return sts::isXCost(id);
 }
@@ -96,10 +67,6 @@ int CardInstance::recycleEnergyGain(const int currentEnergy) const {
         return costForTurn;
     }
     return 0;
-}
-
-bool CardInstance::isBloodCard() const {
-    return getId() == CardId::BLOOD_FOR_BLOOD || getId() == CardId::MASTERFUL_STAB;
 }
 
 bool CardInstance::usesSpecialData() const {
@@ -136,17 +103,6 @@ void CardInstance::updateCost(int amount) {
 void CardInstance::setCostForCombat(int newCost) {
     // todo should this set costForTurn to newCost? this isn't used exactly like this in game
     cost = static_cast<int8_t>(newCost);
-}
-
-void CardInstance::setCostForTurn(int newCost) {
-//#ifdef sts_asserts
-//    assert(newCost >= 0);
-//#endif
-    // AbstractCard.setCostForTurn leaves an X cost (-1) alone: those cards never
-    // take a this-turn override, they spend whatever energy is available.
-    if (costForTurn >= 0) {
-        costForTurn = static_cast<int8_t>(std::max(0,newCost));
-    }
 }
 
 void CardInstance::setUniqueId(int _uniqueId) {
@@ -289,77 +245,18 @@ bool CardInstance::canUseOnAnyTarget(const BattleContext &bc) const {
     }
 }
 
+bool HandPlayRules::passesPileCheck(CardId id, const BattleContext &bc) {
+    if (id == CardId::CLASH) return canUseClash(bc);
+    const auto needed = id == CardId::SECRET_TECHNIQUE ? CardType::SKILL : CardType::ATTACK;
+    return std::any_of(bc.cards.drawPile.begin(), bc.cards.drawPile.end(),
+                       [needed](const auto &card) { return card.getType() == needed; });
+}
+
 bool CardInstance::canUse(const BattleContext &bc, int target, const bool inAutoplay) const {
-    // Energy rejection is independent of targets and card-specific conditions.
-    if (!inAutoplay && bc.player.energy < costForTurn && !isFreeToPlay(bc)) {
-        return false;
-    }
-    // A pending Awakened One rebirth keeps combat alive with no target (-1).
-    // Validate the index before looking into the monster array.
-    if (this->requiresTarget() && (target < 0 || target >= bc.monsters.monsterCount ||
-            bc.monsters.areMonstersBasicallyDead() || !bc.monsters.arr[target].isTargetable())) {
-        return false;
-    }
-
-    // this is handled elsewhere now
-//    if (purgeOnUse) {
-//        return true;
-//    }
-
-
-    // todo grand finale, signature move, reflex, deus ex machina, tactician
-    switch (getType()) {
-        case CardType::ATTACK:
-            if (bc.player.hasStatus<PS::ENTANGLED>()) {
-                return false;
-            }
-            if (getId() == CardId::CLASH && !canUseClash(bc)) {
-                return false;
-            }
-            break;
-
-        case CardType::SKILL:
-            if (id == CardId::SECRET_TECHNIQUE) {
-                const bool haveSkill = std::find_if(
-                        bc.cards.drawPile.begin(),
-                        bc.cards.drawPile.end(),
-                        [](const auto &c) { return c.getType() == CardType::SKILL; })
-                                != bc.cards.drawPile.end(); // todo maybe speed up
-                if (!haveSkill) {
-                    return false;
-                }
-            } else if (id == CardId::SECRET_WEAPON) {
-                const bool haveAttack = std::find_if(
-                        bc.cards.drawPile.begin(),
-                        bc.cards.drawPile.end(),
-                        [](const auto &c) { return c.getType() == CardType::ATTACK; })
-                                       != bc.cards.drawPile.end(); // todo maybe speed up
-                if (!haveAttack) {
-                    return false;
-                }
-            }
-            break;
-
-        case CardType::CURSE:
-            if (!bc.player.hasRelic<RelicId::BLUE_CANDLE>()) {
-                return false;
-            }
-            break;
-
-        case CardType::STATUS:
-            if (!bc.player.hasRelic<RelicId::MEDICAL_KIT>() && id != CardId::SLIMED) {
-                return false;
-            }
-            break;
-
-        case CardType::INVALID:
-            return false;
-
-        default:
-            break;
-    }
-
-    return true;
+    const auto flags = HandPlayRules::flagsFor(*this);
+    if (HandPlayRules::needsTarget(flags) && (target < 0 || target >= bc.monsters.monsterCount ||
+            bc.monsters.areMonstersBasicallyDead() || !bc.monsters.arr[target].isTargetable())) return false;
+    return HandPlayRules(bc.player).allows(*this, flags, bc, inAutoplay);
 }
 
 namespace sts {

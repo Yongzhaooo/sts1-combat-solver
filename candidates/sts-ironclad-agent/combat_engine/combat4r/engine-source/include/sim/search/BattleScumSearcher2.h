@@ -34,6 +34,17 @@ namespace sts::search {
         struct EdgeRange {
             Edge *data = nullptr;
             std::uint32_t count = 0;
+            // An unexpanded leaf may cache its terminal HP. An expanded node
+            // instead tracks its first unvisited child. count selects the member.
+            // -2 means unknown; -1 is the bounded nonterminal rollout result.
+            // A known terminal leaf stores its exact score in evaluationSum.
+            union {
+                int terminalHp = -2;
+                mutable std::uint32_t firstUnvisited;
+            };
+            EdgeRange() = default;
+            EdgeRange(Edge *children, std::uint32_t size)
+                : data(children), count(size), firstUnvisited(0) { assert(size); }
             std::size_t size() const { return count; }
             bool empty() const { return count == 0; }
             Edge *begin();
@@ -42,15 +53,12 @@ namespace sts::search {
             const Edge *end() const;
             Edge &operator[](std::size_t index);
             const Edge &operator[](std::size_t index) const;
-            void clear() { data = nullptr; count = 0; }
+            void clear() { data = nullptr; count = 0; terminalHp = -2; }
         };
         struct Node {
             std::int64_t simulationCount = 0;
             double evaluationSum = 0;
             EdgeRange edges;
-            // -2 means unknown; -1 is the bounded nonterminal rollout result.
-            // A known terminal leaf stores its exact score in evaluationSum.
-            int terminalHp = -2;
         };
 
         struct Edge {
@@ -59,12 +67,9 @@ namespace sts::search {
         };
 
         class EdgeArena {
-            struct Block {
-                std::unique_ptr<Edge[]> data;
-                std::size_t capacity;
-                std::size_t used = 0;
-            };
-            std::vector<Block> blocks;
+            // Each vector reserves its final capacity once before publishing
+            // edges. The unused tail has storage but contains no live edges.
+            std::vector<std::vector<Edge>> blocks;
         public:
             Edge *allocate(std::size_t count);
             std::size_t storageBytes() const;
@@ -77,6 +82,9 @@ namespace sts::search {
 
         std::unique_ptr<const BattleContext> rootState;
         Node root;
+        // Each simulation overwrites this entire state from its starting snapshot.
+        // Reusing the object preserves vector capacities between independent rollouts.
+        BattleContext simulationState;
 
         EvalFnc evalFnc;
         double explorationParameter = 3*sqrt(2);
@@ -100,18 +108,18 @@ namespace sts::search {
         // Reused only by this searcher's sequential rollouts. No node or state
         // references escape; preserve enumeration and random-draw order.
         RolloutNode rolloutNode;
-        std::vector<int> rolloutPreferred;
         // At most 32 complete first-action states within one search() call.
         // Includes rule state and RNG; no approximate state merging.
         std::vector<std::unique_ptr<const BattleContext>> prefixStates;
         bool prefixCaching = false;
         struct PrefixSnapshot {
             const Node *node = nullptr;
-            std::unique_ptr<const BattleContext> state;
+            std::unique_ptr<BattleContext> state;
         };
         // Direct-mapped, tagged cache; collisions affect cost, never results.
         // Tree node addresses are stable during search(), then all tags expire.
         std::vector<PrefixSnapshot> deeperPrefixStates;
+        std::vector<PrefixSnapshot> pathSnapshots;
 
         explicit BattleScumSearcher2(const BattleContext &bc, EvalFnc evalFnc=&evaluateEndState);
 

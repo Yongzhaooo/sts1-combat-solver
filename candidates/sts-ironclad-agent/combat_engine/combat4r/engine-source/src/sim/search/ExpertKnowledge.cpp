@@ -6,7 +6,7 @@
 
 using namespace sts;
 
-int sts::search::Expert::getPlayOrdering(CardId id) {
+static constexpr int playOrderForCard(CardId id) {
     switch (id) {
         case CardId::NORMALITY:
             return -30;
@@ -199,6 +199,13 @@ int sts::search::Expert::getPlayOrdering(CardId id) {
     }
 
 }
+
+const std::array<int, std::size(cardTypes)> search::Expert::playOrdering = [] {
+    std::array<int, std::size(cardTypes)> orders{};
+    for (std::size_t i = 0; i < orders.size(); ++i)
+        orders[i] = playOrderForCard(static_cast<CardId>(i));
+    return orders;
+}();
 
 int search::Expert::getBossRelicOrdering(RelicId id) {
     switch (id) {
