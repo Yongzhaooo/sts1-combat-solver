@@ -102,12 +102,16 @@ public:
     explicit StatePool(std::size_t limit) : limit_(limit) {}
     StatePool(const StatePool &) = delete;
     StatePool &operator=(const StatePool &) = delete;
-    ~StatePool() { poolStates -= free_.size(); for (auto *p : free_) delete p; }
+    ~StatePool() {
+        poolStates -= free_.size();
+        for (auto *p : free_) delete p;
+        for (void *block : blocks_) ::operator delete(block);
+    }
     std::shared_ptr<BattleContext> clone(const BattleContext &src) {
-        if (free_.empty()) { ++poolStates; return std::shared_ptr<BattleContext>(new BattleContext(src), Release{this}); }
+        if (free_.empty()) { ++poolStates; return std::shared_ptr<BattleContext>(new BattleContext(src), Release{this}, BlockAllocator<char>{this}); }
         BattleContext *p = free_.back();
         free_.pop_back();
-        std::shared_ptr<BattleContext> out(p, Release{this});  // back to the pool should the assignment throw
+        std::shared_ptr<BattleContext> out(p, Release{this}, BlockAllocator<char>{this});  // back to the pool should the assignment throw
         *p = src;
         return out;
     }
@@ -119,7 +123,29 @@ private:
             else { --poolStates; delete p; }
         }
     };
+    // The shared_ptr control block of every clone comes from a free list of one block size instead of malloc; the pool
+    // outlives every state cloned from it, so the blocks may point back at it.
+    void *takeBlock(std::size_t bytes) {
+        if (bytes == blockBytes_ && !blocks_.empty()) { void *b = blocks_.back(); blocks_.pop_back(); return b; }
+        blockBytes_ = bytes;
+        return ::operator new(bytes);
+    }
+    void giveBlock(void *block, std::size_t bytes) {
+        if (bytes == blockBytes_) blocks_.push_back(block); else ::operator delete(block);
+    }
+    template <class T> struct BlockAllocator {
+        using value_type = T;
+        StatePool *pool;
+        explicit BlockAllocator(StatePool *pool) : pool(pool) {}
+        template <class U> BlockAllocator(const BlockAllocator<U> &other) : pool(other.pool) {}
+        T *allocate(std::size_t n) { return static_cast<T *>(pool->takeBlock(n * sizeof(T))); }
+        void deallocate(T *block, std::size_t n) { pool->giveBlock(block, n * sizeof(T)); }
+        template <class U> bool operator==(const BlockAllocator<U> &other) const { return pool == other.pool; }
+        template <class U> bool operator!=(const BlockAllocator<U> &other) const { return pool != other.pool; }
+    };
     std::vector<BattleContext *> free_;
+    std::vector<void *> blocks_;  // recycled control blocks, all blockBytes_ long
+    std::size_t blockBytes_ = 0;
     std::size_t limit_;
 };
 
