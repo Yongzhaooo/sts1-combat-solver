@@ -34,6 +34,7 @@ namespace sts {
         SEEK,
         SETUP,
         WARCRY,
+        DISCARD_ONE,
     };
 
     static constexpr const char* cardSelectTaskStrings[] = {
@@ -58,6 +59,7 @@ namespace sts {
             "SEEK",
             "SETUP",
             "WARCRY",
+            "DISCARD_ONE",
     };
 
     struct CardSelectInfo {

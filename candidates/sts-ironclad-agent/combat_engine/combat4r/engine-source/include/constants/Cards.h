@@ -740,6 +740,7 @@ namespace sts {
             case CardId::SADISTIC_NATURE:
             case CardId::SECRET_TECHNIQUE:
             case CardId::SECRET_WEAPON:
+            case CardId::SHIV:
             case CardId::SWIFT_STRIKE:
             case CardId::THINKING_AHEAD:
             case CardId::TRIP:

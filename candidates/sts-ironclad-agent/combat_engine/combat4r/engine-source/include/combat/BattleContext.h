@@ -237,6 +237,7 @@ namespace sts {
         void chooseForethoughtCard(int handIdx);
         void chooseHeadbuttCard(int discardIdx);
         void chooseRecycleCard(int handIdx);
+        void chooseDiscardOneCard(int handIdx);
         void chooseWarcryCard(int handIdx);
 
         // multi card helpers
