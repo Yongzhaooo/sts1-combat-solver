@@ -120,11 +120,11 @@ Action Actions::SunderAction(int idx, int damage) {
     }};
 }
 
-Action Actions::AttackAllEnemy(DamageMatrix damageMatrix) {
+Action Actions::AttackAllEnemy(DamageMatrix damageMatrix, DamageType type) {
     return {[=] (BattleContext &bc) {
         for (int i = 0; i < bc.monsters.monsterCount; ++i) {
             if (!bc.monsters.arr[i].isDeadOrEscaped()) {
-                bc.monsters.arr[i].attacked(bc, damageMatrix[i]);
+                bc.monsters.arr[i].attacked(bc, damageMatrix[i], type);
             }
         }
 
@@ -463,9 +463,7 @@ Action Actions::MonsterStartTurnAction() {
 }
 
 namespace {
-    // LockOnPower: orb damage against a locked target is increased by 50%. The
-    // game applies this per target, so multi-target orb hits resolve one enemy at
-    // a time instead of through a single DamageAllEnemy action.
+    // LockOnPower: each locked target takes 50% more orb damage.
     int lockOnDamage(const BattleContext &bc, int targetIdx, int damage) {
         if (targetIdx >= 0 && targetIdx < bc.monsters.monsterCount
                 && bc.monsters.arr[targetIdx].hasStatus<MS::LOCK_ON>()) {
@@ -495,11 +493,17 @@ namespace {
                 // consumes no target roll (Lightning checks hasPower("Electro")).
                 const int damage = 3 + focus;
                 if (bc.player.hasStatus<PS::ELECTRO>()) {
-                    for (int i = 0; i < bc.monsters.monsterCount; ++i) {
-                        if (!bc.monsters.arr[i].isDeadOrEscaped()) {
-                            bc.addToBot(Actions::AttackEnemy(i, lockOnDamage(bc, i, damage), DamageType::THORNS));
+                    bc.addToBot({[damage] (BattleContext &bc) {
+                        // LightningOrbEvokeAction builds the matrix at execution
+                        // and queues one DamageAllEnemiesAction at the front.
+                        DamageMatrix damageMatrix{};
+                        for (int i = 0; i < bc.monsters.monsterCount; ++i) {
+                            if (!bc.monsters.arr[i].isDeadOrEscaped()) {
+                                damageMatrix[i] = lockOnDamage(bc, i, damage);
+                            }
                         }
-                    }
+                        bc.addToTop(Actions::AttackAllEnemy(damageMatrix, DamageType::THORNS));
+                    }});
                 } else {
                     // LightningOrb.onEndOfTurn queues LightningOrbPassiveAction, whose
                     // triggerPassiveEffect calls AbstractDungeon.getRandomMonster() as it
@@ -542,35 +546,15 @@ namespace {
     }
 }
 
-namespace {
-    // LoopPower triggers the oldest orb's passive by calling both onStartOfTurn and
-    // onEndOfTurn (only Plasma overrides the former). The game reads the orb's stored
-    // passiveAmount, which only refreshes when Focus changes - and BiasPower queues its
-    // decrement on atStartOfTurn instead of applying it, so a Loop trigger that runs
-    // later must still use the Focus that was in effect when the power fired (F22:
-    // Shelled Parasite, Focus 3 with Bias 1, game keeps block 2 = 14 - 2 * 6, not 4).
-    void triggerOrbPassive(BattleContext &bc, int orbIdx, int focus) {
-        if (orbIdx < 0 || orbIdx >= bc.player.orbs.size()) {
-            return;
-        }
-        auto &orb = bc.player.orbs[orbIdx];
-        if (orb.type == Orb::FUSION) {
-            bc.addToBot(Actions::GainEnergy(1));
-        }
-        triggerOrbEndOfTurnPassive(bc, orb, focus);
+void Actions::TriggerFirstOrbPassive(BattleContext &bc) {
+    if (bc.player.orbs.empty()) {
+        return;
     }
-}
-
-Action Actions::TriggerOrbPassiveAction(int orbIdx) {
-    return {[=] (BattleContext &bc) {
-        triggerOrbPassive(bc, orbIdx, bc.player.focus);
-    }};
-}
-
-Action Actions::TriggerOrbPassiveAction(int orbIdx, int focusAtTrigger) {
-    return {[=] (BattleContext &bc) {
-        triggerOrbPassive(bc, orbIdx, focusAtTrigger);
-    }};
+    auto &orb = bc.player.orbs[0];
+    if (orb.type == Orb::FUSION) {
+        bc.addToBot(Actions::GainEnergy(1));
+    }
+    triggerOrbEndOfTurnPassive(bc, orb, bc.player.focus);
 }
 
 Action Actions::TriggerStartOfTurnOrbsAction() {
