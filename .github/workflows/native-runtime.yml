@@ -87,6 +87,8 @@ jobs:
       - run: python tools/check_search_progress.py
       - run: python tools/check_search_memory.py
       - run: python tools/check_snapshot_import.py
+      - name: Full-state digest, comparator mutation and determinism
+        run: python tools/check_state_digest.py --smoke
       - run: python tools/check_empty_orb_slot.py
       - run: python tools/check_character_fields.py
       - run: python tools/check_card_colors.py

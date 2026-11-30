@@ -15,6 +15,7 @@
 namespace sts {
 
     struct BattleContext;
+    struct DigestAccess; // combat/StateDigest.h reads the ring
     using ActionFunction = std::function<void(BattleContext &)>;
 
     // Most combat actions carry at most two integers. They can cross the
@@ -91,6 +92,7 @@ namespace sts {
     // deferred actions (for example, a late Book of Stabbing multi-attack).
     template<int inlineCapacity>
     struct ActionQueue {
+        friend struct DigestAccess;
         static_assert(inlineCapacity > 0);
         int front = 0;
         int back = 0;

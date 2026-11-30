@@ -202,7 +202,17 @@ inline std::vector<float> logits(const sts::BattleContext &bc, const std::vector
     return out;
 }
 
-inline double rankWeight(int rank) { return std::exp(-rank / config().rankTau); }
+// Every edge of every selection asks for exp(-rank / tau); each rank's value is computed once per tau with the same
+// expression, so the result is bit-for-bit what the direct call returns.
+inline double rankWeight(int rank) {
+    const double tau = config().rankTau;
+    if (rank < 0 || rank >= 256) return std::exp(-rank / tau);
+    thread_local double cachedTau = 0;
+    thread_local std::vector<double> table;
+    if (table.empty() || !(tau == cachedTau)) { table.clear(); cachedTau = tau; }
+    while (static_cast<int>(table.size()) <= rank) table.push_back(std::exp(-static_cast<int>(table.size()) / tau));
+    return table[rank];
+}
 
 inline int allowedChildren(std::int64_t visits, int size) {
     const auto &c = config();

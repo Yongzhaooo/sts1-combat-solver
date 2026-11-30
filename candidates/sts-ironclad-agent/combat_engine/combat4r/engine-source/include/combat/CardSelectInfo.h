@@ -75,6 +75,26 @@ namespace sts {
 
         CardSelectTask cardSelectTask;
 
+        CardSelectInfo() = default;
+        CardSelectInfo(const CardSelectInfo &) = default;
+        CardSelectInfo(CardSelectInfo &&) = default;
+        CardSelectInfo &operator=(CardSelectInfo &&) = default;
+        // The search assigns whole BattleContexts at a high rate and selectedIndices is almost always empty on both sides,
+        // so skip the out-of-line vector assignment then. A field added above must be added here too.
+        CardSelectInfo &operator=(const CardSelectInfo &other) {
+            cards = other.cards;
+            canPickZero = other.canPickZero;
+            canPickAnyNumber = other.canPickAnyNumber;
+            pickCount = other.pickCount;
+            data0 = other.data0;
+            discoveryZeroCost = other.discoveryZeroCost;
+            discoveryFrameRng = other.discoveryFrameRng;
+            discoveryType = other.discoveryType;
+            if (!selectedIndices.empty() || !other.selectedIndices.empty()) selectedIndices = other.selectedIndices;
+            cardSelectTask = other.cardSelectTask;
+            return *this;
+        }
+
         std::array<CardId, 3>& discovery_Cards() { return cards; }
         int& discovery_CopyCount() { return data0; }
         int& dualWield_CopyCount() { return data0; }

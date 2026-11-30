@@ -49,7 +49,7 @@ struct Node {
     std::shared_ptr<const Path> path;
     double powers = 0;
     std::array<double, 4> scores{};
-    std::string key;
+    std::string_view key;  // bucket key, stored in the layer arena (empty until computed)
     std::size_t keyHash = 0;
     std::shared_ptr<const Path> base;  // deferred: parent path of `step`; `path` is null until materialize()
     Step step;
@@ -102,12 +102,16 @@ public:
     explicit StatePool(std::size_t limit) : limit_(limit) {}
     StatePool(const StatePool &) = delete;
     StatePool &operator=(const StatePool &) = delete;
-    ~StatePool() { poolStates -= free_.size(); for (auto *p : free_) delete p; }
+    ~StatePool() {
+        poolStates -= free_.size();
+        for (auto *p : free_) delete p;
+        for (void *block : blocks_) ::operator delete(block);
+    }
     std::shared_ptr<BattleContext> clone(const BattleContext &src) {
-        if (free_.empty()) { ++poolStates; return std::shared_ptr<BattleContext>(new BattleContext(src), Release{this}); }
+        if (free_.empty()) { ++poolStates; return std::shared_ptr<BattleContext>(new BattleContext(src), Release{this}, BlockAllocator<char>{this}); }
         BattleContext *p = free_.back();
         free_.pop_back();
-        std::shared_ptr<BattleContext> out(p, Release{this});  // back to the pool should the assignment throw
+        std::shared_ptr<BattleContext> out(p, Release{this}, BlockAllocator<char>{this});  // back to the pool should the assignment throw
         *p = src;
         return out;
     }
@@ -119,7 +123,29 @@ private:
             else { --poolStates; delete p; }
         }
     };
+    // The shared_ptr control block of every clone comes from a free list of one block size instead of malloc; the pool
+    // outlives every state cloned from it, so the blocks may point back at it.
+    void *takeBlock(std::size_t bytes) {
+        if (bytes == blockBytes_ && !blocks_.empty()) { void *b = blocks_.back(); blocks_.pop_back(); return b; }
+        blockBytes_ = bytes;
+        return ::operator new(bytes);
+    }
+    void giveBlock(void *block, std::size_t bytes) {
+        if (bytes == blockBytes_) blocks_.push_back(block); else ::operator delete(block);
+    }
+    template <class T> struct BlockAllocator {
+        using value_type = T;
+        StatePool *pool;
+        explicit BlockAllocator(StatePool *pool) : pool(pool) {}
+        template <class U> BlockAllocator(const BlockAllocator<U> &other) : pool(other.pool) {}
+        T *allocate(std::size_t n) { return static_cast<T *>(pool->takeBlock(n * sizeof(T))); }
+        void deallocate(T *block, std::size_t n) { pool->giveBlock(block, n * sizeof(T)); }
+        template <class U> bool operator==(const BlockAllocator<U> &other) const { return pool == other.pool; }
+        template <class U> bool operator!=(const BlockAllocator<U> &other) const { return pool != other.pool; }
+    };
     std::vector<BattleContext *> free_;
+    std::vector<void *> blocks_;  // recycled control blocks, all blockBytes_ long
+    std::size_t blockBytes_ = 0;
     std::size_t limit_;
 };
 
@@ -250,7 +276,7 @@ inline double score(const Node &n, int lane, const Features &f) {
 
 inline double score(const Node &n, int lane) { return score(n, lane, features(*n.state)); }
 
-inline std::string bucket(const BattleContext &b) {
+inline std::string_view bucketView(const BattleContext &b) {
     // Written into a reused buffer and copied out once; the bound covers every field below (at most 8 bytes each).
     // One thread_local per function: MSVC v142 emits a duplicate guard for a second one in an inline function (C2086).
     static thread_local struct { std::vector<char> buffer; std::vector<std::uint64_t> discard; } scratch;
@@ -299,8 +325,33 @@ inline std::string bucket(const BattleContext &b) {
     std::sort(discard.begin(), discard.end());
     scalar(discard.size());
     for (const auto &c : discard) write(c);
-    return std::string(buffer.data(), out - buffer.data());
+    return std::string_view(buffer.data(), out - buffer.data());  // valid until the next call on this thread
 }
+inline std::string bucket(const BattleContext &b) { return std::string(bucketView(b)); }
+
+// Memory for the bucket keys of one layer: chunks are reused, so a key costs a copy and no allocation. Pointers stay valid
+// until reset(); the beam resets it when a layer starts, and no node that survives into the next layer keeps its key.
+class KeyArena {
+public:
+    char *take(std::size_t n) {
+        for (;;) {
+            if (cur_ < chunks_.size() && used_ + n <= sizes_[cur_]) { char *p = chunks_[cur_].get() + used_; used_ += n; return p; }
+            if (cur_ + 1 < chunks_.size()) { ++cur_; used_ = 0; continue; }
+            const std::size_t size = std::max<std::size_t>(std::size_t(1) << 20, n);
+            chunks_.emplace_back(new char[size]);
+            sizes_.push_back(size);
+            cur_ = chunks_.size() - 1;
+            used_ = 0;
+        }
+    }
+    void reset() { cur_ = 0; used_ = 0; }
+    void release() { chunks_.clear(); sizes_.clear(); reset(); }
+private:
+    std::vector<std::unique_ptr<char[]>> chunks_;
+    std::vector<std::size_t> sizes_;
+    std::size_t cur_ = 0, used_ = 0;
+};
+inline thread_local KeyArena keyArena;
 
 struct Best {
     bool found = false;
@@ -323,19 +374,58 @@ inline bool better(const Best &best, double v, const std::shared_ptr<const Path>
     return !best.found || v > best.value || (v == best.value && shorter);
 }
 
-inline const std::string &bucketKey(Node &n) {
-    if (n.key.empty()) { n.key = bucket(*n.state); n.keyHash = std::hash<std::string_view>{}(n.key); }
+inline const std::string_view &bucketKey(Node &n) {
+    if (n.key.empty()) {
+        const std::string_view view = bucketView(*n.state);
+        char *copy = keyArena.take(view.size());
+        std::memcpy(copy, view.data(), view.size());
+        n.key = std::string_view(copy, view.size());
+        n.keyHash = std::hash<std::string_view>{}(n.key);
+    }
     return n.key;
 }
 // A bucket key in a set: the hash is computed once per node, strings are compared only on equal hashes.
 struct KeyRef {
-    const std::string *key;
+    std::string_view key;  // data() == nullptr marks an empty slot of a KeySet
     std::size_t hash;
 };
 struct KeyHash { std::size_t operator()(const KeyRef &r) const { return r.hash; } };
-struct KeyEq { bool operator()(const KeyRef &a, const KeyRef &b) const { return a.hash == b.hash && *a.key == *b.key; } };
-using KeySet = std::unordered_set<KeyRef, KeyHash, KeyEq>;
-inline KeyRef keyRef(Node &n) { bucketKey(n); return {&n.key, n.keyHash}; }
+struct KeyEq { bool operator()(const KeyRef &a, const KeyRef &b) const { return a.hash == b.hash && a.key == b.key; } };
+// Open-addressing set of the same keys. Only membership is ever asked (insert, size, clear), so the order and the table layout cannot
+// change a result; clear() resets just the slots in use, and the table keeps its storage for the next layer and lane (an
+// unordered_set paid a node allocation per insert and a bucket sweep per clear).
+class KeySet {
+public:
+    struct Inserted { bool second; };
+    Inserted insert(const KeyRef &ref) {
+        if (2 * (used_.size() + 1) > slots_.size()) grow();
+        for (std::size_t i = ref.hash & mask_;; i = (i + 1) & mask_) {
+            if (!slots_[i].key.data()) { slots_[i] = ref; used_.push_back(i); return {true}; }
+            if (KeyEq{}(slots_[i], ref)) return {false};
+        }
+    }
+    std::size_t size() const { return used_.size(); }
+    void clear() {
+        for (const std::size_t i : used_) slots_[i].key = std::string_view();
+        used_.clear();
+    }
+private:
+    void grow() {
+        std::vector<KeyRef> old(std::max<std::size_t>(64, 2 * slots_.size()));
+        old.swap(slots_);
+        mask_ = slots_.size() - 1;
+        for (std::size_t &index : used_) {
+            std::size_t i = old[index].hash & mask_;
+            while (slots_[i].key.data()) i = (i + 1) & mask_;
+            slots_[i] = old[index];
+            index = i;
+        }
+    }
+    std::vector<KeyRef> slots_;      // key == nullptr: empty slot
+    std::vector<std::size_t> used_;  // indices of the occupied slots
+    std::size_t mask_ = 0;
+};
+inline KeyRef keyRef(Node &n) { bucketKey(n); return {n.key, n.keyHash}; }
 
 // One beam pass of the given width; stops at `cap` total transitions (stats.transitions) or when cancelled().
 template <class Value, class Cancel>
@@ -343,6 +433,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
           double playWeight = 0, int winFloor = -1, SameVictory sameVictory = nullptr, NearVictory near = {}) {
     if (root.loopCount >= BattleContext::ACTION_EXECUTION_LIMIT) return;
     StatePool pool(16 * std::size_t(width) + 1024);  // declared first: it outlives every state cloned from it
+    struct KeysDone { ~KeysDone() { keyArena.release(); } } keysDone;  // a pass hands its key memory back on every exit
     search::BattleScumSearcher2 enumerator(root);
     enumerator.preservePotions = true;
     search::RolloutNode legalActions;
@@ -377,6 +468,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     // The transition cap bounds a pass; 256 actions did not reach the end of long loop fights (Awakened One, 320+300 HP).
     for (int depth = 0; depth < 4096 && !frontier.empty() && !stop(); ++depth) {
         candidates.clear();
+        keyArena.reset();  // last layer's candidates are gone; no surviving node holds a key
         // One layer can hold ~10^5 full states (3.1 GB: an OOM kill on a held-out boss). Compact past 12x width: lanes are ranked
         // in turn on one index order (as below), and lane L only ever picks among its first (L+1)*width distinct buckets, so
         // keeping those, in arrival order, leaves the final selection unchanged.
