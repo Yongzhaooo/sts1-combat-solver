@@ -27,7 +27,10 @@ inline ReuseResult playoutReusing(sts::BattleContext &battle, int simulations,
                                  bool combat4Enabled = false,
                                  bool preservePotions = false,
                                  bool combat4qEnabled = false,
-                                 bool combat4rEnabled = false) {
+                                 bool combat4rEnabled = false,
+                                 // R11 rescue searches (overlay/r11_behavior.h): a retry ends at its limits instead of
+                                 // throwing, and alternateRollouts reseeds the planner's own sampling stream only.
+                                 bool retry = false, bool alternateRollouts = false) {
     using namespace sts;
     using Search = search::BattleScumSearcher2;
     if (simulations <= 0 || !std::isfinite(bossMultiplier) || bossMultiplier <= 0 ||
@@ -48,8 +51,16 @@ inline ReuseResult playoutReusing(sts::BattleContext &battle, int simulations,
     ReuseResult result;
     const int combatInitialMaxHp = battle.player.maxHp;
     while (battle.outcome == Outcome::UNDECIDED) {
-        if (battle.turn >= 500) throw std::runtime_error("500 turn search limit");
-        if (!searcher) searcher = std::make_unique<Search>(battle);
+        if (battle.turn >= 500) {
+            if (retry) break;
+            throw std::runtime_error("500 turn search limit");
+        }
+        if (!searcher) {
+            searcher = std::make_unique<Search>(battle);
+            if (alternateRollouts)
+                searcher->randGen.seed(static_cast<std::uint32_t>(static_cast<std::uint64_t>(battle.seed) + battle.floorNum)
+                                       ^ UINT32_C(0x9e3779b9));
+        }
         auto &s = *searcher;
         s.preservePotions = preservePotions;
         s.combat4qEnabled = combat4qEnabled;
@@ -84,6 +95,7 @@ inline ReuseResult playoutReusing(sts::BattleContext &battle, int simulations,
         result.simulations += s.root.simulationCount - oldVisits;
         const auto start = agent.gameActionHistory.size();
         if (++result.rounds >= 256) {
+            if (retry) break;
             if (bestHp <= 0 && s.outcomePlayerHp < 0)
                 throw std::runtime_error("replanning limit without a terminal plan");
             auto actions = bestHp > 0 ? bestActions :

@@ -1334,7 +1334,12 @@ if _tier('STS_ELITE_DEEP_GATE'):
 # per room type in acts 1-3 only, e.g. {"MonsterRoomBoss": 160} (the Heart keeps MCTS: the beam alone cost more there).
 _BEAM_ONLY = int(_tier('STS_BEAM_ONLY') or 0)
 _BEAM_ONLY_ROOMS = {k: int(v) for k, v in json.loads(_tier('STS_BEAM_ONLY_ROOMS') or '{}').items()}
-if _ACT13_DIVISOR > 1 or _ACT13_ROOM_DIVISORS or _NN_WEIGHTS or _RESCUE_ARGS != _RESCUE_DEFAULT or _BEAM_ONLY or _BEAM_ONLY_ROOMS:
+# R11 behavior options from the upstream combat4r R11 driver, one switch each (overlay/r11_behavior.h), all off unless set to
+# a value other than "" or "0": STS_R11_LOSS_RESCUE, STS_R11_FINISH, STS_R11_PLAN_REPAIR, STS_R11_POTION_FREE.
+# A headless stage selects them in its headless_tiers.json; the environment overrides the file.
+_R11_MASK = sum(bit for key, bit in (('STS_R11_LOSS_RESCUE', 1), ('STS_R11_FINISH', 2), ('STS_R11_PLAN_REPAIR', 4), ('STS_R11_POTION_FREE', 8)) if _tier(key) not in ('', '0'))
+if (_ACT13_DIVISOR > 1 or _ACT13_ROOM_DIVISORS or _NN_WEIGHTS or _RESCUE_ARGS != _RESCUE_DEFAULT or _BEAM_ONLY
+        or _BEAM_ONLY_ROOMS or _R11_MASK):
     _act13_divisor = [1]
     # Feed escalation (default, user 2026-10-21): a divided non-Boss plan that wins without Feed's max HP is searched
     # once more at 2x its divided budget (natural roots: Feed 199 -> 210 of 250, CPU 1.37x, no win lost).
@@ -1354,6 +1359,9 @@ if _ACT13_DIVISOR > 1 or _ACT13_ROOM_DIVISORS or _NN_WEIGHTS or _RESCUE_ARGS != 
                     out = original(root, min(simulations, divided * _FEED_ESCALATE), *args)
                 return out
             native.plan = plan
+        if _R11_MASK and getattr(native, '_r11_mask', 0) != _R11_MASK:
+            native.set_r11(_R11_MASK)
+            native._r11_mask = _R11_MASK
         if _NN_WEIGHTS and not getattr(native, '_nn_loaded', False):
             native.nn_load(_NN_WEIGHTS)
             native._nn_loaded = True
