@@ -105,6 +105,8 @@ rng                   13 个种子随机数流的计数（Random.counter）：
 - `player.orbs`：宝珠列表，长度等于栏位数，空栏的 `id` 为 null。每项 `{id, passive, evoke}`：`id` 是 CommunicationMod 的宝珠名（`Lightning`、`Frost`、`Dark`、`Plasma`，也接受引擎枚举名），`passive` 和 `evoke` 是游戏里已算过 Focus 的数值。没有原版卡牌会给宝珠加激发值，所以导入要求激发值恰好等于 `max(0, 基础激发值 + Focus)`，不等就拒绝（否则 Focus 为负时被截到 0 的数值会被反推成一个凭空的加成，Focus 回升后还留着）；黑暗珠的累计伤害存在 `evoke` 里。声明了 `orb_slots` 却没有 `orbs`、宝珠数超过栏位、或激发值与基础和 Focus 不符，都会被拒绝。
 - 牌堆里的牌可带 `retain`（布尔，单次保留位）。
 
+原生夹具的观测另有一个可选字段 `rng_state`：`{流名: {seed0, seed1, counter}}`，流名与 `rng` 的 13 个相同，`counter` 与 `rng` 里的值一致。`rng` 只记计数，从某个检查点重新开始重放时，一旦引擎再次抽取随机数（回合结束洗牌、怪物意图），就需要种子字，缺了这些字，导入器会用 0 顶替，重放会在回合结束处与真值分歧。录制端看得到种子字时（上游 Java 轨迹就是）写出 `rng_state`；没有就不写，导入器照旧只用计数。适配器不返回它，`run.py` 比较前先去掉它，格式检查单独核对它的形状。
+
 Focus 仍写在 `powers` 里。宝珠由 CommunicationMod 导出，生产端（`steam_mcts.build_snapshot`）原样透传；姿态和真言的单项格式等 M2 再定。
 
 原生夹具使用同一份 `observation` 格式：一个战斗开始的观测加后续动作和检查点。M0 只让快照导入器接受可选的职业字段（见上）；让导入器直接读 `observation` 格式是后续步骤，尚未排期，届时协作者就不需要实现 Mod 的导出。
@@ -203,6 +205,10 @@ calibration.rng         {aiRng, cardRng, cardRandomRng, eventRng, mapRng, mercha
 公开 CI 运行 `python tools/truth_calibration/run.py --check fixtures/calibration`，只检查每个已提交用例的格式和观测字段，不需要真值。
 
 `run.py --check fixtures/native/<职业>` 同理只校验格式，不重放。真正把原生夹具和模拟器对起来的是 `python tools/check_coverage_gaps.py`：它把每个检查点的观测喂给快照导入器，用 `sim_patch/parity/core.py` 的严格比较逐字段核对，只需要构建好的运行时，不需要真值。夹具里 `fixtures/native/DEFECT` 那 8 个跨回合、多怪、负 Focus 的窗口是必过项；同目录更早的卡牌扫描夹具用的是 9999 HP 假怪，首个战斗检查点是 `intent: DEBUG, move: -1`，导入器无法重建，只能计为不可用而不是通过，任何能导入却不一致的检查点仍然是失败。
+
+`python tools/check_step_replay.py` 在此之上逐动作核对：每个动作从录制的检查点 k 导入，执行动作 k，再与检查点 k+1 比较，所以一处分歧不会遮住后面的步骤。它对 `source.upstream` 有值的夹具（`fixtures/native/THE_SILENT/upstream-*`，来自 destire-mio/sts-silent-gpu 的 Java 实录轨迹，MIT，见 `THIRD_PARTY_NOTICES.md`，由 `tools/truth_calibration/upstream_traces.py` 转换）运行，每一步只有一种状态：一致；有分歧（唯一让检查失败的状态）；被挡住（牌、遗物、怪物或能力还没实现，或观测格式没有该步骤需要的隐藏状态，成因点名）；回合结束洗牌环境未对齐（上游录制没有 BaseMod 的共享随机数环境，只差这类字段的步骤单列，不算通过）；战斗在这一步结束。这类夹具里 `target` 是观测 `monsters` 列表里的位置（只含活着的怪物），因为重放从检查点开始，不从开局的怪物组开始。`is_bloodied` 由观测的血量推出，没有另设隐藏字段。
+
+`python tools/truth_calibration/upstream_ledger.py <上游克隆>` 是不进 CI 的离线账本：把上游全部轨迹在内存里转换并逐步核对，按牌、按成因、按首个差异字段列出一致、分歧、被挡住的步骤数，作为后续每张牌移植的待办。
 
 原生夹具由真值侧的录制器产出，仓库里的 `tools/truth_calibration/gap_fixtures.py` 和 `coverage_fixtures.py` 只负责把录制结果投影成夹具格式。
 

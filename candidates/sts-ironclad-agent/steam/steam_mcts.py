@@ -22,7 +22,9 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 "Conserve Battery": "CHARGE_BATTERY", "Gash": "CLAW",
                 "Lockon": "BULLSEYE", "Redo": "RECURSION",
                 "Steam": "STEAM_BARRIER", "Steam Power": "OVERCLOCK",
-                "Undo": "EQUILIBRIUM"}
+                "Undo": "EQUILIBRIUM",
+                # The Silent's basics carry the colour as a suffix, like Strike_R above.
+                "Strike_G": "STRIKE_GREEN", "Defend_G": "DEFEND_GREEN"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",
