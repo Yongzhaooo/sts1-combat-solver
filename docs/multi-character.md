@@ -27,13 +27,13 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 职业 | 奖励牌池 | 已实现 | 缺失 | 起始牌 |
 | --- | --- | --- | --- | --- |
 | 铁甲战士 | 72 | 72 | 0 | 全部可用 |
-| 静默猎手 | 71 | 3 | 68 | Survivor 缺 |
+| 静默猎手 | 71 | 3 | 68 | 全部可用 |
 | 故障机器人 | 71 | 71 | 0 | 全部可用 |
 | 观者 | 71 | 1 | 70 | Eruption、Vigilance 缺 |
 
 - 静默猎手已有的三张是 Wraith Form（`BattleContext.cpp:1538` 段）、Piercing Wail 和 Neutralize（M1a，在 `SilentCards.cpp`）。Piercing Wail 不在基础 switch 里，是 `overlay/build_native.py:89` 在构建时注入的。观者已有的是 Vault。
-- 四个职业的基础 Strike 和 Defend 都已实现。
-- 衍生牌尚不可打出共 9 张：Shiv、Miracle、Smite、Safety、Insight、Beta、Omega、Expunger、Through Violence。Wish 的三个结果牌 Become Almighty、Fame and Fortune、Live Forever 也缺。
+- 四个职业的基础 Strike 和 Defend 都已实现。静默猎手的起始牌 Survivor（M1a）和衍生牌 Shiv 不在奖励牌池里，已实现，所以上表的 3 张不变。
+- 衍生牌尚不可打出共 8 张：Miracle、Smite、Safety、Insight、Beta、Omega、Expunger、Through Violence。Wish 的三个结果牌 Become Almighty、Fame and Fortune、Live Forever 也缺。
 - 状态牌和诅咒牌（Burn、Decay、Doubt、Regret、Shame 在 `useNoTriggerCard`，`BattleContext.cpp:932`；Void 在 `ES/src/combat/CardManager.cpp:403`）与职业无关，已可用。
 
 遇到未实现的牌时，模拟器在 `useAttackCard`、`useSkillCard`、`usePowerCard` 的 `default` 分支抛 `std::runtime_error("attempted to use unimplemented card: ...")`（`BattleContext.cpp:1216-1219`、`1529-1533`、`1630-1634`）。`sts_asserts` 在 `ES/include/sts_common.h:8` 无条件打开，所以这是常开的行为。异常经 pybind 变成 `RuntimeError`，在搜索中途冒出，后端把它当作一次求解错误上报。药水分支有同类的 `assert(false)`（`BattleContext.cpp:2447-2452`）。目前靠 Mod 和后端在战斗开始前按职业拒绝（见 2.1）来避免走到这里，模拟器自身没有"这张牌能不能算"的前置检查。
@@ -43,9 +43,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 机制 | 现状 | 位置 |
 | --- | --- | --- |
 | 中毒（静默） | 已有：敌人 `POISON` 状态、结算动作、Noxious Fumes、Envenom、Specimen 转移 | `ES/src/combat/Actions.cpp:944-961`，`Player.cpp:800`，`Monster.cpp:349`、`376` |
-| 小刀 Shiv（静默） | 能生成（Infinite Blades、Ninja Scroll），Shiv 本身不可打出 | `Player.cpp:705`，`BattleContext.cpp:396`；`Cards.h` 有 `SHIV` |
+| 小刀 Shiv（静默） | 能生成（Infinite Blades、Ninja Scroll），M1a 起可打出（Accuracy 的加成属 M1b，引擎里还没有这个能力） | `Player.cpp:705`，`BattleContext.cpp:396`；`Cards.h` 有 `SHIV` |
 | 弃牌钩子（静默） | 只有手动弃牌时 Tactician、Reflex 的触发和本回合弃牌计数 | `BattleContext.cpp:2861`，`Player.h:102` |
-| 弃牌选择（静默） | 缺：`CHOOSE_DISCARD_CARDS` 在枚举里但无处理；Tools of the Trade 的弃牌被注释掉 | `ES/include/combat/InputState.h:21`，`Player.cpp:804-806` |
+| 弃牌选择（静默） | 单张已有：Survivor 用 `CardSelectTask::DISCARD_ONE`；多张的 `CHOOSE_DISCARD_CARDS` 在枚举里但无处理；Tools of the Trade 的弃牌被注释掉 | `ES/include/combat/InputState.h:21`，`Player.cpp:804-806` |
 | Accuracy | 状态在枚举里，注释 `todo implement` | `PlayerStatusEffects.h:58` |
 | 宝珠（机器人） | 已有：`OrbState` 数组（类型、黑暗累计）、channel（满栏先激发最旧）、栏位增减、四种宝珠的被动与激发、集中可正可负 | `Player.h`、`Player.cpp` |
 | 宝珠相关动作 | `ChannelOrb`、`EvokeOrbAction`、`IncreaseOrbSlots`、`EssenceOfDarkness`、`TriggerStartOfTurnOrbsAction`、`TriggerEndOfTurnOrbsAction`、`ImpulseAction`、`DarkImpulseAction` 均已实现 | `Actions.cpp` |

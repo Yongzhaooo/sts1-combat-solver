@@ -34,6 +34,14 @@ namespace {
         play.execute(battle);
     }
 
+    void playSurvivor(BattleContext &battle, bool upgraded) {
+        battle.cards.createTempCardInHand(CardInstance(CardId::SURVIVOR, upgraded));
+        const int idx = battle.cards.cardsInHand - 1;
+        search::Action play(search::ActionType::CARD, idx, 0);
+        check(play.isValidAction(battle), "Survivor should be playable");
+        play.execute(battle);
+    }
+
     int weakOf(const BattleContext &bc, int idx) {
         return bc.monsters.arr[idx].getStatus<MS::WEAK>();
     }
@@ -122,5 +130,70 @@ int main() {
               "Neutralize should still apply Weak when played for free");
     }
 
-    std::cout << "10 Neutralize cases (5 scenarios x 2 upgrade states) passed\n";
+    // Survivor.java: block, then DiscardAction(1). Hand of 0 or 1 cards discards with no
+    // screen; 2 or more opens a one-card select screen.
+    for (bool upgraded : {false, true}) {
+        const int block = upgraded ? 11 : 8;
+        for (int others = 0; others <= 2; ++others) {
+            BattleContext bc = freshBattle();
+            for (int i = 0; i < others; ++i) bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+            playSurvivor(bc, upgraded);
+            check(bc.player.block == block, "Survivor should gain its printed block");
+            check(bc.player.energy == 2, "Survivor costs 1");
+            if (others < 2) {
+                check(bc.inputState == InputState::PLAYER_NORMAL, "Survivor should not open a screen");
+                check(bc.cards.cardsInHand == 0, "Survivor should discard the whole small hand");
+                check(bc.player.cardsDiscardedThisTurn == others, "Survivor should count each discard");
+            } else {
+                check(bc.inputState == InputState::CARD_SELECT, "Survivor should open a select screen");
+                check(bc.cardSelectInfo.cardSelectTask == CardSelectTask::DISCARD_ONE, "Survivor uses DISCARD_ONE");
+                check(bc.cards.cardsInHand == 2, "No card is discarded before the pick");
+                search::Action pick(search::ActionType::SINGLE_CARD_SELECT, 1);
+                check(pick.isValidAction(bc), "Picking a hand card should be valid");
+                search::Action bad(search::ActionType::SINGLE_CARD_SELECT, 2);
+                check(!bad.isValidAction(bc), "Picking outside the hand should be invalid");
+                pick.execute(bc);
+                check(bc.inputState == InputState::PLAYER_NORMAL, "Screen closes after the pick");
+                check(bc.cards.cardsInHand == 1 && bc.cards.discardPile.size() == 2,
+                      "Exactly one card moves to the discard pile (plus Survivor)");
+                check(bc.player.cardsDiscardedThisTurn == 1, "The pick counts as one discard");
+            }
+        }
+    }
+
+    // Survivor + Reflex / Tactician: manual-discard hooks fire for the chosen card.
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInHand(CardInstance(CardId::TACTICIAN));
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        playSurvivor(bc, false);
+        search::Action pick(search::ActionType::SINGLE_CARD_SELECT, 0);
+        pick.execute(bc);
+        check(bc.player.energy == 3, "Discarding Tactician with Survivor should refund 1 energy (2 left + 1)");
+    }
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInHand(CardInstance(CardId::REFLEX));
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        for (int i = 0; i < 5; ++i) bc.cards.createTempCardInDrawPile(0, CardInstance(CardId::DEFEND_GREEN));
+        playSurvivor(bc, false);
+        search::Action pick(search::ActionType::SINGLE_CARD_SELECT, 0);
+        pick.execute(bc);
+        check(bc.cards.cardsInHand == 1 + 2, "Discarding Reflex with Survivor should draw 2");
+    }
+
+    // Shiv.java: 0-cost, 4 (6) damage, exhausts.
+    for (bool upgraded : {false, true}) {
+        BattleContext bc = freshBattle();
+        bc.monsters.arr[0].curHp = bc.monsters.arr[0].maxHp = 3000;
+        bc.cards.createTempCardInHand(CardInstance(CardId::SHIV, upgraded));
+        search::Action play(search::ActionType::CARD, 0, 0);
+        check(play.isValidAction(bc), "Shiv should be playable");
+        play.execute(bc);
+        check(3000 - bc.monsters.arr[0].curHp == (upgraded ? 6 : 4), "Shiv should deal its printed damage");
+        check(bc.player.energy == 3, "Shiv should cost nothing");
+        check(bc.cards.exhaustPile.size() == 1 && bc.cards.discardPile.empty(), "Shiv should exhaust");
+    }
+
+    std::cout << "Neutralize, Survivor and Shiv cases passed\n";
 }

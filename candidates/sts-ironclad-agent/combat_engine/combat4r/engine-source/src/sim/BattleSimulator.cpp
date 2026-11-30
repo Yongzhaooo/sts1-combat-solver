@@ -382,6 +382,11 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
+        case CardSelectTask::DISCARD_ONE:
+            os << "Choose a card from your hand to discard.\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
+            break;
+
         case CardSelectTask::RECYCLE:
             break;
 
@@ -490,6 +495,10 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
             break;
 
         case CardSelectTask::NIGHTMARE:  // todo
+            break;
+
+        case CardSelectTask::DISCARD_ONE:
+            bc->chooseDiscardOneCard(std::stoi(action));
             break;
 
         case CardSelectTask::RECYCLE: // todo

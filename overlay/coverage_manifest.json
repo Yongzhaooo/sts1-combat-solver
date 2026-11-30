@@ -115,17 +115,13 @@
       },
       "starter": {
         "total": 4,
-        "implemented": 3,
-        "missing": [
-          "SURVIVOR"
-        ]
+        "implemented": 4,
+        "missing": []
       },
       "generated": {
         "total": 1,
-        "implemented": 0,
-        "missing": [
-          "SHIV"
-        ]
+        "implemented": 1,
+        "missing": []
       },
       "class_relics": {
         "total": 11,
@@ -435,7 +431,6 @@
     "SashWhip": "SASH_WHIP",
     "Scrawl": "SCRAWL",
     "Setup": "SETUP",
-    "Shiv": "SHIV",
     "SignatureMove": "SIGNATURE_MOVE",
     "Vengeance": "SIMMERING_FURY",
     "Skewer": "SKEWER",
@@ -446,7 +441,6 @@
     "Storm of Steel": "STORM_OF_STEEL",
     "Study": "STUDY",
     "Sucker Punch": "SUCKER_PUNCH",
-    "Survivor": "SURVIVOR",
     "Swivel": "SWIVEL",
     "Tactician": "TACTICIAN",
     "TalkToTheHand": "TALK_TO_THE_HAND",

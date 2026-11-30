@@ -18,6 +18,29 @@ namespace sts {
                 bc.addToBot(Actions::DebuffEnemy<MS::WEAK>(t, up ? 2 : 1, false));
                 return true;
 
+            case CardId::SURVIVOR:
+                // Survivor.java: gain block, then DiscardAction(p, p, 1, false).
+                bc.addToBot(Actions::GainBlock(bc.calculateCardBlock(up ? 11 : 8)));
+                bc.addToBot({[] (BattleContext &bc) {
+                    // DiscardAction: a hand no larger than the amount is discarded whole
+                    // (top card first) with no screen; otherwise pick exactly one.
+                    if (bc.cards.cardsInHand == 0) {
+                        return;
+                    }
+                    if (bc.cards.cardsInHand == 1) {
+                        bc.chooseDiscardOneCard(0);
+                    } else {
+                        bc.openSimpleCardSelectScreen(CardSelectTask::DISCARD_ONE, 1);
+                    }
+                }});
+                return true;
+
+            case CardId::SHIV:
+                // Shiv.java: damage, exhausts (Cards.h). Accuracy's bonus belongs to the
+                // card's base damage in Java; the Accuracy power is not in the engine yet (M1b).
+                bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, up ? 6 : 4)));
+                return true;
+
             default:
                 return false;
         }

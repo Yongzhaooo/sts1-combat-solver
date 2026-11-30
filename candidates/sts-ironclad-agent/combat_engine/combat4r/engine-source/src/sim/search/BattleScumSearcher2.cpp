@@ -693,6 +693,7 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
             setupCardOptionsHelper(node, bc.cards.discardPile.begin(), bc.cards.discardPile.end());
             break;
 
+        case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::RECYCLE:
             setupCardOptionsHelper(node, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
             break;

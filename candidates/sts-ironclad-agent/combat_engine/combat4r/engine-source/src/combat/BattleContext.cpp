@@ -3378,6 +3378,19 @@ void BattleContext::chooseExhaustCards(const fixed_list<int, 10> &idxs) {
     }
 }
 
+void BattleContext::chooseDiscardOneCard(int handIdx) {
+#ifdef sts_asserts
+    assert(handIdx >= 0 && handIdx < cards.cardsInHand);
+#endif
+    // DiscardAction (manual): the card goes to the discard pile, then its own discard
+    // hook (Reflex, Tactician) runs, then the per-turn discard count goes up.
+    const CardInstance chosen = cards.hand[handIdx];
+    cards.removeFromHandAtIdx(handIdx);
+    cards.moveToDiscardPile(chosen);
+    ++player.cardsDiscardedThisTurn;
+    onManualDiscard(chosen);
+}
+
 void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
     if (idxs.empty()) {
         return;

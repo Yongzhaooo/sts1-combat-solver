@@ -113,6 +113,7 @@ bool isValidSingleCardSelectAction(const BattleContext &bc, const search::Action
 
         case CardSelectTask::EXHAUST_ONE:
         case CardSelectTask::NIGHTMARE:
+        case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::RECYCLE:
         case CardSelectTask::SETUP:
         case CardSelectTask::WARCRY:
@@ -367,6 +368,10 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
 
         case CardSelectTask::WARCRY:
             bc.chooseWarcryCard(idx);
+            break;
+
+        case CardSelectTask::DISCARD_ONE:
+            bc.chooseDiscardOneCard(idx);
             break;
 
         case CardSelectTask::RECYCLE:
@@ -628,6 +633,7 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
             setupCardOptionsHelper(actions, bc.cards.discardPile.begin(), bc.cards.discardPile.end());
             break;
 
+        case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::RECYCLE:
             setupCardOptionsHelper(actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
             break;
