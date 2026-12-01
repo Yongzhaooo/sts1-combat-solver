@@ -782,7 +782,11 @@ namespace sts {
             case CardId::UPPERCUT:
             case CardId::SEARING_BLOW:
             case CardId::SEVER_SOUL:
+            case CardId::A_THOUSAND_CUTS:
                 return 2;
+
+            case CardId::ENVENOM:
+                return upgraded ? 1 : 2;
 
             case CardId::BARRICADE:
             case CardId::CORRUPTION:
