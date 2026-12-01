@@ -69,7 +69,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 | 职业 | 专属遗物（含起始） | 已有钩子 | 无钩子或依赖空实现 |
 | --- | --- | --- | --- |
-| 静默猎手 | 11 | Ring of the Snake、Ring of the Serpent、Ninja Scroll、Twisted Funnel、Wrist Blade、Paper Krane、The Specimen | Snecko Skull、Tingsha、Tough Bandages、Hovering Kite |
+| 静默猎手 | 11 | Ring of the Snake、Ring of the Serpent、Ninja Scroll、Twisted Funnel、Wrist Blade、Paper Krane、The Specimen、Snecko Skull | Tingsha、Tough Bandages、Hovering Kite |
 | 故障机器人 | 9 | Cracked Core、Frozen Core、Data Disk、Runic Capacitor、Symbiotic Virus、Nuclear Battery、Inserter、Gold-Plated Cables、Emotion Chip | 无 |
 | 观者 | 9 | Pure Water、Holy Water（依赖不可打出的 Miracle）、Damaru、Teardrop Locket（依赖空的姿态切换）、Cloak Clasp、Duality | Golden Eye、Violet Lotus 无钩子；Melange 的预见为 `todo` |
 
@@ -137,9 +137,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 **M1 静默猎手（进行中，自 2026-11-24 起与观者并行；M1a 已完成，M1b 除 Night Terror 外已完成）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手现在并行推进。M1a、M1b 只改静默猎手的牌分发，现在就做；M1c 要给搜索枚举加弃牌选择输入状态，等观者的预见状态进入枚举之后再开始，两者复用同一套机制。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和一个弃牌选择状态。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
 - M1a（已完成）：起始牌（Survivor、Neutralize）、Shiv、不引入新机制的牌。
-- M1b（已完成，除 Night Terror）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等，共 62 张；Snecko Skull 对所有玩家施加的中毒的加成已在共用的中毒施加路径里。Night Terror 需要一个新的状态，尚无排期。
+- M1b（已完成，除 Night Terror）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等，共 62 张；Snecko Skull 唯一的效果（玩家施加的每次中毒加 1）已在共用的中毒施加路径里实现。Night Terror 需要一个新的状态，尚无排期。
 - M1c：弃牌与保留的多张选择（含搜索枚举）与依赖它的牌，Concentrate、Storm of Steel、Tools of the Trade、Prepared、Well-Laid Plans 等。
-- M1d：专属遗物（Snecko Skull 的其余部分、Tingsha、Tough Bandages、Hovering Kite）和药水。
+- M1d：专属遗物（Tingsha、Tough Bandages、Hovering Kite）和药水。
 - M1e：验收集通过后，开静默猎手的支持开关，同步 README 和文案。
 
 **M2 观者（进行中，协作者）。** 姿态状态机（ChangeStance、平静退出、真言转神；M2a 已合入）、预见、Miracle 与 Smite 等衍生牌、Wish、Alpha 链、Establishment、Rushdown 和 Mental Fortress。开开关前，姿态、真言和保留按角色状态字段契约进入导出、快照和核对（快照与核对已完成，Mod 导出待做）；预见作为新输入状态加进搜索枚举。
