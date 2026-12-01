@@ -82,6 +82,8 @@ jobs:
       - run: python tools/check_potion_branch_labels.py
       - name: Replay recorded combat exam witnesses
         run: python tools/check_combat_exam.py
+      - name: Replay search-gap exam witnesses
+        run: python tools/check_combat_exam.py --fixtures fixtures/combat-exams/search-gaps
       - name: Check combat exam search quality
         run: python tools/check_combat_exam.py --search
       - run: python tools/check_potion_policy.py --native-root .

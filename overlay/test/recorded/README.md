@@ -3,7 +3,8 @@
 These are `game_state` exports captured verbatim from real games by the contributor
 working on the Defect combat simulator. They are **not** part of the maintainer's
 fixture set: everything directly under `overlay/test/`, plus `fixtures/calibration/`
-and `fixtures/combat-exams/`, was written by the maintainer and is left untouched.
+and the top-level fixtures in `fixtures/combat-exams/` was written by the maintainer and is left untouched.
+The `fixtures/combat-exams/search-gaps/` subdirectory contains contributor exams from issue reports.
 
 Each file is one CommunicationMod state, the same shape as `overlay/test/live-root.json`.
 `tools/check_snapshot_import.py` feeds every one of them through the live import path —

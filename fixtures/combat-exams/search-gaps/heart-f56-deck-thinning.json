@@ -1,0 +1,2031 @@
+{
+ "format": "sts1-combat-exam-v1",
+ "id": "heart-f56-deck-thinning",
+ "description": "Issue #160. Turn 1 of the recorded Ironclad A20 Heart fight on floor 56, seed 7664671196745433303, solver v1.0.1. The player thins the deck on turn 1 to set up a Bloodletting loop. The witness follows the player's line, which uses Distilled Chaos and Gambler's Brew and wins with 5 combat HP and 17 after Black Blood. The manual --search check requires a win without using potions, with at least 5 combat HP, 17 post-fight HP, and 71 maximum HP. These thresholds come from the witness. Whether a line meets these requirements is unverified. A failure in this mode alone cannot establish that #160 is still unfixed.",
+ "source_sha256": "1853d5d39c8cbcc471201e7e10b2f17b7dcf127e6d9caa900d6af3e2820eb366",
+ "oracle": "recorded player actions replayed in the native simulator",
+ "initial": {
+  "snapshot": {
+   "character": "IRONCLAD",
+   "seed": 7664671196745433303,
+   "floor": 56,
+   "ascension": 20,
+   "encounter": 57,
+   "turn": 1,
+   "frame_delta_seconds": 0.04300676,
+   "cards_played_this_turn": 0,
+   "attacks_played_this_turn": 0,
+   "skills_played_this_turn": 0,
+   "cards_discarded_this_turn": 0,
+   "times_damaged": 0,
+   "player": {
+    "gold": 144,
+    "current_hp": 71,
+    "max_hp": 71,
+    "block": 0,
+    "energy": 3,
+    "energy_per_turn": 3,
+    "card_draw_per_turn": 5,
+    "powers": [
+     {
+      "id": 28,
+      "amount": 1,
+      "just_applied": false
+     }
+    ],
+    "orb_slots": 0,
+    "orbs": [],
+    "lightning_channeled_this_combat": 0,
+    "frost_channeled_this_combat": 0,
+    "is_bloodied": false,
+    "red_skull_active": false,
+    "necronomicon_used": false,
+    "orange_pellets_mask": 0
+   },
+   "hand": [
+    {
+     "id": 249,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 269,
+     "upgrades": 1,
+     "cost": 0,
+     "misc": 0,
+     "base_cost": 0,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 301,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 149,
+     "upgrades": 1,
+     "cost": 2,
+     "misc": 0,
+     "base_cost": 2,
+     "free_to_play_once": false,
+     "exhausts": true
+    },
+    {
+     "id": 104,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 42,
+     "upgrades": 1,
+     "cost": 0,
+     "misc": 0,
+     "base_cost": 0,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 14,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    }
+   ],
+   "draw_pile": [
+    {
+     "id": 104,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 38,
+     "upgrades": 1,
+     "cost": 0,
+     "misc": 0,
+     "base_cost": 0,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 52,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 11,
+     "upgrades": 1,
+     "cost": 0,
+     "misc": 0,
+     "base_cost": 0,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 15,
+     "upgrades": 0,
+     "cost": -2,
+     "misc": 0,
+     "base_cost": -2,
+     "free_to_play_once": false,
+     "exhausts": false
+    },
+    {
+     "id": 104,
+     "upgrades": 1,
+     "cost": 1,
+     "misc": 0,
+     "base_cost": 1,
+     "free_to_play_once": false,
+     "exhausts": false
+    }
+   ],
+   "discard_pile": [],
+   "exhaust_pile": [],
+   "monsters": [
+    {
+     "id": 13,
+     "current_hp": 800,
+     "max_hp": 800,
+     "block": 0,
+     "half_dead": false,
+     "is_gone": false,
+     "move": 46,
+     "last_move": 0,
+     "misc_info": 0,
+     "powers": [
+      {
+       "id": 15,
+       "amount": 2,
+       "just_applied": false
+      },
+      {
+       "id": 31,
+       "amount": 200,
+       "just_applied": false,
+       "misc": 200
+      },
+      {
+       "id": 13,
+       "amount": 1,
+       "just_applied": false
+      }
+     ]
+    }
+   ],
+   "target_map": [
+    0
+   ],
+   "relics": [
+    {
+     "id": 85,
+     "counter": -1
+    },
+    {
+     "id": 90,
+     "counter": -1
+    },
+    {
+     "id": 92,
+     "counter": -1
+    },
+    {
+     "id": 148,
+     "counter": -2
+    },
+    {
+     "id": 56,
+     "counter": -1
+    },
+    {
+     "id": 123,
+     "counter": -1
+    },
+    {
+     "id": 107,
+     "counter": -1
+    },
+    {
+     "id": 174,
+     "counter": -1
+    },
+    {
+     "id": 11,
+     "counter": -1
+    },
+    {
+     "id": 175,
+     "counter": -1
+    },
+    {
+     "id": 31,
+     "counter": 9
+    },
+    {
+     "id": 139,
+     "counter": -1
+    },
+    {
+     "id": 55,
+     "counter": -1
+    },
+    {
+     "id": 120,
+     "counter": -1
+    }
+   ],
+   "potions": [
+    27,
+    13
+   ],
+   "rngs": {
+    "ai": {
+     "seed0": 3748874527401287048,
+     "seed1": 1198264115143126135,
+     "counter": 1
+    },
+    "card_random": {
+     "seed0": 16591087157982526482,
+     "seed1": 10954814999362413509,
+     "counter": 3
+    },
+    "misc": {
+     "seed0": 5272456064332184476,
+     "seed1": 3748874527401287048,
+     "counter": 0
+    },
+    "monster_hp": {
+     "seed0": 3748874527401287048,
+     "seed1": 1198264115143126135,
+     "counter": 1
+    },
+    "potion": {
+     "seed0": 7226839368526177237,
+     "seed1": 13750952745973950754,
+     "counter": 149
+    },
+    "shuffle": {
+     "seed0": 3748874527401287048,
+     "seed1": 1198264115143126135,
+     "counter": 1
+    }
+   },
+   "end_turn_shuffle": {
+    "mode": "basemod_seeded",
+    "shared_rng_initialized": true,
+    "shared_seed48": 222790624983281
+   }
+  },
+  "potion_bark_flip": 0,
+  "search_state": {
+   "cards_drawn": 7,
+   "energy_wasted": 0,
+   "relics": [
+    85,
+    90,
+    92,
+    148,
+    56,
+    123,
+    107,
+    174,
+    11,
+    175,
+    31,
+    139,
+    55,
+    120
+   ]
+  }
+ },
+ "witness": {
+  "steps": [
+   {
+    "bits": 536870913,
+    "before": [
+     71,
+     3,
+     1
+    ],
+    "after": [
+     71,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     71,
+     3,
+     1
+    ],
+    "after": [
+     71,
+     2,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     71,
+     2,
+     1
+    ],
+    "after": [
+     71,
+     5,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     71,
+     5,
+     1
+    ],
+    "after": [
+     71,
+     4,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 1073741825,
+    "before": [
+     71,
+     4,
+     1
+    ],
+    "after": [
+     71,
+     4,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     71,
+     4,
+     1
+    ],
+    "after": [
+     71,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     71,
+     3,
+     1
+    ],
+    "after": [
+     68,
+     6,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 5,
+    "before": [
+     68,
+     6,
+     1
+    ],
+    "after": [
+     68,
+     5,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     68,
+     5,
+     1
+    ],
+    "after": [
+     68,
+     5,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     68,
+     5,
+     1
+    ],
+    "after": [
+     68,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 2147483648,
+    "before": [
+     68,
+     3,
+     1
+    ],
+    "after": [
+     68,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 536870912,
+    "before": [
+     68,
+     2,
+     2
+    ],
+    "after": [
+     68,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1610612763,
+    "before": [
+     68,
+     2,
+     2
+    ],
+    "after": [
+     68,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     68,
+     2,
+     2
+    ],
+    "after": [
+     66,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     66,
+     1,
+     2
+    ],
+    "after": [
+     66,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     66,
+     0,
+     2
+    ],
+    "after": [
+     63,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     63,
+     3,
+     2
+    ],
+    "after": [
+     63,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 5,
+    "before": [
+     63,
+     2,
+     2
+    ],
+    "after": [
+     63,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1073741829,
+    "before": [
+     63,
+     1,
+     2
+    ],
+    "after": [
+     63,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     63,
+     1,
+     2
+    ],
+    "after": [
+     63,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     63,
+     0,
+     2
+    ],
+    "after": [
+     60,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     60,
+     3,
+     2
+    ],
+    "after": [
+     60,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     60,
+     2,
+     2
+    ],
+    "after": [
+     57,
+     5,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     57,
+     5,
+     2
+    ],
+    "after": [
+     57,
+     4,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     57,
+     4,
+     2
+    ],
+    "after": [
+     54,
+     7,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     54,
+     7,
+     2
+    ],
+    "after": [
+     54,
+     6,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     54,
+     6,
+     2
+    ],
+    "after": [
+     51,
+     9,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     9,
+     2
+    ],
+    "after": [
+     51,
+     8,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 5,
+    "before": [
+     51,
+     8,
+     2
+    ],
+    "after": [
+     51,
+     7,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     7,
+     2
+    ],
+    "after": [
+     51,
+     6,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     6,
+     2
+    ],
+    "after": [
+     51,
+     5,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     5,
+     2
+    ],
+    "after": [
+     51,
+     4,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     4,
+     2
+    ],
+    "after": [
+     51,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     3,
+     2
+    ],
+    "after": [
+     51,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     2,
+     2
+    ],
+    "after": [
+     51,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 7,
+    "before": [
+     51,
+     1,
+     2
+    ],
+    "after": [
+     51,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     51,
+     0,
+     2
+    ],
+    "after": [
+     48,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     48,
+     3,
+     2
+    ],
+    "after": [
+     48,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     48,
+     2,
+     2
+    ],
+    "after": [
+     48,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 5,
+    "before": [
+     48,
+     1,
+     2
+    ],
+    "after": [
+     48,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1073741827,
+    "before": [
+     48,
+     0,
+     2
+    ],
+    "after": [
+     48,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     48,
+     0,
+     2
+    ],
+    "after": [
+     48,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 2147483648,
+    "before": [
+     48,
+     0,
+     2
+    ],
+    "after": [
+     47,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     47,
+     3,
+     3
+    ],
+    "after": [
+     47,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     47,
+     2,
+     3
+    ],
+    "after": [
+     44,
+     5,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     44,
+     5,
+     3
+    ],
+    "after": [
+     44,
+     4,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     44,
+     4,
+     3
+    ],
+    "after": [
+     41,
+     7,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     41,
+     7,
+     3
+    ],
+    "after": [
+     41,
+     6,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     41,
+     6,
+     3
+    ],
+    "after": [
+     38,
+     9,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     38,
+     9,
+     3
+    ],
+    "after": [
+     38,
+     8,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     38,
+     8,
+     3
+    ],
+    "after": [
+     35,
+     11,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     35,
+     11,
+     3
+    ],
+    "after": [
+     35,
+     10,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     35,
+     10,
+     3
+    ],
+    "after": [
+     32,
+     13,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     32,
+     13,
+     3
+    ],
+    "after": [
+     32,
+     12,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     32,
+     12,
+     3
+    ],
+    "after": [
+     32,
+     11,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1073741824,
+    "before": [
+     32,
+     11,
+     3
+    ],
+    "after": [
+     32,
+     11,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     11,
+     3
+    ],
+    "after": [
+     32,
+     10,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     32,
+     10,
+     3
+    ],
+    "after": [
+     32,
+     9,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     9,
+     3
+    ],
+    "after": [
+     32,
+     8,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     8,
+     3
+    ],
+    "after": [
+     32,
+     7,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     7,
+     3
+    ],
+    "after": [
+     32,
+     6,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     6,
+     3
+    ],
+    "after": [
+     32,
+     5,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     5,
+     3
+    ],
+    "after": [
+     32,
+     4,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     4,
+     3
+    ],
+    "after": [
+     32,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     3,
+     3
+    ],
+    "after": [
+     32,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     2,
+     3
+    ],
+    "after": [
+     32,
+     1,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     32,
+     1,
+     3
+    ],
+    "after": [
+     32,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     32,
+     0,
+     3
+    ],
+    "after": [
+     29,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     29,
+     3,
+     3
+    ],
+    "after": [
+     29,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     29,
+     2,
+     3
+    ],
+    "after": [
+     26,
+     5,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     26,
+     5,
+     3
+    ],
+    "after": [
+     26,
+     4,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     26,
+     4,
+     3
+    ],
+    "after": [
+     26,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     26,
+     3,
+     3
+    ],
+    "after": [
+     26,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     26,
+     2,
+     3
+    ],
+    "after": [
+     26,
+     1,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     26,
+     1,
+     3
+    ],
+    "after": [
+     26,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     26,
+     0,
+     3
+    ],
+    "after": [
+     23,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     23,
+     3,
+     3
+    ],
+    "after": [
+     23,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     23,
+     2,
+     3
+    ],
+    "after": [
+     23,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     23,
+     2,
+     3
+    ],
+    "after": [
+     23,
+     1,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     23,
+     1,
+     3
+    ],
+    "after": [
+     23,
+     1,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     23,
+     1,
+     3
+    ],
+    "after": [
+     23,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     23,
+     0,
+     3
+    ],
+    "after": [
+     23,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2147483648,
+    "before": [
+     23,
+     0,
+     3
+    ],
+    "after": [
+     23,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     23,
+     3,
+     4
+    ],
+    "after": [
+     23,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     23,
+     2,
+     4
+    ],
+    "after": [
+     20,
+     5,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     20,
+     5,
+     4
+    ],
+    "after": [
+     20,
+     4,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     20,
+     4,
+     4
+    ],
+    "after": [
+     20,
+     4,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     20,
+     4,
+     4
+    ],
+    "after": [
+     20,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     20,
+     3,
+     4
+    ],
+    "after": [
+     20,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     20,
+     2,
+     4
+    ],
+    "after": [
+     20,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     20,
+     2,
+     4
+    ],
+    "after": [
+     20,
+     1,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     20,
+     1,
+     4
+    ],
+    "after": [
+     20,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     20,
+     0,
+     4
+    ],
+    "after": [
+     17,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     17,
+     3,
+     4
+    ],
+    "after": [
+     17,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     17,
+     3,
+     4
+    ],
+    "after": [
+     17,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     17,
+     2,
+     4
+    ],
+    "after": [
+     17,
+     1,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     17,
+     1,
+     4
+    ],
+    "after": [
+     17,
+     1,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     17,
+     1,
+     4
+    ],
+    "after": [
+     17,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     17,
+     0,
+     4
+    ],
+    "after": [
+     14,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     14,
+     3,
+     4
+    ],
+    "after": [
+     14,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     14,
+     3,
+     4
+    ],
+    "after": [
+     14,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     14,
+     2,
+     4
+    ],
+    "after": [
+     14,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     14,
+     2,
+     4
+    ],
+    "after": [
+     14,
+     1,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 2147483648,
+    "before": [
+     14,
+     1,
+     4
+    ],
+    "after": [
+     14,
+     3,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 1,
+    "before": [
+     14,
+     3,
+     5
+    ],
+    "after": [
+     14,
+     2,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     14,
+     2,
+     5
+    ],
+    "after": [
+     11,
+     5,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     11,
+     5,
+     5
+    ],
+    "after": [
+     11,
+     4,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     11,
+     4,
+     5
+    ],
+    "after": [
+     8,
+     7,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     8,
+     7,
+     5
+    ],
+    "after": [
+     8,
+     6,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     8,
+     6,
+     5
+    ],
+    "after": [
+     5,
+     9,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     5,
+     9,
+     5
+    ],
+    "after": [
+     5,
+     8,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     5,
+     8,
+     5
+    ],
+    "after": [
+     5,
+     8,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     5,
+     8,
+     5
+    ],
+    "after": [
+     5,
+     7,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     5,
+     7,
+     5
+    ],
+    "after": [
+     5,
+     6,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     5,
+     6,
+     5
+    ],
+    "after": [
+     5,
+     6,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     5,
+     6,
+     5
+    ],
+    "after": [
+     5,
+     5,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     5,
+     5,
+     5
+    ],
+    "after": [
+     5,
+     4,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     5,
+     4,
+     5
+    ],
+    "after": [
+     5,
+     4,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     5,
+     4,
+     5
+    ],
+    "after": [
+     5,
+     3,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     5,
+     3,
+     5
+    ],
+    "after": [
+     5,
+     3,
+     5,
+     1
+    ]
+   }
+  ],
+  "expected": {
+   "outcome": 1,
+   "raw_hp": 5,
+   "post_hp": 17,
+   "max_hp": 71,
+   "gold": 144,
+   "potions": [
+    1,
+    1
+   ],
+   "revival": [
+    0,
+    0
+   ]
+  }
+ },
+ "quality": {
+  "min_raw_hp": 5,
+  "min_post_hp": 17,
+  "min_max_hp": 71,
+  "max_hp_gain_weight": 1.0,
+  "recovery_credit": 0,
+  "incense_targets": []
+ }
+}

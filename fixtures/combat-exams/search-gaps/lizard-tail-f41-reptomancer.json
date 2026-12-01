@@ -1,0 +1,928 @@
+{
+ "format": "sts1-combat-exam-v1",
+ "id": "lizard-tail-f41-reptomancer",
+ "description": "Issue #164. Floor 41 Reptomancer on Ironclad A20 seed 2177227582749572687, reconstructed from the combat_open journal. The deck, relics, potion slots and HP come from the journal. Unreported relic counters use engine defaults. Empty dagger slots use the live importer's placeholders. The engine reconstructs the opening piles, monster state and combat RNG from the seed and floor. Gold uses the engine default of 99. The .run records 765 gold at the end of floor 40. The end-turn shuffle mode is basemod_seeded with shared_rng_initialized=false. Snapshot import renumbers card instances and sets the internal loopCount to 0. The witness was searched with Lizard Tail removed and replayed with it available. It wins without using potions or reviving. The replay's raw HP, post-fight HP including Burning Blood, and maximum HP set the quality floors.",
+ "source_sha256": "b9d6dfe662e19fbf117333fe531c547fa501e183eaa3ef0acc7a9aae7a347799",
+ "oracle": "native no-potion search without Lizard Tail (32000 warm simulations, seed offset 0), replayed with Lizard Tail",
+ "initial": {
+  "snapshot": {
+   "character": "IRONCLAD",
+   "seed": 2177227582749572687,
+   "floor": 41,
+   "ascension": 20,
+   "encounter": 52,
+   "turn": 1,
+   "player": {
+    "gold": 99,
+    "current_hp": 51,
+    "max_hp": 74,
+    "block": 0,
+    "energy": 3,
+    "energy_per_turn": 3,
+    "card_draw_per_turn": 5,
+    "is_bloodied": false,
+    "powers": []
+   },
+   "hand": [
+    {
+     "id": 15,
+     "upgrades": 0,
+     "cost": -2,
+     "base_cost": -2,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 234,
+     "upgrades": 1,
+     "cost": 0,
+     "base_cost": 0,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 25,
+     "upgrades": 0,
+     "cost": 2,
+     "base_cost": 2,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 38,
+     "upgrades": 1,
+     "cost": 0,
+     "base_cost": 0,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 104,
+     "upgrades": 0,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    }
+   ],
+   "draw_pile": [
+    {
+     "id": 104,
+     "upgrades": 0,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 11,
+     "upgrades": 0,
+     "cost": 0,
+     "base_cost": 0,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 345,
+     "upgrades": 1,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 104,
+     "upgrades": 0,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 301,
+     "upgrades": 1,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 100,
+     "upgrades": 1,
+     "cost": 0,
+     "base_cost": 0,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 264,
+     "upgrades": 1,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 301,
+     "upgrades": 1,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 311,
+     "upgrades": 0,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    },
+    {
+     "id": 140,
+     "upgrades": 0,
+     "cost": 1,
+     "base_cost": 1,
+     "misc": 0,
+     "free_to_play_once": false,
+     "retain": false
+    }
+   ],
+   "discard_pile": [],
+   "exhaust_pile": [],
+   "monsters": [
+    {
+     "id": 15,
+     "current_hp": 0,
+     "max_hp": 1,
+     "block": 0,
+     "half_dead": false,
+     "is_gone": true,
+     "move": 52,
+     "last_move": 0,
+     "powers": []
+    },
+    {
+     "id": 15,
+     "current_hp": 23,
+     "max_hp": 23,
+     "block": 0,
+     "half_dead": false,
+     "move": 52,
+     "misc_info": 0,
+     "powers": [
+      {
+       "id": 36,
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "id": 39,
+     "current_hp": 197,
+     "max_hp": 197,
+     "block": 0,
+     "half_dead": false,
+     "move": 116,
+     "misc_info": 0,
+     "powers": [
+      {
+       "id": 37,
+       "amount": 1
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "current_hp": 0,
+     "max_hp": 1,
+     "block": 0,
+     "half_dead": false,
+     "is_gone": true,
+     "move": 52,
+     "last_move": 0,
+     "powers": []
+    },
+    {
+     "id": 15,
+     "current_hp": 21,
+     "max_hp": 21,
+     "block": 0,
+     "half_dead": false,
+     "move": 52,
+     "misc_info": 0,
+     "powers": [
+      {
+       "id": 36,
+       "amount": 1
+      }
+     ]
+    }
+   ],
+   "relics": [
+    {
+     "id": 86,
+     "counter": -1
+    },
+    {
+     "id": 169,
+     "counter": -1
+    },
+    {
+     "id": 10,
+     "counter": -1
+    },
+    {
+     "id": 58,
+     "counter": -1
+    },
+    {
+     "id": 70,
+     "counter": -1
+    },
+    {
+     "id": 4,
+     "counter": -1
+    },
+    {
+     "id": 35,
+     "counter": -1
+    },
+    {
+     "id": 140,
+     "counter": -1
+    }
+   ],
+   "potions": [
+    9,
+    16
+   ],
+   "rngs": {
+    "ai": {
+     "seed0": 3951431221273136768,
+     "seed1": 797329765505916622,
+     "counter": 3
+    },
+    "card_random": {
+     "seed0": 16627272263583322781,
+     "seed1": 16537848571362181015,
+     "counter": 0
+    },
+    "misc": {
+     "seed0": 16627272263583322781,
+     "seed1": 16537848571362181015,
+     "counter": 0
+    },
+    "monster_hp": {
+     "seed0": 797329765505916622,
+     "seed1": 15891979294971654593,
+     "counter": 4
+    },
+    "potion": {
+     "seed0": 16745186166703717281,
+     "seed1": 13451800910889476147,
+     "counter": 0
+    },
+    "shuffle": {
+     "seed0": 16537848571362181015,
+     "seed1": 42490054015240416,
+     "counter": 1
+    }
+   },
+   "end_turn_shuffle": {
+    "mode": "basemod_seeded",
+    "shared_rng_initialized": false
+   }
+  },
+  "potion_bark_flip": 0,
+  "search_state": {
+   "cards_drawn": 5,
+   "energy_wasted": 0,
+   "relics": [
+    86,
+    169,
+    10,
+    58,
+    70,
+    4,
+    35,
+    140
+   ]
+  }
+ },
+ "witness": {
+  "steps": [
+   {
+    "bits": 1,
+    "before": [
+     51,
+     3,
+     1
+    ],
+    "after": [
+     45,
+     5,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     45,
+     5,
+     1
+    ],
+    "after": [
+     45,
+     4,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 65542,
+    "before": [
+     45,
+     4,
+     1
+    ],
+    "after": [
+     45,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     45,
+     3,
+     1
+    ],
+    "after": [
+     45,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 6,
+    "before": [
+     45,
+     3,
+     1
+    ],
+    "after": [
+     45,
+     2,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 65544,
+    "before": [
+     45,
+     2,
+     1
+    ],
+    "after": [
+     45,
+     1,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 262149,
+    "before": [
+     45,
+     1,
+     1
+    ],
+    "after": [
+     45,
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     45,
+     0,
+     1
+    ],
+    "after": [
+     42,
+     3,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 262145,
+    "before": [
+     42,
+     3,
+     1
+    ],
+    "after": [
+     42,
+     1,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 262148,
+    "before": [
+     42,
+     1,
+     1
+    ],
+    "after": [
+     42,
+     1,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     42,
+     1,
+     1
+    ],
+    "after": [
+     42,
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "bits": -2147483648,
+    "before": [
+     42,
+     0,
+     1
+    ],
+    "after": [
+     42,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     42,
+     3,
+     2
+    ],
+    "after": [
+     42,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     42,
+     2,
+     2
+    ],
+    "after": [
+     42,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 1073741824,
+    "before": [
+     42,
+     1,
+     2
+    ],
+    "after": [
+     42,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     42,
+     1,
+     2
+    ],
+    "after": [
+     42,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     42,
+     1,
+     2
+    ],
+    "after": [
+     42,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 5,
+    "before": [
+     42,
+     0,
+     2
+    ],
+    "after": [
+     39,
+     3,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 262148,
+    "before": [
+     39,
+     3,
+     2
+    ],
+    "after": [
+     39,
+     2,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     39,
+     2,
+     2
+    ],
+    "after": [
+     39,
+     1,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     39,
+     1,
+     2
+    ],
+    "after": [
+     39,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "bits": -2147483648,
+    "before": [
+     39,
+     0,
+     2
+    ],
+    "after": [
+     37,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 2,
+    "before": [
+     37,
+     3,
+     3
+    ],
+    "after": [
+     37,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 65542,
+    "before": [
+     37,
+     2,
+     3
+    ],
+    "after": [
+     37,
+     1,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     37,
+     1,
+     3
+    ],
+    "after": [
+     37,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 1073741826,
+    "before": [
+     37,
+     0,
+     3
+    ],
+    "after": [
+     37,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 3,
+    "before": [
+     37,
+     0,
+     3
+    ],
+    "after": [
+     34,
+     3,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 131073,
+    "before": [
+     34,
+     3,
+     3
+    ],
+    "after": [
+     34,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 131073,
+    "before": [
+     34,
+     2,
+     3
+    ],
+    "after": [
+     34,
+     2,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": 131072,
+    "before": [
+     34,
+     2,
+     3
+    ],
+    "after": [
+     34,
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "bits": -2147483648,
+    "before": [
+     34,
+     0,
+     3
+    ],
+    "after": [
+     30,
+     3,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 131077,
+    "before": [
+     30,
+     3,
+     4
+    ],
+    "after": [
+     30,
+     2,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     30,
+     2,
+     4
+    ],
+    "after": [
+     30,
+     1,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 4,
+    "before": [
+     30,
+     1,
+     4
+    ],
+    "after": [
+     30,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 131076,
+    "before": [
+     30,
+     0,
+     4
+    ],
+    "after": [
+     30,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 0,
+    "before": [
+     30,
+     0,
+     4
+    ],
+    "after": [
+     30,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 131075,
+    "before": [
+     30,
+     0,
+     4
+    ],
+    "after": [
+     30,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": 131075,
+    "before": [
+     30,
+     0,
+     4
+    ],
+    "after": [
+     30,
+     0,
+     4,
+     0
+    ]
+   },
+   {
+    "bits": -2147483648,
+    "before": [
+     30,
+     0,
+     4
+    ],
+    "after": [
+     30,
+     3,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 131076,
+    "before": [
+     30,
+     3,
+     5
+    ],
+    "after": [
+     30,
+     1,
+     5,
+     0
+    ]
+   },
+   {
+    "bits": 131078,
+    "before": [
+     30,
+     1,
+     5
+    ],
+    "after": [
+     30,
+     0,
+     5,
+     1
+    ]
+   }
+  ],
+  "expected": {
+   "outcome": 1,
+   "raw_hp": 30,
+   "post_hp": 36,
+   "max_hp": 74,
+   "gold": 99,
+   "potions": [
+    9,
+    16
+   ],
+   "revival": [
+    1,
+    0
+   ]
+  }
+ },
+ "quality": {
+  "min_raw_hp": 30,
+  "min_post_hp": 36,
+  "min_max_hp": 74,
+  "max_hp_gain_weight": 1.0,
+  "recovery_credit": 0,
+  "incense_targets": []
+ }
+}
