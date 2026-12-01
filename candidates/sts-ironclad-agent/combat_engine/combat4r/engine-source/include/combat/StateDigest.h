@@ -231,6 +231,7 @@ namespace sts::digest {
         LEAF(haveUsedNecronomiconThisTurn); LEAF(emotionChipPulse); LEAF(reboundJustEvoked);
         LEAF(combustHpLoss); LEAF(devaFormEnergyPerTurn); LEAF(echoFormCardsDoubled); LEAF(panacheCounter);
         LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn);
+        LEAF(powersPlayedThisCombat);
         LEAF(orangePelletsCardTypesPlayed); LEAF(cardsDiscardedThisTurn);
         LEAF(lightningChanneledThisCombat); LEAF(frostChanneledThisCombat);
         LEAF(lastAttackUnblockedDamage); LEAF(timesDamagedThisCombat);

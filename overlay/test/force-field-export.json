@@ -1,0 +1,22 @@
+{
+  "cards_played_this_combat": [
+    "Biased Cognition",
+    "Defragment"
+  ],
+  "class": "DEFECT",
+  "combat_state": {
+    "cards_played_this_turn": 0,
+    "powers_played_this_combat": 2,
+    "turn": 2
+  },
+  "generated_card": {
+    "cost": 2,
+    "cost_for_turn": 2,
+    "id": "Force Field"
+  },
+  "source": {
+    "encounter": "Cultist",
+    "engine": "headless-java",
+    "seed": 123
+  }
+}

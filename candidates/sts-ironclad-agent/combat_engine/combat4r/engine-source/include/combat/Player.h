@@ -130,6 +130,7 @@ namespace sts {
         int16_t  cardsPlayedThisTurn = 0;
         int16_t attacksPlayedThisTurn = 0;
         int16_t skillsPlayedThisTurn = 0;
+        int powersPlayedThisCombat = 0;
         std::bitset<3> orangePelletsCardTypesPlayed;
         int16_t cardsDiscardedThisTurn = 0;
         // GameActionManager.orbsChanneledThisCombat, split by orb type. Blizzard and
