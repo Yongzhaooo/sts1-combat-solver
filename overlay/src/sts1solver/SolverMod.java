@@ -605,9 +605,13 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
                 for (JsonElement monster : c.getAsJsonArray("monsters")) {
                     JsonObject m = monster.getAsJsonObject();
                     JsonElement gone = m.get("is_gone");
+                    JsonElement halfDead = m.get("half_dead");
                     // Dead or escaped monsters cannot act again, but their displayed intents can still be recalculated.
+                    // A half-dead monster such as the phase-one Awakened One can revive and act even if marked gone.
                     if (picker || (gone != null && gone.isJsonPrimitive()
-                            && gone.getAsJsonPrimitive().isBoolean() && gone.getAsBoolean())) {
+                            && gone.getAsJsonPrimitive().isBoolean() && gone.getAsBoolean()
+                            && !(halfDead != null && halfDead.isJsonPrimitive()
+                                && halfDead.getAsJsonPrimitive().isBoolean() && halfDead.getAsBoolean()))) {
                         m.remove("intent");
                         m.remove("move_adjusted_damage");
                     }

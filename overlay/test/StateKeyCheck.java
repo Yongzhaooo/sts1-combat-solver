@@ -59,6 +59,14 @@ public class StateKeyCheck {
             monster.addProperty("intent", halfDead ? "ATTACK" : "DEFEND");
             if (before.equals(SolverMod.key(opening))) throw new AssertionError("monster intent lost for half_dead=" + halfDead);
         }
+        monster.addProperty("is_gone", true);
+        monster.addProperty("half_dead", true);
+        before = SolverMod.key(opening);
+        monster.addProperty("intent", "BUFF");
+        if (before.equals(SolverMod.key(opening))) throw new AssertionError("half-dead gone monster intent must stay in the key");
+        before = SolverMod.key(opening);
+        monster.addProperty("move_adjusted_damage", 11);
+        if (before.equals(SolverMod.key(opening))) throw new AssertionError("half-dead gone monster damage must stay in the key");
         // Headbutt kills a minion then opens GRID: the game freezes room.update,
         // so waiting for that monster's death animation would deadlock the picker.
         for (com.megacrit.cardcrawl.dungeons.AbstractDungeon.CurrentScreen screen
@@ -83,6 +91,6 @@ public class StateKeyCheck {
                     || CombatReadiness.waitForMonsterExit(screen,true,false,true,false,false))
                 throw new AssertionError("finished/half-dead monster blocks " + screen);
         }
-        System.out.println("PASS: picker/card previews, run_auto and picker-time intents ignored; card identity, costs, base rules and search settings retained");
+        System.out.println("PASS: picker/card previews, run_auto and picker-time intents ignored; card identity, costs, base rules, search settings and half-dead gone monster intents retained");
     }
 }
