@@ -1505,6 +1505,23 @@ Action Actions::PoisonLoseHpAction(int targetIdx, int amount) {
     }};
 }
 
+Action Actions::ChokeLoseHpAction(int targetIdx, int amount) {
+    return {[targetIdx, amount](BattleContext &bc) {
+        if (bc.outcome != Outcome::UNDECIDED) {
+            return;
+        }
+        auto &monster = bc.monsters.arr[targetIdx];
+        if (monster.isDeadOrEscaped() || monster.curHp <= 0) {
+            return;
+        }
+        int hpLoss = std::max(0, amount);
+        if (monster.hasStatus<MS::INTANGIBLE>()) {
+            hpLoss = std::min(hpLoss, 1);
+        }
+        if (hpLoss > 0) monster.damageUnblockedHelper(bc, hpLoss); // HP_LOSS: ignores block
+    }};
+}
+
 Action Actions::RemovePlayerDebuffs() {
     return {[] (BattleContext &bc) {
         bc.player.removeDebuffs();

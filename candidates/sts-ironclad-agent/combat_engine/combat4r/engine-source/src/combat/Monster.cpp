@@ -22,7 +22,7 @@ void Monster::applyStartOfTurnPowers(BattleContext &bc) {
     }
 
     if (hasStatus<MS::CHOKED>()) {
-        setHasStatus<MS::CHOKED>(false);
+        removeStatus<MS::CHOKED>(); // ChokePower.atStartOfTurn; also clears the stack so a later Choke starts fresh
     }
 
     if (hasStatus<MS::FLIGHT>()) {

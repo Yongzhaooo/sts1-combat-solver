@@ -77,6 +77,28 @@ def shape_problems(value, template=OBSERVATION, path=''):
     return [] if type(value) in allowed else [f'{path} must be {"/".join(t.__name__ for t in allowed)}']
 
 
+def without_base_damage(observation):
+    """(observation without the optional per-card base_damage, paths where it is not an int)."""
+    problems = []
+
+    def strip(where, group):
+        out = []
+        for i, card in enumerate(group if isinstance(group, list) else []):
+            if isinstance(card, dict) and 'base_damage' in card:
+                if type(card['base_damage']) is not int:
+                    problems.append(f'{where}/{i}/base_damage must be int')
+                card = {k: v for k, v in card.items() if k != 'base_damage'}
+            out.append(card)
+        return out if isinstance(group, list) else group
+
+    out = dict(observation)
+    if 'deck' in out:
+        out['deck'] = strip('/deck', out['deck'])
+    if isinstance(out.get('piles'), dict):
+        out['piles'] = {k: strip(f'/piles/{k}', g) for k, g in out['piles'].items()}
+    return out, problems
+
+
 def validate_case(case):
     """Return a list of schema problems; empty means the case is well formed."""
     if not isinstance(case, dict):
@@ -186,7 +208,7 @@ def run_case(adapter, case):
     problems = validate_case(case)
     if problems:
         return 'fail', 'invalid case: ' + '; '.join(problems)
-    expected = {c['after']: {k: v for k, v in c['observation'].items() if k != 'rng_state'}
+    expected = {c['after']: without_base_damage({k: v for k, v in c['observation'].items() if k != 'rng_state'})[0]
                 for c in case['checkpoints']}
     try:
         reply = adapter.request({'op': 'new', 'seed': case['seed'], 'character': case['character'],
@@ -219,6 +241,8 @@ def check_case(case):
         if isinstance(checkpoint, dict) and isinstance(checkpoint.get('observation'), dict):
             observation = dict(checkpoint['observation'])
             state = observation.pop('rng_state', None)
+            observation, found = without_base_damage(observation)
+            problems += [f'checkpoints[{index}].observation{p}' for p in found]
             problems += [f'checkpoints[{index}].observation{p}' for p in shape_problems(observation)]
             if state is not None:
                 problems += [f'checkpoints[{index}].observation/rng_state{p}'

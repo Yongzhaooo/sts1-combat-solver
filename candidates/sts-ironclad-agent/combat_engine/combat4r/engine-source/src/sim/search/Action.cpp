@@ -374,6 +374,10 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
             bc.chooseDiscardOneCard(idx);
             break;
 
+        case CardSelectTask::SETUP:
+            bc.chooseSetupCard(idx);
+            break;
+
         case CardSelectTask::RECYCLE:
             bc.chooseRecycleCard(idx);
             break;
@@ -411,7 +415,6 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
 
         case CardSelectTask::MEDITATE:
         case CardSelectTask::NIGHTMARE:
-        case CardSelectTask::SETUP:
             // not implemented
         case CardSelectTask::INVALID:
         default:
@@ -593,6 +596,7 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
             break;
 
         case CardSelectTask::WARCRY:
+        case CardSelectTask::SETUP:
             setupCardOptionsHelper(actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
             break;
 

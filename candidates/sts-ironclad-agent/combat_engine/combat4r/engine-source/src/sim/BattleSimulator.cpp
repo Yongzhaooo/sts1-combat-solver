@@ -375,6 +375,8 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
 
 
         case CardSelectTask::SETUP:
+            os << "Setup: Choose a card from your hand to put on top of your draw pile.\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
         case CardSelectTask::WARCRY:
@@ -514,7 +516,8 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
         case CardSelectTask::SEEK:  // todo
             break;
 
-        case CardSelectTask::SETUP:  // todo
+        case CardSelectTask::SETUP:
+            bc->chooseSetupCard(std::stoi(action));
             break;
 
         case CardSelectTask::WARCRY:

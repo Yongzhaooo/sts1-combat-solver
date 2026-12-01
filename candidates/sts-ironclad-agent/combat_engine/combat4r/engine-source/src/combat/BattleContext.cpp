@@ -894,6 +894,7 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
         const bool playable = other >= 0 ? c.canUse(*this, other, item.autoplay)
                 : (item.autoplay || player.energy >= c.costForTurn || c.isFreeToPlay(*this))
                   && !(c.getType() == CardType::ATTACK && player.hasStatus<PS::ENTANGLED>())
+                  && (c.getId() != CardId::GRAND_FINALE || cards.drawPile.empty())
                   && (c.getId() != CardId::CLASH || std::all_of(cards.hand.begin(), cards.hand.begin() + cards.cardsInHand,
                           [](const CardInstance &h) { return h.getType() == CardType::ATTACK; }));
         if (playable) {
@@ -988,6 +989,14 @@ void BattleContext::useCard() {
         default:
             // unreachable
             break;
+    }
+
+    // ChokePower.onUseCard (monster power, any card type): each Choked monster loses HP equal to
+    // its stack. The power is read now, so the Choke card's own application (queued) does not count.
+    for (int i = 0; i < monsters.monsterCount; ++i) {
+        if (monsters.arr[i].hasStatus<MS::CHOKED>()) {
+            addToBot(Actions::ChokeLoseHpAction(i, monsters.arr[i].getStatus<MS::CHOKED>()));
+        }
     }
 
     addToBot(Actions::OnAfterCardUsed());
@@ -3042,9 +3051,20 @@ void BattleContext::noOpRollMove() {
 
 void BattleContext::onManualDiscard(const CardInstance &c) {
     if (c.getId() == CardId::TACTICIAN) {
-        player.gainEnergy(c.isUpgraded() ? 2 : 1);
+        // Tactician.triggerOnManualDiscard: addToTop(GainEnergyAction), not an immediate gain.
+        addToTop( Actions::GainEnergy(c.isUpgraded() ? 2 : 1) );
     } else if (c.getId() == CardId::REFLEX) {
         addToBot( Actions::DrawCards(c.isUpgraded() ? 3 : 2) );
+    }
+    // GameActionManager.incrementDiscard(false): didDiscard on every hand, discard and draw card.
+    // Eviscerate drops its turn cost by 1 (setCostForTurn clamps at 0).
+    if (!turnHasEnded) {
+        const auto cheaper = [](CardInstance &x) {
+            if (x.getId() == CardId::EVISCERATE) x.setCostForTurn(x.costForTurn - 1);
+        };
+        for (int i = 0; i < cards.cardsInHand; ++i) cheaper(cards.hand[i]);
+        for (auto &x : cards.discardPile) cheaper(x);
+        for (auto &x : cards.drawPile) cheaper(x);
     }
 }
 
@@ -3352,6 +3372,17 @@ void BattleContext::chooseWarcryCard(int handIdx) {
 #endif
     cards.moveToDrawPileTop(cards.hand[handIdx]);
     cards.removeFromHandAtIdx(handIdx);
+}
+
+void BattleContext::chooseSetupCard(int handIdx) {
+    // SetupAction: a card with a printed cost above 0 becomes free to play once, then goes
+    // on top of the draw pile (moveToDeck(card, false)).
+    CardInstance chosen = cards.hand[handIdx];
+    if (chosen.cost > 0) {
+        chosen.freeToPlayOnce = true;
+    }
+    cards.removeFromHandAtIdx(handIdx);
+    cards.moveToDrawPileTop(chosen);
 }
 
 void BattleContext::chooseDrawToHandCards(const int *idxs, int cardCount) {

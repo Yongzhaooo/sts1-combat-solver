@@ -24,7 +24,11 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 "Steam": "STEAM_BARRIER", "Steam Power": "OVERCLOCK",
                 "Undo": "EQUILIBRIUM",
                 # The Silent's basics carry the colour as a suffix, like Strike_R above.
-                "Strike_G": "STRIKE_GREEN", "Defend_G": "DEFEND_GREEN"}
+                "Strike_G": "STRIKE_GREEN", "Defend_G": "DEFEND_GREEN",
+                # Silent cards whose game cardID is the card's old working name.
+                "Crippling Poison": "CRIPPLING_CLOUD", "Night Terror": "NIGHTMARE",
+                "Underhanded Strike": "SNEAKY_STRIKE", "Venomology": "ALCHEMIZE",
+                "Wraith Form v2": "WRAITH_FORM"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",
@@ -329,6 +333,9 @@ def card_snapshot(card):
     if key == "CLAW" and "base_damage" in card:
         # GashAction raises each Claw's baseDamage; the engine keeps that raise per card.
         result["misc"] = int(card["base_damage"]) - (5 if int(card.get("upgrades") or 0) else 3)
+    if key == "GLASS_KNIFE" and "base_damage" in card:
+        # ModifyDamageAction lowers baseDamage by 2 per play; the engine keeps the total in misc.
+        result["misc"] = (12 if int(card.get("upgrades") or 0) else 8) - int(card["base_damage"])
     if key == "STEAM_BARRIER" and "base_block" in card:
         # SteamBarrier.java drops its own baseBlock by 1 on every play
         # (ModifyBlockAction) and leaves misc at 0; the engine carries that count in

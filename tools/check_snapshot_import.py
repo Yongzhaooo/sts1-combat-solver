@@ -274,7 +274,11 @@ for internal, enum in (('Strike_B', 'STRIKE_BLUE'), ('Defend_B', 'DEFEND_BLUE'),
                        ('Conserve Battery', 'CHARGE_BATTERY'), ('Gash', 'CLAW'),
                        ('Lockon', 'BULLSEYE'), ('Redo', 'RECURSION'),
                        ('Steam', 'STEAM_BARRIER'), ('Steam Power', 'OVERCLOCK'),
-                       ('Undo', 'EQUILIBRIUM')):
+                       ('Undo', 'EQUILIBRIUM'),
+                       # Silent: the game's working names.
+                       ('Crippling Poison', 'CRIPPLING_CLOUD'), ('Night Terror', 'NIGHTMARE'),
+                       ('Underhanded Strike', 'SNEAKY_STRIKE'), ('Venomology', 'ALCHEMIZE'),
+                       ('Wraith Form v2', 'WRAITH_FORM')):
     assert card_snapshot({'id': internal})['id'] == int(sts.card_id_from_name(enum)), internal
 
 print('PASS: snapshot character, stance, orb slots, orbs, mantra and retain import; '

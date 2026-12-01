@@ -560,6 +560,7 @@ namespace sts {
             case CardId::DOPPELGANGER:
             case CardId::MALAISE:
             case CardId::NIGHTMARE:
+            case CardId::TERROR:
 
             case CardId::BOOT_SEQUENCE:
             case CardId::CHILL:
@@ -782,7 +783,11 @@ namespace sts {
             case CardId::UPPERCUT:
             case CardId::SEARING_BLOW:
             case CardId::SEVER_SOUL:
+            case CardId::A_THOUSAND_CUTS:
                 return 2;
+
+            case CardId::ENVENOM:
+                return upgraded ? 1 : 2;
 
             case CardId::BARRICADE:
             case CardId::CORRUPTION:
@@ -817,12 +822,41 @@ namespace sts {
                 return upgraded ? 0 : 1;
 
 
+            case CardId::DOPPELGANGER:
             case CardId::WHIRLWIND:
             case CardId::TRANSMUTATION:
             case CardId::MALAISE:
             case CardId::MULTI_CAST:
             case CardId::REINFORCED_BODY:
                 return -1;
+
+            // Silent skills and poison (M1b): each is the card class's baseCost, or the upgradeBaseCost argument.
+            case CardId::DEFLECT:
+            case CardId::PREPARED:
+            case CardId::ESCAPE_PLAN:
+            case CardId::ADRENALINE:
+            case CardId::CALCULATED_GAMBLE:
+                return 0;
+
+            case CardId::CRIPPLING_CLOUD:
+            case CardId::BOUNCING_FLASK:
+            case CardId::CORPSE_EXPLOSION:
+            case CardId::LEG_SWEEP:
+                return 2;
+
+            case CardId::ALCHEMIZE:
+            case CardId::TERROR:
+            case CardId::PHANTASMAL_KILLER:
+            case CardId::DISTRACTION:
+            case CardId::SETUP:
+                return upgraded ? 0 : 1;
+
+            case CardId::BULLET_TIME:
+                return upgraded ? 2 : 3;
+
+            case CardId::TACTICIAN:
+            case CardId::REFLEX:
+                return -2; // unplayable
 
             case CardId::BURN:
             case CardId::DAZED:
@@ -845,6 +879,26 @@ namespace sts {
             case CardId::CURSE_OF_THE_BELL:
                 return -2;
 
+
+            // Silent attack costs (M1b attacks group) that differ from the default of 1.
+            case CardId::SLICE:
+            case CardId::GRAND_FINALE:
+            case CardId::MASTERFUL_STAB:
+            case CardId::ENDLESS_AGONY:
+                return 0;
+
+            case CardId::PREDATOR:
+            case CardId::DASH:
+            case CardId::SNEAKY_STRIKE:
+            case CardId::RIDDLE_WITH_HOLES:
+            case CardId::CHOKE:
+                return 2;
+
+            case CardId::EVISCERATE:
+                return 3;
+
+            case CardId::SKEWER:
+                return -1; // X cost
 
             // Watcher costs that differ from the historical default of 1. Each one is the card
             // class's own baseCost, or the argument of the upgradeBaseCost call in its upgrade().

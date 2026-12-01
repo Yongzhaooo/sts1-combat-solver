@@ -55,7 +55,7 @@ enum class PlayerStatus : std::uint8_t {
     MANTRA,
 
     // Intensity
-    ACCURACY, // todo implement
+    ACCURACY,
     AFTER_IMAGE,
     BATTLE_HYMN,
     BRUTALITY,
