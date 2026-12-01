@@ -95,7 +95,9 @@ namespace sts {
 
         int potionCount = 0;
         int potionCapacity = 3;
-        std::array<Potion, 5> potions;
+        // Slots at or beyond potionCapacity are never written by the snapshot importer; zero them so reads of the whole
+        // array (card-only checks, inventory compares) cannot see stack garbage.
+        std::array<Potion, 5> potions{};
         // Java potency is per potion instance: SacredBark.onEquip doubles held potions, nothing undoes it.
         // Bit i set: slot i's Sacred Bark doubling differs from the current relic (imported from truth).
         std::uint8_t potionBarkFlip = 0;
