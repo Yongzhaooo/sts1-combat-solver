@@ -51,6 +51,11 @@ UNIMPLEMENTED_CARD = re.compile(r'attempted to use unimplemented card: (.+)')
 # threshold). The observation format has no field for it, so the checkpoint cannot be rebuilt.
 HIDDEN_STATE = re.compile(r'^(?:The )?(.+?) snapshot (?:requires|is missing) (.+)$')
 
+# Relics that raise the energy master by one (Java EnergyManager.energyMaster). The live Mod exports
+# the result as combat_state.energy_per_turn; an observation has no such field, so the grader derives it.
+ENERGY_RELICS = ('Busted Crown', 'Coffee Dripper', 'Cursed Key', 'Ectoplasm', 'Fusion Hammer', 'Mark of Pain',
+                 "Philosopher's Stone", 'Runic Dome', 'Sozu', 'Velvet Choker')
+
 _state = {}
 
 
@@ -81,6 +86,7 @@ def step_view(case, k):
     # The template's turn counters and end-of-turn profile belong to another fight.
     combat.pop('end_turn_shuffle', None)
     combat['relic_combat_state'] = {}
+    combat['energy_per_turn'] = 3 + sum(r['id'] in ENERGY_RELICS for r in obs['relics'])
     return view
 
 
