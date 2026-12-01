@@ -18,7 +18,7 @@ int main() {
     struct Case { CharacterClass cc; CardId card; };
     const Case unimplemented[] = {
         {CharacterClass::SILENT, CardId::BANE},         // attack
-        {CharacterClass::SILENT, CardId::BACKFLIP},     // skill
+        {CharacterClass::SILENT, CardId::PREPARED},      // skill
         {CharacterClass::SILENT, CardId::ACCURACY},     // power
         {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill

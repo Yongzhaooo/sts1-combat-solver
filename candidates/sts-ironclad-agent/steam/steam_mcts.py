@@ -24,7 +24,10 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 "Steam": "STEAM_BARRIER", "Steam Power": "OVERCLOCK",
                 "Undo": "EQUILIBRIUM",
                 # The Silent's basics carry the colour as a suffix, like Strike_R above.
-                "Strike_G": "STRIKE_GREEN", "Defend_G": "DEFEND_GREEN"}
+                "Strike_G": "STRIKE_GREEN", "Defend_G": "DEFEND_GREEN",
+                # Silent cards whose game cardID differs from the engine enum name.
+                "Crippling Poison": "CRIPPLING_CLOUD", "Venomology": "ALCHEMIZE",
+                "Night Terror": "NIGHTMARE"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",

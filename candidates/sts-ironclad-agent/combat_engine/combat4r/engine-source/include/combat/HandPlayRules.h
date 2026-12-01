@@ -26,6 +26,8 @@ class HandPlayRules {
                 }
                 if (id == CardId::CLASH || id == CardId::SECRET_TECHNIQUE || id == CardId::SECRET_WEAPON)
                     flags |= checkPiles;
+                // Tactician and Reflex.canUse() is false: they only act when discarded.
+                if (id == CardId::TACTICIAN || id == CardId::REFLEX) flags |= invalid;
                 if (cardTargetsEnemy(id, upgraded != 0)) flags |= targeted;
             }
         }

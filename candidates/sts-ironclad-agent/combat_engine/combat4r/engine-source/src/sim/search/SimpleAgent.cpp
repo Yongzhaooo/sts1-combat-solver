@@ -482,6 +482,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
 
         case CardSelectTask::FORETHOUGHT:
         case CardSelectTask::WARCRY:
+        case CardSelectTask::SETUP:
             setupCardOptionsHelper(actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
             break;
 

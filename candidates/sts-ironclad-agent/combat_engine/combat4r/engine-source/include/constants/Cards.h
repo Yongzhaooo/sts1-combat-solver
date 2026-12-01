@@ -560,6 +560,7 @@ namespace sts {
             case CardId::DOPPELGANGER:
             case CardId::MALAISE:
             case CardId::NIGHTMARE:
+            case CardId::TERROR:
 
             case CardId::BOOT_SEQUENCE:
             case CardId::CHILL:
@@ -817,12 +818,41 @@ namespace sts {
                 return upgraded ? 0 : 1;
 
 
+            case CardId::DOPPELGANGER:
             case CardId::WHIRLWIND:
             case CardId::TRANSMUTATION:
             case CardId::MALAISE:
             case CardId::MULTI_CAST:
             case CardId::REINFORCED_BODY:
                 return -1;
+
+            // Silent skills and poison (M1b): each is the card class's baseCost, or the upgradeBaseCost argument.
+            case CardId::DEFLECT:
+            case CardId::PREPARED:
+            case CardId::ESCAPE_PLAN:
+            case CardId::ADRENALINE:
+            case CardId::CALCULATED_GAMBLE:
+                return 0;
+
+            case CardId::CRIPPLING_CLOUD:
+            case CardId::BOUNCING_FLASK:
+            case CardId::CORPSE_EXPLOSION:
+            case CardId::LEG_SWEEP:
+                return 2;
+
+            case CardId::ALCHEMIZE:
+            case CardId::TERROR:
+            case CardId::PHANTASMAL_KILLER:
+            case CardId::DISTRACTION:
+            case CardId::SETUP:
+                return upgraded ? 0 : 1;
+
+            case CardId::BULLET_TIME:
+                return upgraded ? 2 : 3;
+
+            case CardId::TACTICIAN:
+            case CardId::REFLEX:
+                return -2; // unplayable
 
             case CardId::BURN:
             case CardId::DAZED:

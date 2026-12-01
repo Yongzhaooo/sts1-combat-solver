@@ -239,6 +239,7 @@ namespace sts {
         void chooseRecycleCard(int handIdx);
         void chooseDiscardOneCard(int handIdx);
         void chooseWarcryCard(int handIdx);
+        void chooseSetupCard(int handIdx);
 
         // multi card helpers
         void chooseDrawToHandCards(const int *idxs, int cardCount);
