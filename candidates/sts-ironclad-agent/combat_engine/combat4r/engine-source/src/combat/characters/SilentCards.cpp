@@ -36,9 +36,57 @@ namespace sts {
                 return true;
 
             case CardId::SHIV:
-                // Shiv.java: damage, exhausts (Cards.h). Accuracy's bonus belongs to the
-                // card's base damage in Java; the Accuracy power is not in the engine yet (M1b).
-                bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, up ? 6 : 4)));
+                // Shiv.java: damage, exhausts (Cards.h). AccuracyPower adds its amount to the
+                // base damage of every Shiv, including ones already in hand or a pile, so
+                // reading it at play time gives the same number.
+                bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, (up ? 6 : 4) + bc.player.getStatus<PS::ACCURACY>())));
+                return true;
+
+            // M1b powers group
+            case CardId::ACCURACY:
+                bc.addToBot(Actions::BuffPlayer<PS::ACCURACY>(up ? 6 : 4));
+                return true;
+
+            case CardId::BLADE_DANCE:
+                bc.addToBot(Actions::MakeTempCardInHand(CardId::SHIV, false, up ? 4 : 3));
+                return true;
+
+            case CardId::CLOAK_AND_DAGGER:
+                bc.addToBot(Actions::GainBlock(bc.calculateCardBlock(6)));
+                bc.addToBot(Actions::MakeTempCardInHand(CardId::SHIV, false, up ? 2 : 1));
+                return true;
+
+            case CardId::INFINITE_BLADES:
+                bc.addToBot(Actions::BuffPlayer<PS::INFINITE_BLADES>(1));
+                return true;
+
+            case CardId::A_THOUSAND_CUTS:
+                bc.addToBot(Actions::BuffPlayer<PS::THOUSAND_CUTS>(up ? 2 : 1));
+                return true;
+
+            case CardId::AFTER_IMAGE:
+                bc.addToBot(Actions::BuffPlayer<PS::AFTER_IMAGE>(1));
+                return true;
+
+            case CardId::FOOTWORK:
+                bc.addToBot(Actions::BuffPlayer<PS::DEXTERITY>(up ? 3 : 2));
+                return true;
+
+            case CardId::BLUR:
+                bc.addToBot(Actions::GainBlock(bc.calculateCardBlock(up ? 8 : 5)));
+                bc.addToBot(Actions::BuffPlayer<PS::BLUR>(1));
+                return true;
+
+            case CardId::CALTROPS:
+                bc.addToBot(Actions::BuffPlayer<PS::THORNS>(up ? 5 : 3));
+                return true;
+
+            case CardId::NOXIOUS_FUMES:
+                bc.addToBot(Actions::BuffPlayer<PS::NOXIOUS_FUMES>(up ? 3 : 2));
+                return true;
+
+            case CardId::ENVENOM:
+                bc.addToBot(Actions::BuffPlayer<PS::ENVENOM>(1));
                 return true;
 
             default:
