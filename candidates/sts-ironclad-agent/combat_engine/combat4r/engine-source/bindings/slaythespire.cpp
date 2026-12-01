@@ -506,7 +506,10 @@ PYBIND11_MODULE(slaythespire, m) {
     m.def("getNNInterface", &sts::NNInterface::getInstance, "gets the NNInterface object");
     m.def("card_id_from_name", [](const std::string &name) {
         try { return enumFromNames(name, cardEnumStrings); }
-        catch (const std::invalid_argument &) { return enumFromNames(name, cardNames); }
+        catch (const std::invalid_argument &) {}
+        try { return enumFromNames(name, cardNames); }
+        // The game's own card ids (Underhanded Strike is SNEAKY_STRIKE, Venomology is ALCHEMIZE).
+        catch (const std::invalid_argument &) { return enumFromNames(name, cardStringIds); }
     });
     m.def("monster_id_from_name", [](const std::string &name) { return enumFromNames(name, monsterIdStrings); });
     m.def("monster_move_id_from_name", [](const std::string &name) { return enumFromNames(name, monsterMoveStrings); });

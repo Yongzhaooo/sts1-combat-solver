@@ -850,6 +850,26 @@ namespace sts {
                 return -2;
 
 
+            // Silent attack costs (M1b attacks group) that differ from the default of 1.
+            case CardId::SLICE:
+            case CardId::GRAND_FINALE:
+            case CardId::MASTERFUL_STAB:
+            case CardId::ENDLESS_AGONY:
+                return 0;
+
+            case CardId::PREDATOR:
+            case CardId::DASH:
+            case CardId::SNEAKY_STRIKE:
+            case CardId::RIDDLE_WITH_HOLES:
+            case CardId::CHOKE:
+                return 2;
+
+            case CardId::EVISCERATE:
+                return 3;
+
+            case CardId::SKEWER:
+                return -1; // X cost
+
             // Watcher costs that differ from the historical default of 1. Each one is the card
             // class's own baseCost, or the argument of the upgradeBaseCost call in its upgrade().
             case CardId::ERUPTION:

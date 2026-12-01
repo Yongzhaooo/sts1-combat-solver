@@ -75,6 +75,7 @@ bool CardInstance::usesSpecialData() const {
         case CardId::RAMPAGE:
         case CardId::GENETIC_ALGORITHM:
         case CardId::RITUAL_DAGGER:
+        case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
             return true;
 
         default:
@@ -247,6 +248,7 @@ bool CardInstance::canUseOnAnyTarget(const BattleContext &bc) const {
 
 bool HandPlayRules::passesPileCheck(CardId id, const BattleContext &bc) {
     if (id == CardId::CLASH) return canUseClash(bc);
+    if (id == CardId::GRAND_FINALE) return bc.cards.drawPile.empty(); // GrandFinale.canUse
     const auto needed = id == CardId::SECRET_TECHNIQUE ? CardType::SKILL : CardType::ATTACK;
     return std::any_of(bc.cards.drawPile.begin(), bc.cards.drawPile.end(),
                        [needed](const auto &card) { return card.getType() == needed; });
