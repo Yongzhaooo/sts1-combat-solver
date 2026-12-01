@@ -85,6 +85,8 @@ static int run() {
         check(b2.monsters.arr[0].getStatus<MS::POISON>() == 4, "Poisoned Stab+ poison");
         BattleContext bs = freshBattle(MonsterEncounter::CULTIST, RelicId::SNECKO_SKULL); play(bs, CardId::POISONED_STAB);
         check(bs.player.hasRelic<RelicId::SNECKO_SKULL>(), "relic present"); check(bs.monsters.arr[0].getStatus<MS::POISON>() == 4, ("Snecko Skull adds 1 Poison, got " + std::to_string(bs.monsters.arr[0].getStatus<MS::POISON>())).c_str());
+        BattleContext bd = freshBattle(MonsterEncounter::CULTIST, RelicId::SNECKO_SKULL); play(bd, CardId::DEADLY_POISON);
+        check(bd.monsters.arr[0].getStatus<MS::POISON>() == 6, "Snecko Skull applies to every player poison (Deadly Poison 5+1)");
         BattleContext b3 = freshBattle(); play(b3, CardId::CHOKE, true);
         check(b3.monsters.arr[0].getStatus<MS::CHOKED>() == 5, "Choke+ stack");
     }

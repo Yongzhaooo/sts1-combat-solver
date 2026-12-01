@@ -1,7 +1,7 @@
 # 四职业战斗支持：范围与分工
 
 Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读；第 1 节的牌数以覆盖清单为准，其余盘点未逐项复核。
-故障机器人已在 v0.9.8 开放战斗支持；观者由协作者推进（PR #145，M2a 姿态状态机）；静默猎手 M1 自 2026-11-24 起与观者并行推进（M1a 已有 Neutralize）。后续顺序与验收集见 [architecture.md](architecture.md)。产品目标见 [product.md](product.md)。
+故障机器人已在 v0.9.8 开放战斗支持；观者由协作者推进（PR #145，M2a 姿态状态机）；静默猎手 M1 自 2026-11-24 起与观者并行推进（M1a、M1b 已完成，奖励牌池 65 张已实现）。后续顺序与验收集见 [architecture.md](architecture.md)。产品目标见 [product.md](product.md)。
 2026-11-13：§2.2 与 §4 按 `main`（2575bb2）复核，补上观者姿态、真言与保留位的边界说明。
 
 本文回答三件事：把战斗求解从铁甲战士扩到静默猎手、故障机器人、观者，原生模拟器现在缺多少；模拟器之外哪些地方写死了铁甲战士；外部协作者怎样安全地认领一块。不含任何实现。
@@ -27,12 +27,12 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 职业 | 奖励牌池 | 已实现 | 缺失 | 起始牌 |
 | --- | --- | --- | --- | --- |
 | 铁甲战士 | 72 | 72 | 0 | 全部可用 |
-| 静默猎手 | 71 | 3 | 68 | 全部可用 |
+| 静默猎手 | 71 | 65 | 6：Concentrate、Night Terror、Prepared、Storm of Steel、Tools of the Trade、Well-Laid Plans | 全部可用 |
 | 故障机器人 | 71 | 71 | 0 | 全部可用 |
 | 观者 | 71 | 1 | 70 | Eruption、Vigilance 缺 |
 
-- 静默猎手已有的三张是 Wraith Form（`BattleContext.cpp:1538` 段）、Piercing Wail 和 Neutralize（M1a，在 `SilentCards.cpp`）。Piercing Wail 不在基础 switch 里，是 `overlay/build_native.py:89` 在构建时注入的。观者已有的是 Vault。
-- 四个职业的基础 Strike 和 Defend 都已实现。静默猎手的起始牌 Survivor（M1a）和衍生牌 Shiv 不在奖励牌池里，已实现，所以上表的 3 张不变。
+- 静默猎手已实现 65 张：Wraith Form（`BattleContext.cpp:1538` 段）、Piercing Wail 和 Neutralize 之外，M1a、M1b 的牌都在 `SilentCards.cpp`（M1b 共 25 张攻击、26 张技能和 11 张能力牌）。Piercing Wail 不在基础 switch 里，是 `overlay/build_native.py:89` 在构建时注入的。缺的 6 张见上表：Concentrate、Storm of Steel、Tools of the Trade 要多张弃牌选择（M1c）；Prepared 和 Well-Laid Plans 也留给 M1c；Night Terror（Java 的 Nightmare）需要一个新的状态，暂无排期。观者已有的是 Vault。
+- 四个职业的基础 Strike 和 Defend 都已实现。静默猎手的起始牌 Survivor（M1a）和衍生牌 Shiv 不在奖励牌池里，已实现，不计入上表。
 - 衍生牌尚不可打出共 8 张：Miracle、Smite、Safety、Insight、Beta、Omega、Expunger、Through Violence。Wish 的三个结果牌 Become Almighty、Fame and Fortune、Live Forever 也缺。
 - 状态牌和诅咒牌（Burn、Decay、Doubt、Regret、Shame 在 `useNoTriggerCard`，`BattleContext.cpp:932`；Void 在 `ES/src/combat/CardManager.cpp:403`）与职业无关，已可用。
 
@@ -43,7 +43,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 机制 | 现状 | 位置 |
 | --- | --- | --- |
 | 中毒（静默） | 已有：敌人 `POISON` 状态、结算动作、Noxious Fumes、Envenom、Specimen 转移 | `ES/src/combat/Actions.cpp:944-961`，`Player.cpp:800`，`Monster.cpp:349`、`376` |
-| 小刀 Shiv（静默） | 能生成（Infinite Blades、Ninja Scroll），M1a 起可打出（Accuracy 的加成属 M1b，引擎里还没有这个能力） | `Player.cpp:705`，`BattleContext.cpp:396`；`Cards.h` 有 `SHIV` |
+| 小刀 Shiv（静默） | 能生成（Infinite Blades、Ninja Scroll），M1a 起可打出，M1b 起 Accuracy 的加成也已实现 | `Player.cpp:705`，`BattleContext.cpp:396`；`Cards.h` 有 `SHIV` |
 | 弃牌钩子（静默） | 只有手动弃牌时 Tactician、Reflex 的触发和本回合弃牌计数 | `BattleContext.cpp:2861`，`Player.h:102` |
 | 弃牌选择（静默） | 单张已有：Survivor 用 `CardSelectTask::DISCARD_ONE`；多张的 `CHOOSE_DISCARD_CARDS` 在枚举里但无处理；Tools of the Trade 的弃牌被注释掉 | `ES/include/combat/InputState.h:21`，`Player.cpp:804-806` |
 | Accuracy | 状态在枚举里，注释 `todo implement` | `PlayerStatusEffects.h:58` |
@@ -83,7 +83,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 三个职业的缺牌数相当（69、71、70），差别在共享机制的欠债：
 
-- 静默猎手：几乎不需要新子系统。中毒已有，缺 Shiv 打出、弃牌选择状态和 Accuracy。
+- 静默猎手：几乎不需要新子系统。中毒已有，Shiv 打出和 Accuracy 已有，缺多张弃牌选择状态。
 - 观者：需要姿态状态机（补齐 `ChangeStance`、平静退出、真言转神）、预见（新输入状态加搜索枚举）、Wish 和 Alpha 链，约是中等规模。
 - 故障机器人：宝珠系统（数组、channel 与 evoke、被动、集中、回合触发、闪电随机目标与 Java 的随机数消耗次序一致）、全部机器人牌与职业遗物已在 M3 落地，剩余的是真值校准与职业开关。
 
@@ -135,11 +135,11 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 - 扩容玩家状态位掩码，给"状态数不得超过容量"加编译期断言（`Player.h:279` 有被注释掉的 `static_assert`）。
 - 把导入处的 `cc = IRONCLAD` 改为读快照里的职业。
 
-**M1 静默猎手（进行中，自 2026-11-24 起与观者并行）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手现在并行推进。M1a、M1b 只改静默猎手的牌分发，现在就做；M1c 要给搜索枚举加弃牌选择输入状态，等观者的预见状态进入枚举之后再开始，两者复用同一套机制。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和一个弃牌选择状态。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
-- M1a：起始牌（Survivor、Neutralize）、Shiv、不引入新机制的牌。
-- M1b：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等。
-- M1c：弃牌选择（含搜索枚举）与依赖它的牌，Tools of the Trade、Nightmare 等。
-- M1d：专属遗物（Snecko Skull、Tingsha、Tough Bandages、Hovering Kite）和药水。
+**M1 静默猎手（进行中，自 2026-11-24 起与观者并行；M1a 已完成，M1b 除 Night Terror 外已完成）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手现在并行推进。M1a、M1b 只改静默猎手的牌分发，现在就做；M1c 要给搜索枚举加弃牌选择输入状态，等观者的预见状态进入枚举之后再开始，两者复用同一套机制。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和一个弃牌选择状态。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
+- M1a（已完成）：起始牌（Survivor、Neutralize）、Shiv、不引入新机制的牌。
+- M1b（已完成，除 Night Terror）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等，共 62 张；Snecko Skull 对所有玩家施加的中毒的加成已在共用的中毒施加路径里。Night Terror 需要一个新的状态，尚无排期。
+- M1c：弃牌与保留的多张选择（含搜索枚举）与依赖它的牌，Concentrate、Storm of Steel、Tools of the Trade、Prepared、Well-Laid Plans 等。
+- M1d：专属遗物（Snecko Skull 的其余部分、Tingsha、Tough Bandages、Hovering Kite）和药水。
 - M1e：验收集通过后，开静默猎手的支持开关，同步 README 和文案。
 
 **M2 观者（进行中，协作者）。** 姿态状态机（ChangeStance、平静退出、真言转神；M2a 已合入）、预见、Miracle 与 Smite 等衍生牌、Wish、Alpha 链、Establishment、Rushdown 和 Mental Fortress。开开关前，姿态、真言和保留按角色状态字段契约进入导出、快照和核对（快照与核对已完成，Mod 导出待做）；预见作为新输入状态加进搜索枚举。

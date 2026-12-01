@@ -3051,7 +3051,8 @@ void BattleContext::noOpRollMove() {
 
 void BattleContext::onManualDiscard(const CardInstance &c) {
     if (c.getId() == CardId::TACTICIAN) {
-        player.gainEnergy(c.isUpgraded() ? 2 : 1);
+        // Tactician.triggerOnManualDiscard: addToTop(GainEnergyAction), not an immediate gain.
+        addToTop( Actions::GainEnergy(c.isUpgraded() ? 2 : 1) );
     } else if (c.getId() == CardId::REFLEX) {
         addToBot( Actions::DrawCards(c.isUpgraded() ? 3 : 2) );
     }
@@ -3371,6 +3372,17 @@ void BattleContext::chooseWarcryCard(int handIdx) {
 #endif
     cards.moveToDrawPileTop(cards.hand[handIdx]);
     cards.removeFromHandAtIdx(handIdx);
+}
+
+void BattleContext::chooseSetupCard(int handIdx) {
+    // SetupAction: a card with a printed cost above 0 becomes free to play once, then goes
+    // on top of the draw pile (moveToDeck(card, false)).
+    CardInstance chosen = cards.hand[handIdx];
+    if (chosen.cost > 0) {
+        chosen.freeToPlayOnce = true;
+    }
+    cards.removeFromHandAtIdx(handIdx);
+    cards.moveToDrawPileTop(chosen);
 }
 
 void BattleContext::chooseDrawToHandCards(const int *idxs, int cardCount) {

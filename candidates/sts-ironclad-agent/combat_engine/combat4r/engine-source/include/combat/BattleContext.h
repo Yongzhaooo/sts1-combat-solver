@@ -241,6 +241,7 @@ namespace sts {
         void chooseRecycleCard(int handIdx);
         void chooseDiscardOneCard(int handIdx);
         void chooseWarcryCard(int handIdx);
+        void chooseSetupCard(int handIdx);
 
         // multi card helpers
         void chooseDrawToHandCards(const int *idxs, int cardCount);
@@ -310,7 +311,8 @@ namespace sts {
 
     template <MonsterStatus s>
     void BattleContext::debuffEnemy(int idx, int amount, bool isSourceMonster) {
-        // todo poison and snake skull
+        // ApplyPowerAction: Snecko Skull adds 1 to every Poison the player applies (no monster poisons a monster).
+        if (s == MS::POISON && player.hasRelic<RelicId::SNECKO_SKULL>()) ++amount;
         Monster &e = monsters.arr[idx];
         if (!e.isTargetable()) return;
 

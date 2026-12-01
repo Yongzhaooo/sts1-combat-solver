@@ -661,6 +661,7 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
             break;
 
         case CardSelectTask::WARCRY:
+        case CardSelectTask::SETUP:
             setupCardOptionsHelper(node, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
             break;
 
