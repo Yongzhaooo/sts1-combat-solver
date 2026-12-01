@@ -409,6 +409,12 @@ void CardManager::draw(BattleContext &bc, int amount) {
             }});
         }
 
+        if (c.getId() == CardId::EVISCERATE) {
+            c.setCostForTurn(c.cost - bc.player.cardsDiscardedThisTurn); // Eviscerate.triggerWhenDrawn
+        } else if (c.getId() == CardId::ENDLESS_AGONY) {
+            bc.addToTop(Actions::MakeTempCardInHand(c, 1)); // triggerWhenDrawn: makeStatEquivalentCopy
+        }
+
         if (bc.player.hasStatus<PS::CONFUSED>()) {
             if (c.cost >= 0) {  // todo status and curses affected by this?
                 const auto newCost = static_cast<std::int8_t>(bc.cardRandomRng.random(3));

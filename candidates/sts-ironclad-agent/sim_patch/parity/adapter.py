@@ -90,6 +90,10 @@ class Comparator:
             misc = raw["base_damage"]
         elif name == "CLAW":
             misc = raw["base_damage"] - (5 if raw["upgrades"] else 3)
+        elif name == "GLASS_KNIFE":
+            # ModifyDamageAction lowers baseDamage by 2 per play and leaves misc at 0; the
+            # engine keeps the total taken off in specialData.
+            misc = (12 if raw["upgrades"] else 8) - raw["base_damage"]
         elif name == "STEAM_BARRIER":
             # SteamBarrier.java drops its own baseBlock by 1 on every play and leaves
             # misc at 0; the engine keeps that count in specialData. build_snapshot
@@ -330,7 +334,7 @@ class Comparator:
             for index, card in enumerate(cards):
                 for field in ("id", "upgrades", "cost", "base_cost", "free_to_play_once"):
                     observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash") else ("misc",)):
+                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife") else ("misc",)):
                     if field in card:
                         observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
                 if "retain" in card:

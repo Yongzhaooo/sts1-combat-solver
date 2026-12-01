@@ -65,8 +65,12 @@ class Snapshot:
 
     def card(self, x):
         c = self.fields(x)
-        return {'id': c['AbstractCard.cardID'], 'upgrades': c['AbstractCard.timesUpgraded'],
-                'cost': c['AbstractCard.costForTurn'], 'retain': c['AbstractCard.retain']}
+        out = {'id': c['AbstractCard.cardID'], 'upgrades': c['AbstractCard.timesUpgraded'],
+               'cost': c['AbstractCard.costForTurn'], 'retain': c['AbstractCard.retain']}
+        if out['id'] == 'Glass Knife':
+            # ModifyDamageAction lowers baseDamage in play; the importer turns it into the engine's count.
+            out['base_damage'] = c['AbstractCard.baseDamage']
+        return out
 
     def group(self, x):
         return [self.card(c) for c in self.fields(x)['CardGroup.group']]

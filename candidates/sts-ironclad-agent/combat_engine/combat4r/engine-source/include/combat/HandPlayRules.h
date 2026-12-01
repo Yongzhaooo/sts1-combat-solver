@@ -24,7 +24,8 @@ class HandPlayRules {
                     case CardType::INVALID: flags = invalid; break;
                     default: break;
                 }
-                if (id == CardId::CLASH || id == CardId::SECRET_TECHNIQUE || id == CardId::SECRET_WEAPON)
+                if (id == CardId::CLASH || id == CardId::SECRET_TECHNIQUE || id == CardId::SECRET_WEAPON ||
+                    id == CardId::GRAND_FINALE)
                     flags |= checkPiles;
                 if (cardTargetsEnemy(id, upgraded != 0)) flags |= targeted;
             }

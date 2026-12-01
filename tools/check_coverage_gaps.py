@@ -92,6 +92,8 @@ def to_game_state(observation, template, character):
                 entry['retain'] = c['retain']
             else:
                 entry.pop('retain', None)
+            if 'base_damage' in c:  # Glass Knife: ModifyDamageAction lowers it in play
+                entry['base_damage'] = c['base_damage']
             by_id[pile].append(entry)
     combat['hand'] = by_id['hand']
     combat['draw_pile'] = by_id['draw']
