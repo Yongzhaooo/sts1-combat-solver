@@ -81,6 +81,11 @@ public class CombatStatePatch {
         }
         result.put("lightning_channeled_this_combat", lightning);
         result.put("frost_channeled_this_combat", frost);
+        int powersPlayed = 0;
+        for (AbstractCard card : AbstractDungeon.actionManager.cardsPlayedThisCombat) {
+            if (card.type == AbstractCard.CardType.POWER) powersPlayed++;
+        }
+        result.put("powers_played_this_combat", powersPlayed);
         int attacks = 0, skills = 0;
         for (AbstractCard card : AbstractDungeon.actionManager.cardsPlayedThisTurn) {
             if (card.type == AbstractCard.CardType.ATTACK) attacks++;

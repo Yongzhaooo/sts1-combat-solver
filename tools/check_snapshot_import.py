@@ -162,6 +162,41 @@ channeled_view = {**view, 'game': channeled}
 compared = s.comparator.compare_battle(channeled_view, s.comparator.import_battle(channeled_view))
 assert compared['expected']['player']['lightning_channeled_this_combat'] == 2
 assert not [d for d in compared['differences'] if 'channeled' in d['path']], compared['differences']
+# Generated Force Field reads the combat-wide count, including for a mid-combat import.
+played_powers = copy.deepcopy(game)
+played_powers['combat_state'].update(turn=2, powers_played_this_combat=2)
+snapshot = s.comparator.bridge.build_snapshot(played_powers)
+assert snapshot['powers_played_this_combat'] == 2
+assert sts.BattleContext.from_snapshot(snapshot, seed).player.powers_played_this_combat == 2
+del snapshot['powers_played_this_combat']
+assert sts.BattleContext.from_snapshot(snapshot, seed).player.powers_played_this_combat == 0
+del played_powers['combat_state']['powers_played_this_combat']
+legacy_view = {**view, 'game': played_powers}
+assert s.comparator.import_battle(legacy_view, require_search_state=True).player.powers_played_this_combat == 0
+# EchoPower counts accepted copies in the turn history but subtracts cardsDoubledThisTurn.
+# A Defend and its copy have already resolved. The next card is eligible: 3 - 1 <= 2.
+echo_game = copy.deepcopy(game)
+echo_game['class'] = 'DEFECT'
+echo_combat = echo_game['combat_state']
+echo_combat.update(turn=2, cards_played_this_turn=2, skills_played_this_turn=2,
+                   attacks_played_this_turn=0, powers_played_this_combat=2,
+                   hand=[{'id': 'Defragment', 'upgrades': 0, 'cost': 1}])
+echo_power = {'id': 'Echo Form', 'amount': 2, 'misc': 1}
+echo_combat['player'].update(energy=2, powers=[echo_power])
+for misc, expected in ((1, (2, 4)), (0, (1, 3)), (None, (1, 3))):
+    # With zero prior copies (also the legacy default), 3 - 0 > 2.
+    if misc is None:
+        del echo_power['misc']
+    else:
+        echo_power['misc'] = misc
+    battle = sts.BattleContext.from_snapshot(s.comparator.bridge.build_snapshot(echo_game), seed)
+    play = sts.SearchAction(sts.SearchActionType.CARD, 0, 0)
+    assert play.is_valid(battle)
+    play.execute(battle)
+    actual = battle.player.get_status(sts.PlayerStatus.FOCUS), battle.player.powers_played_this_combat
+    label = f'Echo Form misc={misc} after Defragment (Focus, Powers played)'
+    assert actual == expected, f'{label}: expected={expected}, actual={actual}'
+    print(f'PASS: {label}: {actual}')
 # An older export lacks the counts: the turn-1 opening reads them off the orb bar, a later
 # import stays unknown and a search is refused once Thunder Strike or Blizzard is in a pile.
 opening = copy.deepcopy(with_orbs)

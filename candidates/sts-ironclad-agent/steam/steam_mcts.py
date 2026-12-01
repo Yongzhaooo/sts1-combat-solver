@@ -383,6 +383,11 @@ CHARACTER_FIELDS = (
        "snapshot": "player." + kind + _CHANNELED, "compare": ("/player/" + kind + _CHANNELED,),
        "snap": lambda s, k=kind + _CHANNELED: s["player"].get(k, 0),
        "read": lambda p, k=kind + _CHANNELED: getattr(p, k)} for kind in ("lightning", "frost")),
+    {"name": "powers_played_this_combat", "characters": ("DEFECT",),
+     "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
+     "compare": ("/player/powers_played_this_combat",),
+     "snap": lambda s: s.get("powers_played_this_combat", 0),
+     "read": lambda p: p.powers_played_this_combat},
 )
 CHANNELED_FIELDS = tuple(f["name"] for f in CHARACTER_FIELDS if f["name"].endswith(_CHANNELED))
 
@@ -688,6 +693,8 @@ def build_snapshot(game_state, counters=None):
         "skills_played_this_turn": int(combat.get("skills_played_this_turn", counters.get("skills", 0))),
         "cards_discarded_this_turn": int(combat.get("cards_discarded_this_turn") or 0),
         "times_damaged": int(combat.get("times_damaged") or 0),
+        # shortcut: Legacy zero is exact at the turn-1 opening and can undercount later; parity stops on a cost mismatch.
+        "powers_played_this_combat": int(combat.get("powers_played_this_combat") or 0),
         "player": {
             "gold": int(game_state.get("gold") or 0),
             "current_hp": int(player.get("current_hp") or 0),

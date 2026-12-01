@@ -31,6 +31,8 @@ bridge = s.comparator.bridge
 FIELDS = bridge.CHARACTER_FIELDS
 RECORDED = sorted((root / 'overlay/test/recorded').glob('*/*.json'))
 REPLAYS = sorted((root / 'fixtures/player-replays').glob('defect-*.json'))
+# Projection of CombatStatePatch.postfix from a Java headless Defect combat.
+FORCE_FIELD_EXPORT = root / 'overlay/test/force-field-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
@@ -44,6 +46,21 @@ def states():
         yield path, json.loads(path.read_text(encoding='utf-8'))['game_state']
     for path in REPLAYS:
         yield path, json.loads(path.read_text(encoding='utf-8'))['root']['game_state']
+    force_field = json.loads(FORCE_FIELD_EXPORT.read_text(encoding='utf-8'))
+    history = force_field['cards_played_this_combat']
+    # Both entries must be Powers, or the count below would not be a Power count.
+    assert history == ['Biased Cognition', 'Defragment'], f'Force Field export: unexpected history {history}'
+    powers = len(history)
+    assert powers == 2, f'Force Field export: expected 2 Powers in the recorded history, got {powers}'
+    exported_powers = force_field['combat_state']['powers_played_this_combat']
+    assert exported_powers == powers, f'Force Field export: expected Powers played={powers}, got {exported_powers}'
+    generated = force_field['generated_card']
+    assert generated['id'] == 'Force Field', generated
+    expected_cost = max(0, 4 - powers)
+    for field in ('cost', 'cost_for_turn'):
+        assert generated[field] == expected_cost, f'Force Field export: expected {field}={expected_cost}, got {generated[field]}'
+    print(f'PASS: Force Field export has {powers} Powers played and both generated costs equal {expected_cost}')
+    yield FORCE_FIELD_EXPORT, force_field
 
 
 def resolve(node, path):
@@ -93,6 +110,7 @@ PROBES = {
     'focus': (lambda c, g: probe_focus(c), 1),
     'lightning_channeled_this_combat': (lambda c, g: c.update(lightning_channeled_this_combat=3), 3),
     'frost_channeled_this_combat': (lambda c, g: c.update(frost_channeled_this_combat=2), 2),
+    'powers_played_this_combat': (lambda c, g: c.update(powers_played_this_combat=2), 2),
 }
 assert set(PROBES) == {f['name'] for f in FIELDS}, \
     f"table rows without a probe, or probes without a row: {set(PROBES) ^ {f['name'] for f in FIELDS}}"
@@ -114,9 +132,10 @@ def imported(view):
 
 
 base = recorded_view()
-# This recording predates the channeled counts; the comparison reads them only when the original
-# has them, so give the original the keys (as the recorded f12 export has) at their start value.
-base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_channeled_this_combat=0)
+# Give the older recording explicit values for the optional counters so the comparison
+# can detect a mismatch when only the simulator has the probe value.
+base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_channeled_this_combat=0,
+                                   powers_played_this_combat=0)
 base_battle = s.comparator.import_battle(base, require_search_state=True)
 base_diff = s.comparator.compare_battle(base, base_battle)['differences']
 assert not base_diff, base_diff[:3]  # an unmutated recording compares clean, so a difference below is the mutation's

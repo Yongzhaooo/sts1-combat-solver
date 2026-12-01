@@ -977,6 +977,8 @@ void BattleContext::useCard() {
             break;
 
         case CardType::POWER:
+            // GameActionManager records accepted plays before use(), including purge-on-use copies.
+            ++player.powersPlayedThisCombat;
             usePowerCard();
             onUsePowerCard();
             break;
@@ -3219,6 +3221,7 @@ void BattleContext::chooseArmamentsCard(int handIdx) {
 CardInstance BattleContext::createGeneratedCard(CardId id, bool upgraded) const {
     CardInstance card(id, upgraded);
     if (id == CardId::BLOOD_FOR_BLOOD) card.updateCost(-player.timesDamagedThisCombat);
+    if (id == CardId::FORCE_FIELD) card.updateCost(-player.powersPlayedThisCombat);
     return card;
 }
 

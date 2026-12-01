@@ -263,6 +263,7 @@ namespace {
         bc.player.skillsPlayedThisTurn = snapshot.contains("skills_played_this_turn") ? py::cast<int>(snapshot["skills_played_this_turn"]) : 0;
         bc.player.cardsDiscardedThisTurn = snapshot.contains("cards_discarded_this_turn") ? py::cast<int>(snapshot["cards_discarded_this_turn"]) : 0;
         bc.player.timesDamagedThisCombat = snapshot.contains("times_damaged") ? py::cast<int>(snapshot["times_damaged"]) : 0;
+        bc.player.powersPlayedThisCombat = snapshot.contains("powers_played_this_combat") ? py::cast<int>(snapshot["powers_played_this_combat"]) : 0;
         if (player.contains("powers")) {
             std::vector<Player::PowerRef> snapshotOrder;
             for (const auto item : py::cast<py::list>(player["powers"])) {
@@ -271,6 +272,7 @@ namespace {
                 const int amount = py::cast<int>(power["amount"]);
                 if (status == PlayerStatus::PANACHE) bc.player.panacheCounter = power.contains("counter") ? py::cast<int>(power["counter"]) : 5;
                 if (status == PlayerStatus::COMBUST) bc.player.combustHpLoss = power.contains("misc") ? py::cast<int>(power["misc"]) : 1;
+                if (status == PlayerStatus::ECHO_FORM && power.contains("misc")) bc.player.echoFormCardsDoubled = py::cast<int>(power["misc"]);
                 if (status == PlayerStatus::THE_BOMB) {
                     if (!power.contains("bomb_turns")) throw std::invalid_argument("Bomb snapshot requires remaining turns");
                     const int turns = py::cast<int>(power["bomb_turns"]);
@@ -1663,6 +1665,7 @@ PYBIND11_MODULE(slaythespire, m) {
         })
         .def_readonly("orb_slots", &Player::orbSlots)
         .def_readonly("lightning_channeled_this_combat", &Player::lightningChanneledThisCombat)
+        .def_readonly("powers_played_this_combat", &Player::powersPlayedThisCombat)
         .def_readonly("frost_channeled_this_combat", &Player::frostChanneledThisCombat)
         .def_property_readonly("orbs", [](const Player &p) {
             static const char *const names[] = {"EMPTY", "DARK", "FROST", "FUSION", "LIGHTNING"};
