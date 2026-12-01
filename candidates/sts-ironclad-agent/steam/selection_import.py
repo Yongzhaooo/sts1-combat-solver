@@ -173,6 +173,9 @@ def start_selection(comparator, view):
         kind, amount = a['class'], a.get('amount', 0)
         if kind in ('WaitAction', 'EnableEndTurnButtonAction', 'RelicAboveCreatureAction'):
             continue
+        # VFXAction.update only adds a visual effect and leaves combat state unchanged.
+        if a.get('class_full') == 'com.megacrit.cardcrawl.actions.animations.VFXAction':
+            continue
         if kind == 'DrawCardAction':
             queue.append(dict(kind='draw', amount=amount))
         elif kind == 'GainBlockAction':
