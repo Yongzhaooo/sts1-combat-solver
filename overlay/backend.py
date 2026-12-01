@@ -152,7 +152,12 @@ def start_selection(comparator, view):
                 raise ValueError('queued RedSkullAction requires Red Skull relic')
             action.update({'class': '', 'class_full': 'com.megacrit.cardcrawl.relics.RedSkull$1',
                            'this$0': 'Red Skull'})
-    adapted = {**view, 'live_run': {**view['live_run'], 'pending_actions': actions}}
+    # The audit indices belong to the queue before filtering. Class names have
+    # already been recovered from that queue where possible.
+    parity = view.get('parity', {})
+    raw_state = {**parity.get('raw_state', {}), 'actions': []}
+    adapted = {**view, 'live_run': {**view['live_run'], 'pending_actions': actions},
+               'parity': {**parity, 'raw_state': raw_state}}
     return original_selection(comparator, adapted)
 
 
