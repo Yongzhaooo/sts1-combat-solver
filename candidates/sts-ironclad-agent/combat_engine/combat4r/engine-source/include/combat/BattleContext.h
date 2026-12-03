@@ -240,6 +240,8 @@ namespace sts {
         void chooseHeadbuttCard(int discardIdx);
         void chooseRecycleCard(int handIdx);
         void chooseDiscardOneCard(int handIdx);
+        void chooseNightmareCard(int handIdx);
+        void applyNightmare(const CardInstance &card, int amount);
         void chooseWarcryCard(int handIdx);
         void chooseSetupCard(int handIdx);
 

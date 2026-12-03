@@ -133,6 +133,14 @@ namespace sts {
         int powersPlayedThisCombat = 0;
         std::bitset<3> orangePelletsCardTypesPlayed;
         int16_t cardsDiscardedThisTurn = 0;
+        // HoveringKite.triggeredThisTurn: cleared by atTurnStart, set by the first manual discard.
+        bool hoveringKiteTriggered = false;
+        // NightmarePower.card: the stat-equivalent copy made when the power was first applied
+        // (later stacks keep it). Kept as plain fields so Player stays free of CardInstance.
+        std::uint16_t nightmareCardId = 0;
+        bool nightmareCardUpgraded = false;
+        std::int16_t nightmareCardSpecialData = 0;
+        std::int8_t nightmareCardCost = 0;
         // GameActionManager.orbsChanneledThisCombat, split by orb type. Blizzard and
         // Thunder Strike scale with these counters; Recursion's rechannel counts too
         // because the game re-channels the evoked orb object.

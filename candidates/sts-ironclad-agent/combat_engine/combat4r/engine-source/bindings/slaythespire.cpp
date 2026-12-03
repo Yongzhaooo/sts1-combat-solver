@@ -270,6 +270,8 @@ namespace {
                 const auto power = py::cast<py::dict>(item);
                 const auto status = static_cast<PlayerStatus>(py::cast<int>(power["id"]));
                 const int amount = py::cast<int>(power["amount"]);
+                // NightmarePower holds a card copy the snapshot format does not carry yet.
+                if (status == PlayerStatus::NIGHTMARE) throw std::invalid_argument("Night Terror snapshot needs its stored card");
                 if (status == PlayerStatus::PANACHE) bc.player.panacheCounter = power.contains("counter") ? py::cast<int>(power["counter"]) : 5;
                 if (status == PlayerStatus::COMBUST) bc.player.combustHpLoss = power.contains("misc") ? py::cast<int>(power["misc"]) : 1;
                 if (status == PlayerStatus::ECHO_FORM && power.contains("misc")) bc.player.echoFormCardsDoubled = py::cast<int>(power["misc"]);

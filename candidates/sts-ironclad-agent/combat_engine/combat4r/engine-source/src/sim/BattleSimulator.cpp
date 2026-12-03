@@ -350,6 +350,8 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             break;
 
         case CardSelectTask::NIGHTMARE:
+            os << "Night Terror: Choose a card in your hand to copy next turn.\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
         case CardSelectTask::SECRET_TECHNIQUE:
@@ -496,7 +498,8 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
         case CardSelectTask::MEDITATE:  // todo
             break;
 
-        case CardSelectTask::NIGHTMARE:  // todo
+        case CardSelectTask::NIGHTMARE:
+            bc->chooseNightmareCard(std::stoi(action));
             break;
 
         case CardSelectTask::DISCARD_ONE:

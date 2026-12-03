@@ -667,6 +667,7 @@ void Player::applyAtEndOfRoundPowers() {
 }
 
 void Player::applyStartOfTurnRelics(BattleContext &bc) {
+    hoveringKiteTriggered = false; // HoveringKite.atTurnStart
     //****** Player relics atTurnStart ******
     if (hasRelic<R::ART_OF_WAR>()) {
         if (attacksPlayedThisTurn == 0) {
@@ -917,6 +918,17 @@ void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
                 bc.addToBot( Actions::DrawCards(pair.second) );
                 removeStatus<PS::DRAW_CARD_NEXT_TURN>();
                 break;
+
+            case PS::NIGHTMARE: {
+                // NightmarePower.atStartOfTurn: MakeTempCardInHandAction(card, amount), then the
+                // power removes itself. resetAttributes() leaves the base cost and no free play.
+                CardInstance card(static_cast<CardId>(nightmareCardId), nightmareCardUpgraded);
+                card.specialData = nightmareCardSpecialData;
+                card.cost = card.costForTurn = nightmareCardCost;
+                bc.addToBot(Actions::MakeTempCardInHand(card, pair.second));
+                bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                break;
+            }
 
             case PS::NOXIOUS_FUMES:
                 bc.addToBot( Actions::DebuffAllEnemy<MS::POISON>(pair.second) );
