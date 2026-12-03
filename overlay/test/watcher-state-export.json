@@ -1,0 +1,35 @@
+{
+  "class": "WATCHER",
+  "combat_state": {
+    "hand": [
+      {
+        "id": "Meditate",
+        "retain": false
+      },
+      {
+        "id": "Strike_P",
+        "retain": false
+      },
+      {
+        "id": "Defend_P",
+        "retain": true
+      }
+    ],
+    "player": {
+      "mantra": 2,
+      "powers": [
+        {
+          "amount": 2,
+          "id": "Mantra"
+        }
+      ],
+      "stance": "Wrath"
+    }
+  },
+  "source": {
+    "encounter": "Cultist",
+    "engine": "headless-java",
+    "scenario": "Defend, Prostrate, Eruption played; Meditate's action (one card from discard) resolved without its end-turn follow-up",
+    "seed": 42
+  }
+}

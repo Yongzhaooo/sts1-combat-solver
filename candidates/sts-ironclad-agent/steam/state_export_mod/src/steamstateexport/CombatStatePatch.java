@@ -127,6 +127,7 @@ public class CombatStatePatch {
                 relicState.put("orange_pellets_mask", mask);
             }
         }
+        WatcherExport.putPlayerState((Map<String, Object>) result.get("player"), AbstractDungeon.player);
         result.put("cards_drawn", SearchCounters.cardsDrawn);
         result.put("energy_wasted", SearchCounters.energyWasted);
         result.put("relic_combat_state", relicState);

@@ -341,7 +341,7 @@ class Comparator:
                     expected["piles"][pile][index]["retain"] = bool(
                         observation.consume(f"/game/combat_state/{pile}/{index}/retain"))
                 else:
-                    # The capture does not record the bit (the Mod does not export it). Both
+                    # The capture does not record the bit (an older Mod build does not export it). Both
                     # sides carry one, but neither was observed against the other, so it must
                     # not pass as agreement: drop it and report the gap below.
                     expected["piles"][pile][index].pop("retain", None)

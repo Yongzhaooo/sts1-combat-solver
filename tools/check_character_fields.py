@@ -9,8 +9,8 @@ row this proves, against the native module:
 
 A snapshot player key the importer reads that is neither a table row nor a shared combat key
 fails too, so a new field cannot reach the simulator without a row. Stance and mantra are
-imported but the Mod does not export them yet; they stay in PENDING_EXPORT until their row
-(with a recording) replaces them here.
+exported by the Mod (WatcherExport) and have table rows. The card-level retain bit is not a player
+key, so it is checked after the table loop with the same three steps.
 
 Needs the built runtime (tools/build_solver_runtime.py), not the game.
 """
@@ -33,11 +33,12 @@ RECORDED = sorted((root / 'overlay/test/recorded').glob('*/*.json'))
 REPLAYS = sorted((root / 'fixtures/player-replays').glob('defect-*.json'))
 # Projection of CombatStatePatch.postfix from a Java headless Defect combat.
 FORCE_FIELD_EXPORT = root / 'overlay/test/force-field-export.json'
+# Projection of WatcherExport (stance, Mantra amount, one-shot retain) from a Java headless Watcher combat.
+WATCHER_EXPORT = root / 'overlay/test/watcher-state-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
           'powers', 'centennial_puzzle_used', 'red_skull_active'}
-PENDING_EXPORT = {'stance', 'mantra'}
 BASE = root / 'overlay/test/recorded/DEFECT/creative-ai-root.json'
 
 
@@ -61,6 +62,12 @@ def states():
         assert generated[field] == expected_cost, f'Force Field export: expected {field}={expected_cost}, got {generated[field]}'
     print(f'PASS: Force Field export has {powers} Powers played and both generated costs equal {expected_cost}')
     yield FORCE_FIELD_EXPORT, force_field
+    watcher = json.loads(WATCHER_EXPORT.read_text(encoding='utf-8'))
+    # The record must hold non-default values, or it would not show the exporter reads the game state.
+    assert watcher['combat_state']['player']['stance'] == 'Wrath', watcher['combat_state']['player']
+    assert watcher['combat_state']['player']['mantra'] == 2, watcher['combat_state']['player']
+    assert any(c['retain'] for c in watcher['combat_state']['hand']), 'Watcher export: no retained card'
+    yield WATCHER_EXPORT, watcher
 
 
 def resolve(node, path):
@@ -111,6 +118,8 @@ PROBES = {
     'lightning_channeled_this_combat': (lambda c, g: c.update(lightning_channeled_this_combat=3), 3),
     'frost_channeled_this_combat': (lambda c, g: c.update(frost_channeled_this_combat=2), 2),
     'powers_played_this_combat': (lambda c, g: c.update(powers_played_this_combat=2), 2),
+    'stance': (lambda c, g: c['player'].update(stance='Wrath'), 'Wrath'),
+    'mantra': (lambda c, g: c['player'].update(mantra=4), 4),
 }
 assert set(PROBES) == {f['name'] for f in FIELDS}, \
     f"table rows without a probe, or probes without a row: {set(PROBES) ^ {f['name'] for f in FIELDS}}"
@@ -136,6 +145,11 @@ base = recorded_view()
 # can detect a mismatch when only the simulator has the probe value.
 base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_channeled_this_combat=0,
                                    powers_played_this_combat=0)
+# Same for the Watcher state, the way the Mod now exports it: explicit defaults, nothing retained.
+base['game']['combat_state']['player'].update(stance='Neutral', mantra=0)
+for pile in ('hand', 'draw_pile', 'discard_pile', 'exhaust_pile'):
+    for card in base['game']['combat_state'][pile]:
+        card['retain'] = False
 base_battle = s.comparator.import_battle(base, require_search_state=True)
 base_diff = s.comparator.compare_battle(base, base_battle)['differences']
 assert not base_diff, base_diff[:3]  # an unmutated recording compares clean, so a difference below is the mutation's
@@ -157,15 +171,28 @@ for field in FIELDS:
     assert any(p.startswith(prefix) for p in paths for prefix in field['compare']), (name, field['compare'], paths)
     print(f"  {name}: exported at {field['export']}, imported as {field['snapshot']}, compared at {field['compare']}")
 
-# Importer player keys: every one is shared state, a table row, or pending export.
+# Retain is a card-level field: the recording has it on cards, build_snapshot writes it, the importer
+# keeps it, and a simulator holding a retained card makes the comparison fail.
+assert any('retain' in c for p, g in all_states if g.get('class') == 'WATCHER'
+           for c in g['combat_state']['hand']), 'no recorded Watcher export carries retain on a card'
+retained = copy.deepcopy(base['game'])
+retained['combat_state']['hand'][0]['retain'] = True
+view = {**base, 'game': retained}
+battle, snapshot = imported(view)
+assert snapshot['hand'][0]['retain'] is True and battle.hand[0].retain, 'retain did not survive the import'
+assert not base_battle.hand[0].retain
+paths = [d['path'] for d in s.comparator.compare_battle(base, s.comparator.import_battle(view, require_search_state=True))['differences']]
+assert any(p.endswith('/retain') for p in paths), ('retain', paths)
+print('  retain: exported on each card, imported as hand[].retain, compared per card')
+
+# Importer player keys: every one is shared state or a table row.
 source = next((root / 'candidates').rglob('slaythespire.cpp')).read_text(encoding='utf-8')
 keys = set(re.findall(r'\bplayer(?:\.contains\(|\[)"(\w+)"', source))
-known = SHARED | PENDING_EXPORT | {f['snapshot'].split('.', 1)[1] for f in FIELDS if f['snapshot'].startswith('player.')}
+known = SHARED | {f['snapshot'].split('.', 1)[1] for f in FIELDS if f['snapshot'].startswith('player.')}
 unlisted = keys - known
 assert not unlisted, f'the importer reads player key(s) {sorted(unlisted)} that are not in steam_mcts.CHARACTER_FIELDS; ' \
                      'add a row with its export key, then a recording and a probe here'
-assert PENDING_EXPORT <= keys, 'a pending field left the importer; drop it from PENDING_EXPORT'
 
 print(f'PASS: {len(FIELDS)} character fields are exported in a recording, round-trip through build_snapshot '
       'and the importer, and make the strict comparison fail when the simulator differs; '
-      f'the importer reads no unlisted player key ({len(keys)} keys, {len(PENDING_EXPORT)} pending export)')
+      f'the importer reads no unlisted player key ({len(keys)} keys); retain is checked as a card field')
