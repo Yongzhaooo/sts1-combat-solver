@@ -70,6 +70,23 @@ namespace {
         throw std::invalid_argument("unknown snapshot character: " + name);
     }
 
+    // A CardType name, or NONE while fewer cards than that were played; absent reads as NONE.
+    std::int8_t snapshotCardType(const py::dict &player, const char *key) {
+        if (!player.contains(key)) return static_cast<std::int8_t>(CardType::INVALID);
+        const auto name = py::cast<std::string>(player[key]);
+        static const std::pair<const char *, CardType> types[] = {{"ATTACK", CardType::ATTACK}, {"SKILL", CardType::SKILL},
+            {"POWER", CardType::POWER}, {"CURSE", CardType::CURSE}, {"STATUS", CardType::STATUS}, {"NONE", CardType::INVALID}};
+        for (const auto &entry : types) {
+            if (name == entry.first) return static_cast<std::int8_t>(entry.second);
+        }
+        throw std::invalid_argument(std::string("unknown snapshot ") + key + ": " + name);
+    }
+
+    const char *cardTypeSnapshotName(std::int8_t type) {
+        static const char *const names[] = {"ATTACK", "SKILL", "POWER", "CURSE", "STATUS", "NONE"};
+        return names[type >= 0 && type < 5 ? type : 5];
+    }
+
     CardInstance snapshotCard(const py::dict &src, int uniqueId) {
         const auto id = static_cast<CardId>(py::cast<int>(src["id"]));
         if (id == CardId::INVALID) throw std::invalid_argument("snapshot card id is INVALID");
@@ -264,6 +281,15 @@ namespace {
         bc.player.cardsDiscardedThisTurn = snapshot.contains("cards_discarded_this_turn") ? py::cast<int>(snapshot["cards_discarded_this_turn"]) : 0;
         bc.player.timesDamagedThisCombat = snapshot.contains("times_damaged") ? py::cast<int>(snapshot["times_damaged"]) : 0;
         bc.player.powersPlayedThisCombat = snapshot.contains("powers_played_this_combat") ? py::cast<int>(snapshot["powers_played_this_combat"]) : 0;
+        // GameActionManager.cardsPlayedThisCombat: the type of its last and second-to-last card, and mantraGained.
+        // Absent means none yet, which is exact only before the first play of the combat.
+        bc.player.lastCardTypePlayed = snapshotCardType(player, "last_card_type_played");
+        bc.player.previousCardTypePlayed = snapshotCardType(player, "previous_card_type_played");
+        if (player.contains("mantra_gained_this_combat")) {
+            const int gained = py::cast<int>(player["mantra_gained_this_combat"]);
+            if (gained < 0) throw std::invalid_argument("snapshot mantra_gained_this_combat is negative");
+            bc.player.mantraGainedThisCombat = static_cast<int16_t>(gained);
+        }
         if (player.contains("powers")) {
             std::vector<Player::PowerRef> snapshotOrder;
             for (const auto item : py::cast<py::list>(player["powers"])) {
@@ -1668,6 +1694,13 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("orb_slots", &Player::orbSlots)
         .def_readonly("lightning_channeled_this_combat", &Player::lightningChanneledThisCombat)
         .def_readonly("powers_played_this_combat", &Player::powersPlayedThisCombat)
+        .def_readonly("mantra_gained_this_combat", &Player::mantraGainedThisCombat)
+        .def_property_readonly("last_card_type_played", [](const Player &p) {
+            return std::string(cardTypeSnapshotName(p.lastCardTypePlayed));
+        })
+        .def_property_readonly("previous_card_type_played", [](const Player &p) {
+            return std::string(cardTypeSnapshotName(p.previousCardTypePlayed));
+        })
         .def_readonly("frost_channeled_this_combat", &Player::frostChanneledThisCombat)
         .def_property_readonly("orbs", [](const Player &p) {
             static const char *const names[] = {"EMPTY", "DARK", "FROST", "FUSION", "LIGHTNING"};

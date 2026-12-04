@@ -29,6 +29,8 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 "Crippling Poison": "CRIPPLING_CLOUD", "Night Terror": "NIGHTMARE",
                 "Underhanded Strike": "SNEAKY_STRIKE", "Venomology": "ALCHEMIZE",
                 "Wraith Form v2": "WRAITH_FORM"}
+# The Watcher's basics carry the colour as a suffix too.
+CARD_ALIASES.update({"Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE"})
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",
@@ -339,6 +341,10 @@ def card_snapshot(card):
     if key == "GLASS_KNIFE" and "base_damage" in card:
         # ModifyDamageAction lowers baseDamage by 2 per play; the engine keeps the total in misc.
         result["misc"] = (12 if int(card.get("upgrades") or 0) else 8) - int(card["base_damage"])
+    if key == "WINDMILL_STRIKE" and "base_damage" in card:
+        # WindmillStrike.onRetained calls upgradeDamage(magicNumber) on the card itself; the engine keeps
+        # the sum of those raises in misc/specialData.
+        result["misc"] = int(card["base_damage"]) - (10 if int(card.get("upgrades") or 0) else 7)
     if key == "STEAM_BARRIER" and "base_block" in card:
         # SteamBarrier.java drops its own baseBlock by 1 on every play
         # (ModifyBlockAction) and leaves misc at 0; the engine carries that count in
@@ -386,6 +392,17 @@ CHARACTER_FIELDS = (
        "snapshot": "player." + kind + _CHANNELED, "compare": ("/player/" + kind + _CHANNELED,),
        "snap": lambda s, k=kind + _CHANNELED: s["player"].get(k, 0),
        "read": lambda p, k=kind + _CHANNELED: getattr(p, k)} for kind in ("lightning", "frost")),
+    # GameActionManager.cardsPlayedThisCombat (last two types: Crush Joints, Follow Up, Sash Whip, Sanctity)
+    # and mantraGained (Brilliance). Windmill Strike's retained growth is a card field (card_snapshot).
+    *({"name": name, "characters": ("WATCHER",), "export": "combat_state." + name,
+       "snapshot": "player." + name, "compare": ("/player/" + name,),
+       "snap": lambda s, k=name: s["player"].get(k, "NONE"),
+       "read": lambda p, k=name: getattr(p, k)} for name in ("last_card_type_played", "previous_card_type_played")),
+    {"name": "mantra_gained_this_combat", "characters": ("WATCHER",),
+     "export": "combat_state.mantra_gained_this_combat", "snapshot": "player.mantra_gained_this_combat",
+     "compare": ("/player/mantra_gained_this_combat",),
+     "snap": lambda s: s["player"].get("mantra_gained_this_combat", 0),
+     "read": lambda p: p.mantra_gained_this_combat},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -709,6 +726,10 @@ def build_snapshot(game_state, counters=None):
             # which is what a game that never reported the field actually held.
             **({"stance": player["stance"]} if "stance" in player else {}),
             **({"mantra": int(player["mantra"])} if "mantra" in player else {}),
+            # Watcher history, in the Mod's export; an older export has none and the importer starts from nothing played.
+            **{key: combat[key] for key in ("last_card_type_played", "previous_card_type_played") if key in combat},
+            **({"mantra_gained_this_combat": int(combat["mantra_gained_this_combat"])}
+               if "mantra_gained_this_combat" in combat else {}),
             "energy_per_turn": int(combat.get("energy_per_turn") or 3) + berserk_energy,
             "card_draw_per_turn": int(combat.get("card_draw_per_turn", 5 - int(any(p.get("id")=="Draw Reduction" for p in player_powers)))) ,
             # The engine folds two game powers into dedicated fields rather than
