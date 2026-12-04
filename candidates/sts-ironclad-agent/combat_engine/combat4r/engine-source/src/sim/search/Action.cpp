@@ -96,6 +96,9 @@ bool isValidSingleCardSelectAction(const BattleContext &bc, const search::Action
         case CardSelectTask::DISCOVERY:
             return a.getSelectIdx() >= 0 && a.getSelectIdx() < 3;
 
+        case CardSelectTask::CHOOSE_ONE:
+            return a.getSelectIdx() >= 0 && a.getSelectIdx() < BattleContext::chooseOneCount(bc.cardSelectInfo.data0);
+
         case CardSelectTask::HOLOGRAM:
         case CardSelectTask::HEADBUTT:
         case CardSelectTask::MEDITATE:
@@ -335,6 +338,10 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
 
         case CardSelectTask::DISCOVERY:
             bc.chooseDiscoveryCard(bc.cardSelectInfo.discovery_Cards()[idx]);
+            break;
+
+        case CardSelectTask::CHOOSE_ONE:
+            bc.chooseOneOption(idx);
             break;
 
         case CardSelectTask::DUAL_WIELD:
@@ -578,6 +585,12 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
 
         case CardSelectTask::DISCOVERY:
             for (int i = 0; i < 3; ++i) {
+                actions.push_back({Action(search::ActionType::SINGLE_CARD_SELECT, i)});
+            }
+            break;
+
+        case CardSelectTask::CHOOSE_ONE:
+            for (int i = 0; i < BattleContext::chooseOneCount(bc.cardSelectInfo.data0); ++i) {
                 actions.push_back({Action(search::ActionType::SINGLE_CARD_SELECT, i)});
             }
             break;

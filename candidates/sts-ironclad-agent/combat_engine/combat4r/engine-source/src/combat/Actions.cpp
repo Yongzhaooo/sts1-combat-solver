@@ -287,6 +287,12 @@ Action Actions::ScryAction(int amount) {
     }};
 }
 
+Action Actions::ChooseOneAction(int kind) {
+    return {[=] (BattleContext &bc) {
+        bc.openChooseOne(kind);
+    }};
+}
+
 Action Actions::GainMantra(int amount) {
     // ApplyPowerAction(MantraPower): a player without the power gets it at its full amount, because
     // ApplyPowerAction adds a new power instead of calling stackPower. A player who already has it

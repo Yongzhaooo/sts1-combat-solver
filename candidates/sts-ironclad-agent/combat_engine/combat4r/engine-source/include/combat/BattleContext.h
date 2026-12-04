@@ -223,6 +223,11 @@ namespace sts {
         // Java ScryAction. Opens CardSelectTask::SCRY; pick indices count from the top of the draw pile.
         void scry(int amount);
         void chooseScryCards(const fixed_list<int,10> &idxs);
+        // CardSelectTask::CHOOSE_ONE, data0 = kind (see Actions::ChooseOneAction). The option's onChoseThisOption
+        // actions go to the bottom of the queue.
+        void openChooseOne(int kind);
+        static int chooseOneCount(int kind) { return kind == 0 ? 2 : 3; }
+        void chooseOneOption(int idx);
         void triggerAndMoveToExhaustPile(CardInstance c);
         void mummifiedHandOnUsePower();
 

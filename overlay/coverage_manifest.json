@@ -116,7 +116,7 @@
     "WATCHER": {
       "reward_pool": {
         "total": 71,
-        "implemented": 1,
+        "implemented": 2,
         "missing": [
           "ALPHA",
           "BATTLE_HYMN",
@@ -185,7 +185,6 @@
           "WEAVE",
           "WHEEL_KICK",
           "WINDMILL_STRIKE",
-          "WISH",
           "WORSHIP",
           "WREATH_OF_FLAME"
         ]
@@ -293,7 +292,6 @@
     "Well Laid Plans": "WELL_LAID_PLANS",
     "WheelKick": "WHEEL_KICK",
     "WindmillStrike": "WINDMILL_STRIKE",
-    "Wish": "WISH",
     "Worship": "WORSHIP",
     "WreathOfFlame": "WREATH_OF_FLAME"
   },

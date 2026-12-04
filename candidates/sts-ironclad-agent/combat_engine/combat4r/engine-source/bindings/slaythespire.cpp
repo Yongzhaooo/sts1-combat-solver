@@ -1659,6 +1659,7 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("card_draw_per_turn", &Player::cardDrawPerTurn)
         .def_readonly("panache_counter", &Player::panacheCounter)
         .def_readonly("combust_hp_loss", &Player::combustHpLoss)
+        .def_readonly("deva_form_energy_per_turn", &Player::devaFormEnergyPerTurn)
         .def_property_readonly("character", [](const Player &p) {
             return std::string(characterClassEnumNames[static_cast<int>(p.cc)]);
         })

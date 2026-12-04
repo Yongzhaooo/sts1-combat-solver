@@ -86,6 +86,15 @@ int run() {
         };
         check(blockAfterTurn(true, 4) - blockAfterTurn(false, 4) == 4, "four cards in hand give four block");
         check(blockAfterTurn(true, 0) == blockAfterTurn(false, 0), "an empty hand gives none");
+        // Java queues no GainBlockAction at all for an empty hand; count what end-of-turn leaves in the queue.
+        auto queued = [](bool relic, int cards) {
+            WatcherBattle b(relic ? std::initializer_list<RelicId>{R::CLOAK_CLASP} : std::initializer_list<RelicId>{}, false);
+            for (int i = 0; i < cards; ++i) b.battle.cards.createTempCardInHand(CardInstance(CardId::STRIKE_PURPLE));
+            b.battle.callEndOfTurnActions();
+            return b.battle.actionQueue.size;
+        };
+        check(queued(true, 0) == queued(false, 0), "an empty hand queues no block action");
+        check(queued(true, 3) == queued(false, 3) + 1, "a held hand queues one block action");
     }
 
     {   // GoldenEye and Melange feed the scry; the picker sizes are checked in watcher_scry_test.

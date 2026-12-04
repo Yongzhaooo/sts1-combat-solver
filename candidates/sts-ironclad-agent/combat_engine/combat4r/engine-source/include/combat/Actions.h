@@ -92,6 +92,9 @@ namespace sts {
         // ScryAction(amount): Golden Eye adds 2, onScry powers fire, then the top cards of the draw pile open
         // CardSelectTask::SCRY. An empty draw pile only fires the powers.
         static Action ScryAction(int amount);
+        // ChooseOneAction: the card-reward choose-one screen. kind 0 is Stance Potion (Wrath, Calm), kind 1 and 2
+        // are Wish (Become Almighty, Fame and Fortune, Live Forever; 2 with upgraded options).
+        static Action ChooseOneAction(int kind);
         // DiscardToHandAction(card): moves that instance from the discard pile to the hand if it is still
         // there and the hand has room when the action resolves.
         static Action DiscardToHand(std::int16_t uniqueId);

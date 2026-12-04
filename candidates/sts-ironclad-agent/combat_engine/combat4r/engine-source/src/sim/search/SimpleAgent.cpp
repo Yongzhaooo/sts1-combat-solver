@@ -463,6 +463,12 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
             }
             break;
 
+        case CardSelectTask::CHOOSE_ONE:
+            for (int i = 0; i < BattleContext::chooseOneCount(bc.cardSelectInfo.data0); ++i) {
+                actions.emplace_back(search::Action(search::ActionType::SINGLE_CARD_SELECT, i), bc.cardSelectInfo.cards[i]);
+            }
+            break;
+
         case CardSelectTask::DUAL_WIELD:
             setupCardOptionsHelper( actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand,
                                     [] (const CardInstance &c) {
@@ -529,6 +535,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
         case CardSelectTask::DUAL_WIELD:
         case CardSelectTask::CODEX:
         case CardSelectTask::DISCOVERY:
+        case CardSelectTask::CHOOSE_ONE:
         case CardSelectTask::EXHUME:
         case CardSelectTask::FORETHOUGHT:
         case CardSelectTask::HEADBUTT:

@@ -26,6 +26,12 @@ namespace sts {
                 bc.addToBot(Actions::ChangeStance(Stance::CALM));
                 return true;
 
+            case CardId::WISH:
+                // Wish.java: ChooseOneAction(BecomeAlmighty, FameAndFortune, LiveForever), each upgraded when Wish is.
+                // Cost 3, exhaust; applyPowers and calculateCardDamage are overridden to nothing.
+                bc.addToBot(Actions::ChooseOneAction(up ? 2 : 1));
+                return true;
+
             // ---- Generated cards (cards/tempCards, cards/optionCards) ----
 
             case CardId::MIRACLE:

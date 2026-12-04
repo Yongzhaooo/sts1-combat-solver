@@ -112,6 +112,12 @@ class LiveSearch:
             options = game["screen_state"].get("cards", game["screen_state"].get("hand", []))
             if action.action_type == self.sts.SearchActionType.SINGLE_CARD_SELECT:
                 index = int(action.select_idx)
+                if "option_ids" in info:
+                    option = options[index] if index < len(options) else {}
+                    if (option.get("id") != info["option_ids"][index]
+                            or bool(option.get("upgrades")) != info["option_upgraded"]):
+                        raise ValueError("choose-one option differs from the predicted card")
+                    return action, f"choose {index}"
                 if "generated_cards" in info:
                     if info["task"] == "CODEX" and index == 3:
                         if not (game["screen_state"].get("skip_available") or "skip" in available or "return" in available):

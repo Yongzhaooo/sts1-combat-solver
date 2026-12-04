@@ -33,6 +33,8 @@ RECORDED = sorted((root / 'overlay/test/recorded').glob('*/*.json'))
 REPLAYS = sorted((root / 'fixtures/player-replays').glob('defect-*.json'))
 # Projection of CombatStatePatch.postfix from a Java headless Defect combat.
 FORCE_FIELD_EXPORT = root / 'overlay/test/force-field-export.json'
+# Projection of WatcherPowerExport (Deva Form's next energy payment as the power's misc) from a Java headless Watcher combat.
+WATCHER_DEVA_EXPORT = root / 'overlay/test/watcher-deva-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
@@ -61,6 +63,11 @@ def states():
         assert generated[field] == expected_cost, f'Force Field export: expected {field}={expected_cost}, got {generated[field]}'
     print(f'PASS: Force Field export has {powers} Powers played and both generated costs equal {expected_cost}')
     yield FORCE_FIELD_EXPORT, force_field
+    deva = json.loads(WATCHER_DEVA_EXPORT.read_text(encoding='utf-8'))
+    power = deva['combat_state']['player']['powers'][0]
+    # The payment differs from the power amount, or the record would not show the exporter reads the private field.
+    assert power['id'] == 'DevaForm' and power['misc'] != power['amount'], power
+    yield WATCHER_DEVA_EXPORT, deva
 
 
 def resolve(node, path):
@@ -111,6 +118,8 @@ PROBES = {
     'lightning_channeled_this_combat': (lambda c, g: c.update(lightning_channeled_this_combat=3), 3),
     'frost_channeled_this_combat': (lambda c, g: c.update(frost_channeled_this_combat=2), 2),
     'powers_played_this_combat': (lambda c, g: c.update(powers_played_this_combat=2), 2),
+    'deva_form_energy': (lambda c, g: c['player']['powers'].append(
+        {'id': 'DevaForm', 'name': 'Deva', 'amount': 2, 'misc': 5}), 5),
 }
 assert set(PROBES) == {f['name'] for f in FIELDS}, \
     f"table rows without a probe, or probes without a row: {set(PROBES) ^ {f['name'] for f in FIELDS}}"

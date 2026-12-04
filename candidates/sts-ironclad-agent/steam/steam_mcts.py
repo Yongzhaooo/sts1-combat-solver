@@ -386,6 +386,12 @@ CHARACTER_FIELDS = (
        "snapshot": "player." + kind + _CHANNELED, "compare": ("/player/" + kind + _CHANNELED,),
        "snap": lambda s, k=kind + _CHANNELED: s["player"].get(k, 0),
        "read": lambda p, k=kind + _CHANNELED: getattr(p, k)} for kind in ("lightning", "frost")),
+    # Deva Form's energy for the next turn: a private field, exported as the power's misc, read by the importer
+    # like the power amount when absent.
+    {"name": "deva_form_energy", "characters": ("WATCHER",), "export": "combat_state.player.powers[id=DevaForm].misc",
+     "snapshot": "player.powers", "compare": ("/player/deva_energy",),
+     "snap": lambda s: next(x.get("misc", x["amount"]) for x in s["player"]["powers"] if x["id"] == int(sts.PlayerStatus.DEVA)),
+     "read": lambda p: p.deva_form_energy_per_turn},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),

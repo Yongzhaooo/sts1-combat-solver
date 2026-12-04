@@ -794,6 +794,7 @@ namespace sts {
 
             case CardId::BLUDGEON:
             case CardId::OMEGA:
+            case CardId::WISH:
             case CardId::WRAITH_FORM:
             case CardId::DEMON_FORM:
                 return 3;

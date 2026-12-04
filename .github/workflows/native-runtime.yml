@@ -107,6 +107,7 @@ jobs:
         run: python tools/check_calibration_parity.py fixtures/calibration/WATCHER --expect-checkpoints=1052
       - run: python tools/check_headbutt.py
       - run: python tools/check_mid_turn_picker.py
+      - run: python tools/check_pending_pickers.py
       - run: python tools/check_gambling_chip.py
       - run: python tools/check_selection_screen_guard.py
       - run: python tools/check_genetic_growth.py

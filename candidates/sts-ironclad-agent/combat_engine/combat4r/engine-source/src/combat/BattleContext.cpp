@@ -2250,7 +2250,10 @@ void BattleContext::callEndOfTurnActions() {
     // Bottom-queued relic actions keep Java relic order: a Codex pick before or after Stone Calendar's damage.
     for (const auto relic : player.endTurnBotRelics) {
         if (relic == R::CLOAK_CLASP) {
-            addToBot( Actions::GainBlock(cards.cardsInHand) );
+            // CloakClasp.onPlayerEndTurn queues the block only when the hand is not empty.
+            if (cards.cardsInHand > 0) {
+                addToBot( Actions::GainBlock(cards.cardsInHand) );
+            }
         } else if (relic == R::NILRYS_CODEX) {
             addToBot(Actions::CodexAction());
         } else if (relic == R::STONE_CALENDAR && turn == 6) {
@@ -2624,7 +2627,7 @@ void BattleContext::drinkPotion(int idx, int target) {
             break;
 
         case Potion::STANCE_POTION:
-            addToBot(Actions::SetState(InputState::CHOOSE_STANCE_ACTION));
+            addToBot(Actions::ChooseOneAction(0)); // StancePotion.use: ChooseOneAction(ChooseWrath, ChooseCalm)
             break;
 
         case Potion::STRENGTH_POTION:
@@ -3124,6 +3127,24 @@ void BattleContext::chooseScryCards(const fixed_list<int,10> &idxs) {
         cards.moveToDiscardPile(c);
     }
     watcherOnScryResolved(*this);
+}
+
+void BattleContext::openChooseOne(int kind) {
+    openSimpleCardSelectScreen(CardSelectTask::CHOOSE_ONE, 1);
+    cardSelectInfo.data0 = kind;
+    // Stance Potion offers ChooseWrath and ChooseCalm, which have no card ids; Wish offers its three result cards.
+    cardSelectInfo.cards = kind == 0 ? std::array<CardId, 3>{CardId::INVALID, CardId::INVALID, CardId::INVALID}
+        : std::array<CardId, 3>{CardId::BECOME_ALMIGHTY, CardId::FAME_AND_FORTUNE, CardId::LIVE_FOREVER};
+}
+
+void BattleContext::chooseOneOption(int idx) {
+    const int kind = cardSelectInfo.data0;
+    if (kind == 0) {
+        // ChooseWrath / ChooseCalm.onChoseThisOption: addToBot(ChangeStanceAction).
+        addToBot(Actions::ChangeStance(idx == 0 ? Stance::WRATH : Stance::CALM));
+    } else {
+        watcherChooseWishOption(*this, cardSelectInfo.cards[idx], kind == 2);
+    }
 }
 
 void BattleContext::triggerAndMoveToExhaustPile(CardInstance c) {
