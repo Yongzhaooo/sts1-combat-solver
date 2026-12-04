@@ -229,7 +229,8 @@ assert draw_snap['player']['powers'] == [], draw_snap['player']['powers']
 assert draw_snap['player']['card_draw_per_turn'] == 6, draw_snap['player']['card_draw_per_turn']
 assert sts.BattleContext.from_snapshot(draw_snap, seed).player.card_draw_per_turn == 6
 
-for game_id, engine_name in (('Heatsink', 'HEATSINKS'), ('Repair', 'SELF_REPAIR')):
+for game_id, engine_name in (('Heatsink', 'HEATSINKS'), ('Repair', 'SELF_REPAIR'),
+                             ('Retain Cards', 'RETAIN_CARDS')):  # Well-Laid Plans, RetainCardPower.POWER_ID
     powered = copy.deepcopy(game)
     powered['combat_state']['player']['powers'] = [{'id': game_id, 'amount': 2}]
     powered_snap = s.comparator.bridge.build_snapshot(powered)
