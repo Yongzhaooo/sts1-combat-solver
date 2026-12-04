@@ -3061,6 +3061,18 @@ void BattleContext::onManualDiscard(const CardInstance &c) {
     // GameActionManager.incrementDiscard(false): didDiscard on every hand, discard and draw card.
     // Eviscerate drops its turn cost by 1 (setCostForTurn clamps at 0).
     if (!turnHasEnded) {
+        // GameActionManager.incrementDiscard walks the relics after the card's own hook. Tingsha's
+        // random target is picked when its action runs, from cardRandomRng.
+        if (player.hasRelic<R::TINGSHA>()) {
+            addToBot(Actions::DamageRandomEnemy(3));
+        }
+        if (player.hasRelic<R::TOUGH_BANDAGES>()) {
+            addToBot(Actions::GainBlock(3));
+        }
+        if (player.hasRelic<R::HOVERING_KITE>() && !player.hoveringKiteTriggered) {
+            player.hoveringKiteTriggered = true;
+            addToBot(Actions::GainEnergy(1));
+        }
         const auto cheaper = [](CardInstance &x) {
             if (x.getId() == CardId::EVISCERATE) x.setCostForTurn(x.costForTurn - 1);
         };
@@ -3423,6 +3435,30 @@ void BattleContext::chooseDiscardOneCard(int handIdx) {
     cards.moveToDiscardPile(chosen);
     ++player.cardsDiscardedThisTurn;
     onManualDiscard(chosen);
+}
+
+void BattleContext::applyNightmare(const CardInstance &card, int amount) {
+    // NightmareAction: addToTop(ApplyPowerAction(NightmarePower(card copy))). A second power
+    // stacks its amount onto the first and keeps the first card.
+    addToTop({[=] (BattleContext &bc) {
+        Player &p = bc.player;
+        if (!p.hasStatus<PS::NIGHTMARE>()) {
+            p.nightmareCardId = static_cast<std::uint16_t>(card.getId());
+            p.nightmareCardUpgraded = card.isUpgraded();
+            p.nightmareCardSpecialData = card.specialData;
+            p.nightmareCardCost = card.cost;
+        }
+        p.buff<PS::NIGHTMARE>(amount);
+    }});
+}
+
+void BattleContext::chooseNightmareCard(int handIdx) {
+    // The picked card leaves the hand for the select screen and NightmareAction adds it back
+    // at the end of the hand, so the hand order changes.
+    const CardInstance chosen = cards.hand[handIdx];
+    cards.removeFromHandAtIdx(handIdx);
+    cards.moveToHand(chosen);
+    applyNightmare(chosen, 3);
 }
 
 void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {

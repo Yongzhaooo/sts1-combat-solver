@@ -1,0 +1,55 @@
+{
+  "class": "THE_SILENT",
+  "combat_state": {
+    "hand": [
+      {
+        "base_block": 5,
+        "base_cost": 1,
+        "base_damage": -1,
+        "cost": 1,
+        "exhausts": false,
+        "free_to_play_once": false,
+        "id": "Defend_G",
+        "misc": 0,
+        "upgrades": 0
+      },
+      {
+        "base_block": -1,
+        "base_cost": 1,
+        "base_damage": 9,
+        "cost": 1,
+        "exhausts": false,
+        "free_to_play_once": false,
+        "id": "Strike_G",
+        "misc": 0,
+        "upgrades": 1
+      }
+    ],
+    "player": {
+      "powers": [
+        {
+          "amount": 3,
+          "card": {
+            "base_block": -1,
+            "base_cost": 1,
+            "base_damage": 9,
+            "cost": 1,
+            "exhausts": false,
+            "free_to_play_once": false,
+            "id": "Strike_G",
+            "misc": 0,
+            "upgrades": 1
+          },
+          "id": "Night Terror",
+          "name": "Nightmare"
+        }
+      ]
+    }
+  },
+  "source": {
+    "encounter": "Cultist",
+    "engine": "headless-java",
+    "scenario": "Night Terror played from a hand of Night Terror, Strike+ and Defend, Strike+ picked. powers is the stock CommunicationMod power export (reflection on NightmarePower.card) with CardExportPatch's card fields, reproduced in a harness because the Mod needs the game and ModTheSpire",
+    "seed": 42
+  }
+}

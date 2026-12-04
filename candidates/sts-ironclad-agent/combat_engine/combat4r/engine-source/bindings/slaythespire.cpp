@@ -270,6 +270,15 @@ namespace {
                 const auto power = py::cast<py::dict>(item);
                 const auto status = static_cast<PlayerStatus>(py::cast<int>(power["id"]));
                 const int amount = py::cast<int>(power["amount"]);
+                if (status == PlayerStatus::NIGHTMARE && power.contains("card")) {
+                    // NightmarePower.card. An older capture has no card: the status imports with an
+                    // INVALID card, which the start of turn skips, and the comparison reports the gap.
+                    const CardInstance stored = snapshotCard(py::cast<py::dict>(power["card"]), 0);
+                    bc.player.nightmareCardId = static_cast<std::uint16_t>(stored.getId());
+                    bc.player.nightmareCardUpgraded = stored.isUpgraded();
+                    bc.player.nightmareCardSpecialData = stored.specialData;
+                    bc.player.nightmareCardCost = stored.cost;
+                }
                 if (status == PlayerStatus::PANACHE) bc.player.panacheCounter = power.contains("counter") ? py::cast<int>(power["counter"]) : 5;
                 if (status == PlayerStatus::COMBUST) bc.player.combustHpLoss = power.contains("misc") ? py::cast<int>(power["misc"]) : 1;
                 if (status == PlayerStatus::ECHO_FORM && power.contains("misc")) bc.player.echoFormCardsDoubled = py::cast<int>(power["misc"]);
@@ -1656,6 +1665,15 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("energy_per_turn", &Player::energyPerTurn)
         .def_readonly("card_draw_per_turn", &Player::cardDrawPerTurn)
         .def_readonly("panache_counter", &Player::panacheCounter)
+        .def_property_readonly("nightmare_card", [](const Player &p) -> pybind11::object {
+            if (!p.hasStatus<PlayerStatus::NIGHTMARE>()) return pybind11::none();
+            pybind11::dict card;
+            card["id"] = static_cast<int>(p.nightmareCardId);
+            card["upgraded"] = p.nightmareCardUpgraded;
+            card["misc"] = static_cast<int>(p.nightmareCardSpecialData);
+            card["cost"] = static_cast<int>(p.nightmareCardCost);
+            return card;
+        })
         .def_readonly("combust_hp_loss", &Player::combustHpLoss)
         .def_property_readonly("character", [](const Player &p) {
             return std::string(characterClassEnumNames[static_cast<int>(p.cc)]);

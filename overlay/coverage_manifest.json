@@ -40,10 +40,9 @@
     "THE_SILENT": {
       "reward_pool": {
         "total": 71,
-        "implemented": 65,
+        "implemented": 66,
         "missing": [
           "CONCENTRATE",
-          "NIGHTMARE",
           "PREPARED",
           "STORM_OF_STEEL",
           "TOOLS_OF_THE_TRADE",
@@ -62,25 +61,18 @@
       },
       "class_relics": {
         "total": 11,
-        "implemented": 8,
-        "missing": [
-          "HOVERING_KITE",
-          "TINGSHA",
-          "TOUGH_BANDAGES"
-        ]
+        "implemented": 11,
+        "missing": []
       },
       "class_relic_tests": {
         "total": 11,
-        "implemented": 1,
+        "implemented": 4,
         "missing": [
-          "HOVERING_KITE",
           "NINJA_SCROLL",
           "PAPER_KRANE",
           "RING_OF_THE_SERPENT",
           "RING_OF_THE_SNAKE",
           "THE_SPECIMEN",
-          "TINGSHA",
-          "TOUGH_BANDAGES",
           "TWISTED_FUNNEL",
           "WRIST_BLADE"
         ]
@@ -292,7 +284,6 @@
     "Meditate": "MEDITATE",
     "MentalFortress": "MENTAL_FORTRESS",
     "Miracle": "MIRACLE",
-    "Night Terror": "NIGHTMARE",
     "Nirvana": "NIRVANA",
     "Omega": "OMEGA",
     "Omniscience": "OMNISCIENCE",
@@ -335,9 +326,6 @@
   },
   "missing_relics": {
     "GoldenEye": "GOLDEN_EYE",
-    "HoveringKite": "HOVERING_KITE",
-    "Tingsha": "TINGSHA",
-    "Tough Bandages": "TOUGH_BANDAGES",
     "VioletLotus": "VIOLET_LOTUS"
   }
 }

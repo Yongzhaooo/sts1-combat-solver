@@ -233,6 +233,8 @@ namespace sts::digest {
         LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn);
         LEAF(powersPlayedThisCombat);
         LEAF(orangePelletsCardTypesPlayed); LEAF(cardsDiscardedThisTurn);
+        LEAF(hoveringKiteTriggered); LEAF(nightmareCardId); LEAF(nightmareCardUpgraded);
+        LEAF(nightmareCardSpecialData); LEAF(nightmareCardCost);
         LEAF(lightningChanneledThisCombat); LEAF(frostChanneledThisCombat);
         LEAF(lastAttackUnblockedDamage); LEAF(timesDamagedThisCombat);
         {

@@ -475,6 +475,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
                                    [](const auto &c) { return c.getId() != CardId::EXHUME; });
             break;
 
+        case CardSelectTask::NIGHTMARE:
         case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::EXHAUST_ONE:
             setupCardOptionsHelper(actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);

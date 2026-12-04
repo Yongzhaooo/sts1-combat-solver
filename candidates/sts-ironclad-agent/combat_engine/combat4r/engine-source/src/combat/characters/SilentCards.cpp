@@ -636,6 +636,21 @@ namespace sts {
                 return true;
             }
 
+            case CardId::NIGHTMARE:
+                // Nightmare.java: NightmareAction(p, p, 3). An empty hand does nothing; a one-card
+                // hand copies it without a screen (getBottomCard is hand[0]).
+                bc.addToBot({[] (BattleContext &bc) {
+                    if (bc.cards.cardsInHand == 0) {
+                        return;
+                    }
+                    if (bc.cards.cardsInHand == 1) {
+                        bc.applyNightmare(bc.cards.hand[0], 3);
+                    } else {
+                        bc.openSimpleCardSelectScreen(CardSelectTask::NIGHTMARE, 1);
+                    }
+                }});
+                return true;
+
             case CardId::TACTICIAN:
             case CardId::REFLEX:
                 // canUse() is false, so use() never runs; the work is in onManualDiscard.

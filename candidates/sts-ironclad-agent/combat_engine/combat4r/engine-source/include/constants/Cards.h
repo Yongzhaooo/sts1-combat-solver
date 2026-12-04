@@ -852,6 +852,7 @@ namespace sts {
                 return upgraded ? 0 : 1;
 
             case CardId::BULLET_TIME:
+            case CardId::NIGHTMARE: // Nightmare.java: cost 3, upgradeBaseCost(2)
                 return upgraded ? 2 : 3;
 
             case CardId::TACTICIAN:
