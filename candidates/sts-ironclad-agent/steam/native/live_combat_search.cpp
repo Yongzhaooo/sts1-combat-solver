@@ -196,7 +196,8 @@ PYBIND11_MODULE(live_combat_search, m) {
             case CardSelectTask::EXHUME: pile = "exhaust_pile"; break;
             case CardSelectTask::SECRET_TECHNIQUE:
             case CardSelectTask::SECRET_WEAPON:
-            case CardSelectTask::SEEK: pile = "draw_pile"; break;
+            case CardSelectTask::SEEK:
+            case CardSelectTask::SCRY: pile = "draw_pile"; break;
             case CardSelectTask::INVALID:
                 throw std::invalid_argument("invalid card selection task");
             default: pile = "hand"; break;

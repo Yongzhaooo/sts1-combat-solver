@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include "combat/BattleContext.h"
 #include "game/Game.h"
+#include "combat/CharacterCards.h"
 
 using namespace sts;
 
@@ -229,25 +230,60 @@ Action Actions::NoOpRollMove() {
 }
 
 Action Actions::ChangeStance(Stance stance) {
-    // ChangeStanceAction.update(): requesting the current stance does nothing at all, otherwise the
-    // old stance's onExitStance runs before the assignment and the new one's onEnterStance after it.
-    // CalmStance.onExitStance pays 2 energy and DivinityStance.onEnterStance pays 3. The powers' and
-    // relics' onChangeStance hooks (MentalFortress, Rushdown, Violet Lotus),
-    // CannotChangeStancePower and triggerExhaustedCardsOnStanceChange are not modelled: nothing
-    // implemented in this engine reads them yet.
+    // ChangeStanceAction.update(), in Java order: CannotChangeStancePower blocks the change, and a request for
+    // the current stance does nothing. Otherwise every power's onChangeStance runs (MentalFortress block,
+    // Rushdown draw into Wrath), then every relic's (Violet Lotus +1 energy when leaving Calm), then the old
+    // stance's onExitStance (Calm +2 energy), the assignment, and the new stance's onEnterStance (Divinity
+    // +3 energy). All of them queue with addToBot. After that each discard pile card's
+    // triggerExhaustedCardsOnStanceChange runs. The per-combat unique stance count and
+    // AbstractPlayer.onStanceChange only feed statistics and animations, so they are not modelled.
     return {[=] (BattleContext &bc) {
-        if (bc.player.stance == stance) {
+        auto &p = bc.player;
+        if (p.hasStatus<PS::CANNOT_CHANGE_STANCE>() || p.stance == stance) {
             return;
         }
-        if (bc.player.stance == Stance::CALM) {
-            // CalmStance.onExitStance: addToBottom(new GainEnergyAction(2)).
+        const Stance old = p.stance;
+        const auto powers = p.powerOrder;
+        for (const auto &power : powers) {
+            if (power.status == PS::MENTAL_FORTRESS && p.hasStatus<PS::MENTAL_FORTRESS>()) {
+                bc.addToBot(Actions::GainBlock(p.getStatus<PS::MENTAL_FORTRESS>()));
+            } else if (power.status == PS::RUSHDOWN && p.hasStatus<PS::RUSHDOWN>() && stance == Stance::WRATH) {
+                bc.addToBot(Actions::DrawCards(p.getStatus<PS::RUSHDOWN>()));
+            }
+        }
+        if (old == Stance::CALM) {
+            if (p.hasRelic<R::VIOLET_LOTUS>()) {
+                bc.addToBot(Actions::GainEnergy(1));
+            }
             bc.addToBot(Actions::GainEnergy(2));
         }
-        bc.player.stance = stance;
+        p.stance = stance;
         if (stance == Stance::DIVINITY) {
-            // DivinityStance.onEnterStance: addToBottom(new GainEnergyAction(3)).
             bc.addToBot(Actions::GainEnergy(3));
         }
+        watcherOnStanceChanged(bc);
+    }};
+}
+
+Action Actions::DiscardToHand(std::int16_t uniqueId) {
+    return {[=] (BattleContext &bc) {
+        auto &pile = bc.cards.discardPile;
+        for (int i = 0; i < static_cast<int>(pile.size()); ++i) {
+            if (pile[i].uniqueId == uniqueId) {
+                if (bc.cards.cardsInHand < CardManager::MAX_HAND_SIZE) {
+                    const CardInstance c = pile[i];
+                    bc.cards.removeFromDiscard(i);
+                    bc.cards.moveToHand(c);
+                }
+                return;
+            }
+        }
+    }};
+}
+
+Action Actions::ScryAction(int amount) {
+    return {[=] (BattleContext &bc) {
+        bc.scry(amount);
     }};
 }
 
@@ -343,11 +379,17 @@ Action Actions::MakeTempCardInHand(CardId card, bool upgraded, int amount) {
     }};
 }
 
+// MasterRealityPower: every temporary card an action adds is upgraded first, except curses and statuses.
+static void applyMasterReality(const BattleContext &bc, CardInstance &c) {
+    if (bc.player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
+}
+
 Action Actions::MakeTempCardInHand(CardInstance card, int amount) {
     // todo master reality when the action is created
     return {[=](BattleContext &bc) {
         for (int i = 0; i < amount; ++i) {
             CardInstance c(card);
+            applyMasterReality(bc, c);
             c.uniqueId = bc.cards.nextUniqueCardId++;
             bc.cards.notifyAddCardToCombat(c);
             if (bc.cards.cardsInHand == 10) {
@@ -370,11 +412,13 @@ Action Actions::MakeTempCardInDrawPile(const CardInstance &c, int amount, bool s
     // the random calculation is done in an effect so it be wrong to do it here?
     return {[=](BattleContext &bc) {
         for (int i = 0; i < amount; ++i) {
+            CardInstance made(c);
+            applyMasterReality(bc, made);
             if (shuffleInto) {
                 const int idx = bc.cards.drawPile.empty() ? 0 : bc.cardRandomRng.random(static_cast<int>(bc.cards.drawPile.size()-1));
-                bc.cards.createTempCardInDrawPile(idx, c);
+                bc.cards.createTempCardInDrawPile(idx, made);
             } else {
-                bc.cards.createTempCardInDrawPile(bc.cards.drawPile.size(), c);
+                bc.cards.createTempCardInDrawPile(bc.cards.drawPile.size(), made);
             }
         }
     }};
@@ -388,7 +432,9 @@ Action Actions::MakeTempCardInDiscard(const CardInstance &c, int amount) {
     c_copy.costForTurn = (c_copy.cost == -1) ? static_cast<int8_t>(-1) : c_copy.cost;
     return {[=](BattleContext &bc) { // todo maybe store by reference instead of copy if CardInstance is too big to fit directly in the lambda. Make a seperate space where the card will be stored
         for (int i = 0; i < amount; ++i) {
-            bc.cards.createTempCardInDiscard(c_copy);
+            CardInstance made(c_copy);
+            applyMasterReality(bc, made);
+            bc.cards.createTempCardInDiscard(made);
         }
     }};
 }

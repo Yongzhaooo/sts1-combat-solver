@@ -685,6 +685,7 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE:
+        case CardSelectTask::SCRY:
             for (const auto &action : Action::enumerateCardSelectActions(bc)) {
                 node.edges.push_back({action});
             }

@@ -220,6 +220,9 @@ namespace sts {
 
         void onManualDiscard(const CardInstance &c);
         void onShuffle();
+        // Java ScryAction. Opens CardSelectTask::SCRY; pick indices count from the top of the draw pile.
+        void scry(int amount);
+        void chooseScryCards(const fixed_list<int,10> &idxs);
         void triggerAndMoveToExhaustPile(CardInstance c);
         void mummifiedHandOnUsePower();
 

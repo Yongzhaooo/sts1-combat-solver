@@ -507,6 +507,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE: // just select none
+        case CardSelectTask::SCRY: // keep the whole draw pile order
             takeAction(bc, search::Action(search::ActionType::MULTI_CARD_SELECT, 0));
             return;
 

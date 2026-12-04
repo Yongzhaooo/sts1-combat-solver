@@ -89,6 +89,12 @@ namespace sts {
         static Action NoOpRollMove();
 
         static Action ChangeStance(Stance stance);
+        // ScryAction(amount): Golden Eye adds 2, onScry powers fire, then the top cards of the draw pile open
+        // CardSelectTask::SCRY. An empty draw pile only fires the powers.
+        static Action ScryAction(int amount);
+        // DiscardToHandAction(card): moves that instance from the discard pile to the hand if it is still
+        // there and the hand has room when the action resolves.
+        static Action DiscardToHand(std::int16_t uniqueId);
         // ApplyPowerAction(MantraPower), whose threshold lives in MantraPower.stackPower.
         static Action GainMantra(int amount);
         static Action GainEnergy(int amount);

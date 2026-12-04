@@ -426,6 +426,11 @@ namespace sts {
             ++combustHpLoss;
         }
 
+        // DevaPower: the first copy pays 1 energy; each further copy raises the next payment by 1.
+        if (s == PS::DEVA) {
+            devaFormEnergyPerTurn = hasStatus<s>() ? devaFormEnergyPerTurn + 1 : 1;
+        }
+
         if (hasStatus<s>()) {
             statusMap[s] += amount;
         } else {

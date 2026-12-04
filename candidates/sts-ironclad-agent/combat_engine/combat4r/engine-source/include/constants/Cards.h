@@ -764,7 +764,6 @@ namespace sts {
                 return 1;
 
             case CardId::BASH:
-            case CardId::BETA:
             case CardId::CARNAGE:
             case CardId::CHRYSALIS:
             case CardId::CLOTHESLINE:
@@ -907,6 +906,18 @@ namespace sts {
 
             case CardId::VIGILANCE:
                 return 2;
+
+            case CardId::BETA:
+                return upgraded ? 1 : 2; // upgradeBaseCost(1)
+
+            case CardId::THROUGH_VIOLENCE:
+                return 0;
+
+            // Wish's result cards are cost -2 (unplayable): only the Wish choice reaches them.
+            case CardId::BECOME_ALMIGHTY:
+            case CardId::FAME_AND_FORTUNE:
+            case CardId::LIVE_FOREVER:
+                return -2;
 
             // Defect costs that differ from the historical default of 1. Each one
             // is the card class's own baseCost, or the argument of the

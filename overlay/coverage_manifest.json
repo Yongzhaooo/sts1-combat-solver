@@ -197,43 +197,18 @@
       },
       "generated": {
         "total": 11,
-        "implemented": 0,
-        "missing": [
-          "BECOME_ALMIGHTY",
-          "BETA",
-          "EXPUNGER",
-          "FAME_AND_FORTUNE",
-          "INSIGHT",
-          "LIVE_FOREVER",
-          "MIRACLE",
-          "OMEGA",
-          "SAFETY",
-          "SMITE",
-          "THROUGH_VIOLENCE"
-        ]
+        "implemented": 11,
+        "missing": []
       },
       "class_relics": {
         "total": 9,
-        "implemented": 7,
-        "missing": [
-          "GOLDEN_EYE",
-          "VIOLET_LOTUS"
-        ]
+        "implemented": 9,
+        "missing": []
       },
       "class_relic_tests": {
         "total": 9,
-        "implemented": 0,
-        "missing": [
-          "CLOAK_CLASP",
-          "DAMARU",
-          "DUALITY",
-          "GOLDEN_EYE",
-          "HOLY_WATER",
-          "MELANGE",
-          "PURE_WATER",
-          "TEARDROP_LOCKET",
-          "VIOLET_LOTUS"
-        ]
+        "implemented": 9,
+        "missing": []
       }
     }
   },
@@ -247,8 +222,6 @@
   "missing_cards": {
     "Alpha": "ALPHA",
     "BattleHymn": "BATTLE_HYMN",
-    "BecomeAlmighty": "BECOME_ALMIGHTY",
-    "Beta": "BETA",
     "Blasphemy": "BLASPHEMY",
     "BowlingBash": "BOWLING_BASH",
     "Brilliance": "BRILLIANCE",
@@ -270,8 +243,6 @@
     "EmptyMind": "EMPTY_MIND",
     "Establishment": "ESTABLISHMENT",
     "Evaluate": "EVALUATE",
-    "Expunger": "EXPUNGER",
-    "FameAndFortune": "FAME_AND_FORTUNE",
     "Fasting2": "FASTING",
     "FearNoEvil": "FEAR_NO_EVIL",
     "FlurryOfBlows": "FLURRY_OF_BLOWS",
@@ -282,19 +253,15 @@
     "Halt": "HALT",
     "Indignation": "INDIGNATION",
     "InnerPeace": "INNER_PEACE",
-    "Insight": "INSIGHT",
     "Judgement": "JUDGMENT",
     "JustLucky": "JUST_LUCKY",
     "LessonLearned": "LESSON_LEARNED",
     "LikeWater": "LIKE_WATER",
-    "LiveForever": "LIVE_FOREVER",
     "MasterReality": "MASTER_REALITY",
     "Meditate": "MEDITATE",
     "MentalFortress": "MENTAL_FORTRESS",
-    "Miracle": "MIRACLE",
     "Night Terror": "NIGHTMARE",
     "Nirvana": "NIRVANA",
-    "Omega": "OMEGA",
     "Omniscience": "OMNISCIENCE",
     "Perseverance": "PERSEVERANCE",
     "Pray": "PRAY",
@@ -305,14 +272,12 @@
     "Ragnarok": "RAGNAROK",
     "ReachHeaven": "REACH_HEAVEN",
     "Adaptation": "RUSHDOWN",
-    "Safety": "SAFETY",
     "Sanctity": "SANCTITY",
     "SandsOfTime": "SANDS_OF_TIME",
     "SashWhip": "SASH_WHIP",
     "Scrawl": "SCRAWL",
     "SignatureMove": "SIGNATURE_MOVE",
     "Vengeance": "SIMMERING_FURY",
-    "Smite": "SMITE",
     "SpiritShield": "SPIRIT_SHIELD",
     "Storm of Steel": "STORM_OF_STEEL",
     "Study": "STUDY",
@@ -320,7 +285,6 @@
     "TalkToTheHand": "TALK_TO_THE_HAND",
     "Tantrum": "TANTRUM",
     "ThirdEye": "THIRD_EYE",
-    "ThroughViolence": "THROUGH_VIOLENCE",
     "Tools of the Trade": "TOOLS_OF_THE_TRADE",
     "ClearTheMind": "TRANQUILITY",
     "Wallop": "WALLOP",
@@ -334,10 +298,8 @@
     "WreathOfFlame": "WREATH_OF_FLAME"
   },
   "missing_relics": {
-    "GoldenEye": "GOLDEN_EYE",
     "HoveringKite": "HOVERING_KITE",
     "Tingsha": "TINGSHA",
-    "Tough Bandages": "TOUGH_BANDAGES",
-    "VioletLotus": "VIOLET_LOTUS"
+    "Tough Bandages": "TOUGH_BANDAGES"
   }
 }

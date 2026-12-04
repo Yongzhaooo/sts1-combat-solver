@@ -6,6 +6,8 @@
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 #include "sim/search/Action.h"
+#include <initializer_list>
+#include <iostream>
 #include <stdexcept>
 
 using namespace sts;
@@ -19,11 +21,16 @@ struct WatcherBattle {
     GameContext game;
     BattleContext battle;
 
-    WatcherBattle() : game(CharacterClass::WATCHER, 123, 20) {
+    WatcherBattle() : WatcherBattle({}, false) {}
+
+    // Relics held at battle start, so their battle-start hooks run the way they do in a real run. With
+    // keepCards the opening hand and draw pile of the real starter deck are kept; otherwise the deck is emptied.
+    WatcherBattle(std::initializer_list<RelicId> relics, bool keepCards) : game(CharacterClass::WATCHER, 123, 20) {
         game.relics = RelicContainer{};
+        for (const auto relic : relics) game.relics.add(RelicInstance{relic, 0});
         game.regainControlAction = [](GameContext &) {};
         battle.init(game, MonsterEncounter::CULTIST);
-        battle.cards = CardManager{};
+        if (!keepCards) battle.cards = CardManager{};
         battle.monsters.arr[0].curHp = battle.monsters.arr[0].maxHp = 3000;
         drain();
         battle.player.energy = 10;
@@ -46,3 +53,6 @@ struct WatcherBattle {
         return hp - battle.monsters.arr[0].curHp;
     }
 };
+
+// A failed check throws; without this wrapper the process dies without saying which one.
+#define WATCHER_TEST_MAIN int run(); int main() { try { return run(); } catch (const std::exception &e) { std::cerr << "FAILED: " << e.what() << std::endl; return 1; } }

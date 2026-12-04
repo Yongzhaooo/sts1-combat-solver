@@ -76,6 +76,7 @@ bool CardInstance::usesSpecialData() const {
         case CardId::GENETIC_ALGORITHM:
         case CardId::RITUAL_DAGGER:
         case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
+        case CardId::EXPUNGER: // Expunger.setX: the number of hits
             return true;
 
         default:
@@ -98,6 +99,16 @@ void CardInstance::updateCost(int amount) {
     if (tmpCost != cost) {
         cost = static_cast<int8_t>(tmpCost);
         costForTurn = static_cast<int8_t>(std::max(0, static_cast<int>(cost)-diff));
+    }
+}
+
+void CardInstance::modifyCostForCombat(int amount) {
+    if (costForTurn > 0) {
+        costForTurn = static_cast<int8_t>(std::max(0, costForTurn + amount));
+        cost = costForTurn;
+    } else if (cost >= 0) {
+        cost = static_cast<int8_t>(std::max(0, cost + amount));
+        costForTurn = 0;
     }
 }
 

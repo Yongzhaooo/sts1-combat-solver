@@ -53,9 +53,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 集中 Focus | 已有字段和状态，可加减 | `Player.h:59`、`217`、`353` |
 | 姿态（观者） | `stance` 字段和 `changeStance<S>()` 只赋值；`Actions::ChangeStance` 返回空 `Action`，所有经动作切换姿态的路径都是空操作 | `Player.h:49`、`521-523`，`Actions.cpp:134-136` |
 | 姿态的伤害效果 | 已有：怒（Wrath）出伤乘 2、受伤乘 2，神（Divinity）出伤乘 3 且回合开始退出 | `BattleContext.cpp:2784-2790`、`2179-2182`，`Monster.cpp:636` |
-| 姿态的其余效果 | 缺：平静（Calm）退出给能量、回合末姿态钩子、Mental Fortress、Rushdown、Nirvana 等 | `BattleContext.cpp:2121`（`todo`） |
+| 姿态的其余效果 | 已有：`Actions::ChangeStance` 按 `ChangeStanceAction` 的顺序执行（先 Mental Fortress、Rushdown，再紫莲花，再平静退出 +2、神圣进入 +3，最后弃牌堆的 Flurry of Blows 触发）；回合末姿态钩子在 Java 中为空；Stance Potion 的选择仍未做 | `Actions.cpp`，`WatcherCards.cpp`（`watcherOnStanceChanged`） |
 | 真言 Mantra | 能累加，未到 10 转神；Devotion 同 | `Player.cpp:602-603`、`792`，`BattleContext.cpp:283` |
-| 预见 Scry | `InputState::SCRY` 在枚举里，没有任何实现；Foresight、Melange 都是注释 | `InputState.h:23`，`Player.cpp:690-694`，`BattleContext.cpp:2874-2876` |
+| 预见 Scry | 已有：`CardSelectTask::SCRY` 走多选路径，选择掩码的第 i 位是抽牌堆从顶数第 i 张；金色之眼 +2、Melange、Foresight、Nirvana 和 Weave 的触发钩子都已接入；搜索枚举每个子集；实机经 GRID 界面的 choose/confirm 执行，从预见界面中途重新开始求解不支持 | `BattleContext::scry`，`Action.cpp`，`live_search.py` |
 | 保留 | 已有：自带保留、单次保留位、回合末保留流程 | `Cards.h:633`，`BattleContext.cpp:2489-2515`；Establishment 缺（`Player.cpp:478-479`） |
 | 姿态药水 | `CHOOSE_STANCE_ACTION` 状态无处理，搜索也不枚举它 | `BattleContext.cpp:2430-2431` |
 
@@ -71,7 +71,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | --- | --- | --- | --- |
 | 静默猎手 | 11 | Ring of the Snake、Ring of the Serpent、Ninja Scroll、Twisted Funnel、Wrist Blade、Paper Krane、The Specimen、Snecko Skull | Tingsha、Tough Bandages、Hovering Kite |
 | 故障机器人 | 9 | Cracked Core、Frozen Core、Data Disk、Runic Capacitor、Symbiotic Virus、Nuclear Battery、Inserter、Gold-Plated Cables、Emotion Chip | 无 |
-| 观者 | 9 | Pure Water、Holy Water（依赖不可打出的 Miracle）、Damaru、Teardrop Locket（依赖空的姿态切换）、Cloak Clasp、Duality | Golden Eye、Violet Lotus 无钩子；Melange 的预见为 `todo` |
+| 观者 | 9 | Pure Water、Holy Water（依赖不可打出的 Miracle）、Damaru、Teardrop Locket（依赖空的姿态切换）、Cloak Clasp、Duality | Golden Eye、Violet Lotus、Melange 已有钩子和测试（`watcher_relics_test`） |
 
 钩子位置：`BattleContext.cpp:81-83`、`116-132`、`190-193`、`274-367`、`392-454`、`1881`、`2053-2060`、`2759`，`Monster.cpp:349`、`621`，`Player.cpp:369`、`601-634`。
 

@@ -3076,7 +3076,7 @@ void BattleContext::onShuffle() {
     }
 
     if (player.hasRelic<R::MELANGE>()) {
-//        addToBot(Actions::SetState(InputState::SCRY, 3) ); // TODO SCRY Action
+        addToBot(Actions::ScryAction(3));
     }
 
     if (player.hasRelic<R::SUNDIAL>()) {
@@ -3087,6 +3087,43 @@ void BattleContext::onShuffle() {
             ++player.sundialCounter;
         }
     }
+}
+
+void BattleContext::scry(int amount) {
+    // ScryAction.update(): nothing happens once the monsters are all (basically) dead. Golden Eye adds 2
+    // when the action is built. The onScry powers fire before the draw pile is looked at, so Nirvana pays
+    // even for an empty draw pile; then an empty pile ends the action without running the discard
+    // pile's triggerOnScry. Otherwise the grid shows the top cards (the card on top first) and the
+    // player discards any subset. The grid cannot show more than the 10 cards a pick mask can address.
+    if (monsters.areMonstersBasicallyDead()) {
+        return;
+    }
+    if (player.hasRelic<R::GOLDEN_EYE>()) {
+        amount += 2;
+    }
+    if (player.hasStatus<PS::NIRVANA>()) {
+        addToBot(Actions::GainBlock(player.getStatus<PS::NIRVANA>()));
+    }
+    if (cards.drawPile.empty()) {
+        return;
+    }
+    const int shown = std::min({amount, static_cast<int>(cards.drawPile.size()), 10});
+    openSimpleCardSelectScreen(CardSelectTask::SCRY, shown);
+    cardSelectInfo.canPickAnyNumber = true;
+    cardSelectInfo.canPickZero = true;
+}
+
+void BattleContext::chooseScryCards(const fixed_list<int,10> &idxs) {
+    // idxs count from the top of the draw pile. The game moves the picked cards to the discard pile in the
+    // order they were clicked; the canonical order here is top first. Removing from the top down never
+    // shifts a lower position, so every pick can be addressed against the original size.
+    const int size = static_cast<int>(cards.drawPile.size());
+    for (const int idx : idxs) {
+        const CardInstance c = cards.drawPile[size - 1 - idx];
+        cards.removeFromDrawPileAtIdx(size - 1 - idx);
+        cards.moveToDiscardPile(c);
+    }
+    watcherOnScryResolved(*this);
 }
 
 void BattleContext::triggerAndMoveToExhaustPile(CardInstance c) {
