@@ -174,6 +174,14 @@ int main() try {
         check(countInHand(bc, CardId::DEFEND_GREEN) == 5 && countInHand(bc, CardId::STRIKE_GREEN) == 0,
               "the first chosen card is the one copied");
     }
+    // A snapshot of the power without its card (an old capture) copies nothing and does not crash.
+    {
+        BattleContext bc = freshBattle({});
+        bc.player.buff<PS::NIGHTMARE>(3);
+        fillDraw(bc, CardId::DEFEND_GREEN, 10);
+        endTurn(bc);
+        check(!bc.player.hasStatus<PS::NIGHTMARE>() && bc.cards.cardsInHand == 5, "a card-less power copies nothing");
+    }
     std::cout << "PASS: silent relics and Night Terror" << std::endl;
     return 0;
 } catch (const std::exception &e) {

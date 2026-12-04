@@ -33,6 +33,8 @@ RECORDED = sorted((root / 'overlay/test/recorded').glob('*/*.json'))
 REPLAYS = sorted((root / 'fixtures/player-replays').glob('defect-*.json'))
 # Projection of CombatStatePatch.postfix from a Java headless Defect combat.
 FORCE_FIELD_EXPORT = root / 'overlay/test/force-field-export.json'
+# Projection of the power export (stock CommunicationMod, reflection on NightmarePower.card) from a Java headless Silent combat.
+NIGHTMARE_EXPORT = root / 'overlay/test/silent-nightmare-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
@@ -61,12 +63,17 @@ def states():
         assert generated[field] == expected_cost, f'Force Field export: expected {field}={expected_cost}, got {generated[field]}'
     print(f'PASS: Force Field export has {powers} Powers played and both generated costs equal {expected_cost}')
     yield FORCE_FIELD_EXPORT, force_field
+    nightmare = json.loads(NIGHTMARE_EXPORT.read_text(encoding='utf-8'))
+    stored = next(x for x in nightmare['combat_state']['player']['powers'] if x['id'] == 'Night Terror')
+    # Non-default values, or the record would not show the exporter reads the card the power holds.
+    assert stored['amount'] == 3 and stored['card']['id'] == 'Strike_G' and stored['card']['upgrades'] == 1, stored
+    yield NIGHTMARE_EXPORT, nightmare
 
 
 def resolve(node, path):
     """Walk 'a.b[id=X]'; True when the key is present."""
     for part in path.split('.'):
-        match = re.fullmatch(r'(\w+)(?:\[(\w+)=(\w+)\])?', part)
+        match = re.fullmatch(r'(\w+)(?:\[(\w+)=([\w ]+)\])?', part)
         key, sel_key, sel_val = match.groups()
         if not isinstance(node, dict) or key not in node:
             return False
@@ -103,7 +110,12 @@ def probe_focus(c):
     c['player']['orbs'][0].update(passive_amount=4, evoke_amount=9)
 
 
+NIGHT_TERROR = {'id': 'Night Terror', 'name': 'Nightmare', 'amount': 3,
+                'card': {'id': 'Strike_G', 'name': 'Strike+', 'upgrades': 1, 'cost': 1, 'base_cost': 1, 'misc': 0}}
+NIGHT_VIEW = {'id': int(sts.card_id_from_name('STRIKE_GREEN')), 'upgraded': True, 'misc': 0, 'cost': 1}
+
 PROBES = {
+    'nightmare_card': (lambda c, g: c['player']['powers'].append(copy.deepcopy(NIGHT_TERROR)), NIGHT_VIEW),
     'character': (lambda c, g: g.update({'class': 'THE_SILENT'}), 'SILENT'),
     'orbs': (lambda c, g: probe_orbs(c), ['LIGHTNING', 'FROST']),
     'orb_slots': (lambda c, g: probe_slots(c), 4),
@@ -156,6 +168,30 @@ for field in FIELDS:
     paths = [d['path'] for d in s.comparator.compare_battle(base, sim)['differences']]
     assert any(p.startswith(prefix) for p in paths for prefix in field['compare']), (name, field['compare'], paths)
     print(f"  {name}: exported at {field['export']}, imported as {field['snapshot']}, compared at {field['compare']}")
+
+# Night Terror's stored card, beyond the table's three steps: a simulator holding a different card
+# differs, a capture of the power without a card is a gap (neither a pass nor an error), and an
+# imported power plays the stored card back at the start of the next turn.
+with_card = copy.deepcopy(base['game'])
+with_card['combat_state']['player']['powers'].append(copy.deepcopy(NIGHT_TERROR))
+view = {**base, 'game': with_card}
+assert not s.comparator.compare_battle(view, s.comparator.import_battle(view, require_search_state=True))['differences'],     'a Night Terror capture imported and compared against itself should be clean'
+other = copy.deepcopy(with_card)
+other['combat_state']['player']['powers'][-1]['card'].update(id='Defend_G', upgrades=0)
+for change in ({'id': 'Defend_G'}, {'upgrades': 0}, {'misc': 2}, {'base_cost': 0, 'cost': 0}):
+    other = copy.deepcopy(with_card)
+    other['combat_state']['player']['powers'][-1]['card'].update(change)
+    sim = s.comparator.import_battle({**base, 'game': other}, require_search_state=True)
+    paths = [d['path'] for d in s.comparator.compare_battle(view, sim)['differences']]
+    assert any(p.startswith('/player/nightmare_card') for p in paths), (change, paths)
+old = copy.deepcopy(with_card)
+del old['combat_state']['player']['powers'][-1]['card']
+old_view = {**base, 'game': old}
+report = s.comparator.compare_battle(old_view, s.comparator.import_battle(view, require_search_state=True))
+assert not [d for d in report['differences'] if d['path'].startswith('/player/nightmare_card')], report['differences']
+assert any(g['kind'] == 'missing_observation' and g['path'].endswith('/card') for g in report['gaps']), report['gaps']
+assert s.comparator.import_battle(old_view, require_search_state=True).player.nightmare_card['id'] == 0, 'an old capture imports without a card'
+print('  nightmare_card: a changed stored card differs, a capture without the card is a missing_observation gap')
 
 # Importer player keys: every one is shared state, a table row, or pending export.
 source = next((root / 'candidates').rglob('slaythespire.cpp')).read_text(encoding='utf-8')

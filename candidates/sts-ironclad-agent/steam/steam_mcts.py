@@ -383,6 +383,12 @@ CHARACTER_FIELDS = (
        "snapshot": "player." + kind + _CHANNELED, "compare": ("/player/" + kind + _CHANNELED,),
        "snap": lambda s, k=kind + _CHANNELED: s["player"].get(k, 0),
        "read": lambda p, k=kind + _CHANNELED: getattr(p, k)} for kind in ("lightning", "frost")),
+    {"name": "nightmare_card", "characters": ("THE_SILENT",),
+     "export": "combat_state.player.powers[id=Night Terror].card", "snapshot": "player.powers",
+     "compare": ("/player/nightmare_card",),
+     "snap": lambda s: next((nightmare_card_view(x["card"]) for x in s["player"]["powers"]
+                             if x["id"] == int(sts.PlayerStatus.NIGHTMARE) and "card" in x), None),
+     "read": lambda p: p.nightmare_card},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -460,7 +466,19 @@ def power_snapshot(power, owner):
             "just_applied": bool(power.get("just_applied", False))}
     if "misc" in power:
         result["misc"] = int(power["misc"])
+    if owner == "player" and identifier == "Night Terror" and power.get("card"):
+        # NightmarePower.card, a stat-equivalent copy. An older capture has none; the importer
+        # then imports the power without a card and the comparison reports the gap.
+        result["card"] = card_snapshot(power["card"])
     return result
+
+
+def nightmare_card_view(card):
+    """The stored Night Terror card as the importer keeps it, from a card_snapshot entry."""
+    searing = card["id"] == int(sts.card_id_from_name("SEARING_BLOW"))
+    return {"id": card["id"], "upgraded": card["upgrades"] > 0,
+            "misc": card["upgrades"] if searing else card["misc"],
+            "cost": card.get("base_cost", card["cost"])}
 
 
 def monster_key(monster):

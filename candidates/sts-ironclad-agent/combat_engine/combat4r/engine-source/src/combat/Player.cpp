@@ -920,6 +920,10 @@ void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
                 break;
 
             case PS::NIGHTMARE: {
+                if (nightmareCardId == 0) { // imported without its card: nothing to copy
+                    bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                    break;
+                }
                 // NightmarePower.atStartOfTurn: MakeTempCardInHandAction(card, amount), then the
                 // power removes itself. resetAttributes() leaves the base cost and no free play.
                 CardInstance card(static_cast<CardId>(nightmareCardId), nightmareCardUpgraded);

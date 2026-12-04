@@ -323,6 +323,18 @@ class Comparator:
             actual["player"]["orbs"] = [self.simulator_orb(orb, battle.player.focus)
                                         for orb in battle.player.orbs]
             actual["player"]["orb_slots"] = int(battle.player.orb_slots)
+        # Night Terror's stored card: strict when the capture carries it. An old capture has the
+        # power without the card: the simulator's value was never observed, so it is a gap.
+        night = next(((i, p) for i, p in enumerate(combat["player"]["powers"]) if p["id"] == "Night Terror"), None)
+        if night is None:
+            expected["player"]["nightmare_card"] = None
+            actual["player"]["nightmare_card"] = battle.player.nightmare_card
+        elif "card" in night[1]:
+            card = observation.consume(f"/game/combat_state/player/powers/{night[0]}/card")
+            expected["player"]["nightmare_card"] = self.bridge.nightmare_card_view(self.bridge.card_snapshot(card))
+            actual["player"]["nightmare_card"] = battle.player.nightmare_card
+        else:
+            gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/player/powers/{night[0]}/card"})
         for field in (*self.bridge.CHANNELED_FIELDS, "powers_played_this_combat"):
             if field in combat:
                 expected["player"][field] = observation.consume("/game/combat_state/" + field)
