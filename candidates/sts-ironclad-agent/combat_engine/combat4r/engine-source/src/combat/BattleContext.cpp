@@ -3444,6 +3444,35 @@ void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
 }
 
 
+void BattleContext::chooseDiscardCards(const fixed_list<int, 10> &picked) {
+    auto idxs = picked;
+    std::sort(idxs.begin(), idxs.end());
+    // DiscardAction (manual) with a hand picker: each selected card, in click order,
+    // goes to the discard pile, then its own hook, then the per-turn discard count.
+    // Picks come in ascending hand order (the mask), so the live transport clicks that order.
+    int removedBefore = 0;
+    for (const auto handIdx : idxs) {
+        chooseDiscardOneCard(handIdx - removedBefore);
+        ++removedBefore;
+    }
+}
+
+void BattleContext::chooseRetainCards(const fixed_list<int, 10> &picked) {
+    auto idxs = picked;
+    std::sort(idxs.begin(), idxs.end());
+    // RetainCardsAction: each selected card leaves the hand when clicked and comes back on top
+    // of it (the end) when the screen closes, with retain set unless it is Ethereal.
+    // DiscardAtEndOfTurn then keeps exactly those, restored after any self-retaining cards.
+    int removedBefore = 0;
+    for (const auto handIdx : idxs) {
+        CardInstance c = cards.hand[handIdx - removedBefore];
+        cards.removeFromHandAtIdx(handIdx - removedBefore);
+        ++removedBefore;
+        if (!c.isEthereal()) c.retain = true;
+        cards.moveToHand(c);
+    }
+}
+
 namespace sts {
 
 

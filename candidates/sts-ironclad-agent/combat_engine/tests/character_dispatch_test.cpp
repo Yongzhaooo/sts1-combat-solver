@@ -17,13 +17,14 @@ static void check(bool value, const char *why) {
 int main() {
     struct Case { CharacterClass cc; CardId card; };
     const Case unimplemented[] = {
-        {CharacterClass::SILENT, CardId::PREPARED},     // skill
-        {CharacterClass::SILENT, CardId::WELL_LAID_PLANS}, // power, needs a multi-card retain choice
+        {CharacterClass::SILENT, CardId::NIGHTMARE},    // skill, Night Terror needs its own state
         {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
         {CharacterClass::WATCHER, CardId::DEVA_FORM},   // power
     };
     const Case implemented[] = {
+        {CharacterClass::SILENT, CardId::PREPARED},         // skill, draws then opens a discard screen
+        {CharacterClass::SILENT, CardId::WELL_LAID_PLANS},  // power, retains through the end-of-turn screen
         {CharacterClass::DEFECT, CardId::BALL_LIGHTNING},   // attack
         {CharacterClass::DEFECT, CardId::ZAP},              // skill
         {CharacterClass::DEFECT, CardId::DEFRAGMENT},       // power

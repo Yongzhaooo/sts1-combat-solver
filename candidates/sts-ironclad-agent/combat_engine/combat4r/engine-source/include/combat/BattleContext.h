@@ -247,6 +247,8 @@ namespace sts {
         void chooseDrawToHandCards(const int *idxs, int cardCount);
         void chooseExhaustCards(const fixed_list<int,10> &idxs);
         void chooseGambleCards(const fixed_list<int,10> &idxs);
+        void chooseDiscardCards(const fixed_list<int,10> &idxs);  // DISCARD_MANY
+        void chooseRetainCards(const fixed_list<int,10> &idxs);   // RETAIN_MANY
 
     };
 

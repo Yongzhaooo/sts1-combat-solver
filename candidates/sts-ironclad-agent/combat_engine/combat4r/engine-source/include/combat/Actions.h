@@ -151,6 +151,11 @@ namespace sts {
         static Action CodexAction(); // Nilrys Codex onPlayerEndTurn
         static Action ExhaustMany(int limit);
         static Action GambleAction();
+        // DiscardAction(amount, not random): a hand of at most `amount` goes without a screen
+        // (top card first), otherwise the player picks exactly `amount` (DISCARD_ONE / DISCARD_MANY).
+        static Action DiscardCards(int amount);
+        // RetainCardsAction: pick up to `amount` hand cards to retain (RETAIN_MANY), queued at end of turn.
+        static Action RetainCards(int amount);
         static Action ToolboxAction();
         static Action FiendFireAction(int targetIdx, int calculatedDamage); // Fiend Fire Card
         static Action SwordBoomerangAction(int baseDamage); // Sword Boomerang

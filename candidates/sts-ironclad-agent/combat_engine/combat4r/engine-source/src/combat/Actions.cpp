@@ -1578,6 +1578,25 @@ Action Actions::GambleAction() {
     }};
 }
 
+Action Actions::DiscardCards(int amount) {
+    return {[=] (BattleContext &bc) {
+        if (bc.monsters.areMonstersBasicallyDead() || bc.cards.cardsInHand == 0) return;
+        if (bc.cards.cardsInHand <= amount) {
+            while (bc.cards.cardsInHand > 0) bc.chooseDiscardOneCard(bc.cards.cardsInHand - 1);
+        } else {
+            bc.openSimpleCardSelectScreen(amount == 1 ? CardSelectTask::DISCARD_ONE : CardSelectTask::DISCARD_MANY, amount);
+        }
+    }};
+}
+
+Action Actions::RetainCards(int amount) {
+    return {[=] (BattleContext &bc) {
+        if (bc.cards.cardsInHand == 0) return;
+        bc.openSimpleCardSelectScreen(CardSelectTask::RETAIN_MANY, amount);
+        bc.cardSelectInfo.canPickZero = true;
+    }};
+}
+
 Action Actions::ToolboxAction() {
     return {[] (BattleContext &bc) {
         bc.inputState = InputState::CARD_SELECT;

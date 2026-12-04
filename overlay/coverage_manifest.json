@@ -40,14 +40,9 @@
     "THE_SILENT": {
       "reward_pool": {
         "total": 71,
-        "implemented": 65,
+        "implemented": 70,
         "missing": [
-          "CONCENTRATE",
-          "NIGHTMARE",
-          "PREPARED",
-          "STORM_OF_STEEL",
-          "TOOLS_OF_THE_TRADE",
-          "WELL_LAID_PLANS"
+          "NIGHTMARE"
         ]
       },
       "starter": {
@@ -254,7 +249,6 @@
     "Brilliance": "BRILLIANCE",
     "CarveReality": "CARVE_REALITY",
     "Collect": "COLLECT",
-    "Concentrate": "CONCENTRATE",
     "Conclude": "CONCLUDE",
     "ConjureBlade": "CONJURE_BLADE",
     "Consecrate": "CONSECRATE",
@@ -298,7 +292,6 @@
     "Omniscience": "OMNISCIENCE",
     "Perseverance": "PERSEVERANCE",
     "Pray": "PRAY",
-    "Prepared": "PREPARED",
     "PathToVictory": "PRESSURE_POINTS",
     "Prostrate": "PROSTRATE",
     "Protect": "PROTECT",
@@ -314,19 +307,16 @@
     "Vengeance": "SIMMERING_FURY",
     "Smite": "SMITE",
     "SpiritShield": "SPIRIT_SHIELD",
-    "Storm of Steel": "STORM_OF_STEEL",
     "Study": "STUDY",
     "Swivel": "SWIVEL",
     "TalkToTheHand": "TALK_TO_THE_HAND",
     "Tantrum": "TANTRUM",
     "ThirdEye": "THIRD_EYE",
     "ThroughViolence": "THROUGH_VIOLENCE",
-    "Tools of the Trade": "TOOLS_OF_THE_TRADE",
     "ClearTheMind": "TRANQUILITY",
     "Wallop": "WALLOP",
     "WaveOfTheHand": "WAVE_OF_THE_HAND",
     "Weave": "WEAVE",
-    "Well Laid Plans": "WELL_LAID_PLANS",
     "WheelKick": "WHEEL_KICK",
     "WindmillStrike": "WINDMILL_STRIKE",
     "Wish": "WISH",

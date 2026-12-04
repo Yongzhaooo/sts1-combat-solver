@@ -601,7 +601,12 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
                 bc.addToTop(Actions::DecrementStatus<PS::REGEN>());
                 break;
 
-                //case RetainCardPower -> if not has relic runic pyramid and not has power equilibrium, addToBot retain cards action
+            case PS::RETAIN_CARDS:
+                // RetainCardPower.atEndOfTurn: checked when queued, with the hand as it is now.
+                if (bc.cards.cardsInHand > 0 && !bc.player.hasRelic<R::RUNIC_PYRAMID>() && !bc.player.hasStatus<PS::EQUILIBRIUM>()) {
+                    bc.addToBot(Actions::RetainCards(pair.second));
+                }
+                break;
 
             case PS::RITUAL:
                 bc.addToBot(Actions::BuffPlayer<PS::STRENGTH>(pair.second));
@@ -923,8 +928,9 @@ void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
                 break;
 
             case PS::TOOLS_OF_THE_TRADE:
+                // ToolsOfTheTradePower.atStartOfTurnPostDraw: DrawCardAction then DiscardAction, both amount.
                 bc.addToBot( Actions::DrawCards(pair.second) );
-//                bc.addToBot( Actions::SetState(InputState::CHOOSE_DISCARD_CARDS, pair.second) );
+                bc.addToBot( Actions::DiscardCards(pair.second) );
                 break;
 
             default:
