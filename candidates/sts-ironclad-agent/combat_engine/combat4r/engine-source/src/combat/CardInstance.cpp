@@ -77,6 +77,7 @@ bool CardInstance::usesSpecialData() const {
         case CardId::RITUAL_DAGGER:
         case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
         case CardId::EXPUNGER: // Expunger.setX: the number of hits
+        case CardId::PERSEVERANCE: // block gained by onRetained
             return true;
 
         default:

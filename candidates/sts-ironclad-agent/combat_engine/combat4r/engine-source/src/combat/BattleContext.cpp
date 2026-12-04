@@ -4,6 +4,7 @@
 
 #include "combat/BattleContext.h"
 #include "combat/CharacterCards.h"
+#include "combat/WatcherSkillsMZ.h"
 #include "game/GameContext.h"
 #include "game/Game.h"
 #include <sstream>
@@ -899,6 +900,8 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
                           [](const CardInstance &h) { return h.getType() == CardType::ATTACK; }));
         if (playable) {
             ++player.cardsPlayedThisTurn;
+            player.prevCardTypePlayed = player.lastCardTypePlayed;
+            player.lastCardTypePlayed = static_cast<int8_t>(c.getType());
             return;
         }
     }
@@ -953,6 +956,8 @@ void BattleContext::useCard() {
 
     item.exhaustOnUse |= c.doesExhaust();
     ++player.cardsPlayedThisTurn;
+    player.prevCardTypePlayed = player.lastCardTypePlayed;
+    player.lastCardTypePlayed = static_cast<int8_t>(c.getType());
 
     // AbstractCard keeps the printed X cost at -1 for the whole time the card is
     // in play: use() reads it, and the printed cost is what RecycleAction tests.
@@ -2832,6 +2837,7 @@ void BattleContext::restoreRetainedCards(int count) {
     for (int i = 0; i < count; ++i) {
         auto &c = cards.limbo[i];
         // check that c retained or self retained?
+        watcherSkillsMZOnRetained(*this, c); // AbstractCard.onRetained (Perseverance)
         c.retain = false;
         cards.hand[cards.cardsInHand++] = c;
     }

@@ -23,6 +23,7 @@
 #include <constants/CharacterClasses.h>
 #include <constants/Relics.h>
 #include <constants/PlayerStatusEffects.h>
+#include <constants/Cards.h>
 #include <data_structure/fixed_list.h>
 
 // powers that use justApplied:
@@ -130,6 +131,10 @@ namespace sts {
         int16_t  cardsPlayedThisTurn = 0;
         int16_t attacksPlayedThisTurn = 0;
         int16_t skillsPlayedThisTurn = 0;
+        // Types of the last two cards played this combat (GameActionManager.cardsPlayedThisCombat); Sanctity reads the
+        // one before itself. Starts as CardType::INVALID. Set when a card is played, in BattleContext::useCard.
+        int8_t lastCardTypePlayed = static_cast<int8_t>(CardType::INVALID);
+        int8_t prevCardTypePlayed = static_cast<int8_t>(CardType::INVALID);
         int powersPlayedThisCombat = 0;
         std::bitset<3> orangePelletsCardTypesPlayed;
         int16_t cardsDiscardedThisTurn = 0;

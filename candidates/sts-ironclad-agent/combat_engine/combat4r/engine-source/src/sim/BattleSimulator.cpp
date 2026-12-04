@@ -5,6 +5,7 @@
 #include "sim/BattleSimulator.h"
 #include "game/GameContext.h"
 #include "combat/BattleContext.h"
+#include "combat/WatcherSkillsMZ.h"
 #include "sim/ConsoleSimulator.h"
 #include "sim/PrintHelpers.h"
 #include "sim/SimHelpers.h"
@@ -356,6 +357,11 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.discardPile.begin(), bc->cards.discardPile.end());
             break;
 
+        case CardSelectTask::OMNISCIENCE:
+            os << "Omniscience: Choose a card from your draw pile to play twice.\n";
+            printCardOptionsHelper(os, bc->cards.drawPile.begin(), bc->cards.drawPile.end());
+            break;
+
         case CardSelectTask::NIGHTMARE:
             break;
 
@@ -507,7 +513,17 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
             bc->chooseDiscardToHandCard(std::stoi(action), true);
             break;
 
-        case CardSelectTask::MEDITATE:  // todo
+        case CardSelectTask::MEDITATE:
+            // Console play takes one pick; a two-card Meditate asks again until the count is reached.
+            bc->cardSelectInfo.selectedIndices.push_back(std::stoi(action));
+            if (static_cast<int>(bc->cardSelectInfo.selectedIndices.size()) >= bc->cardSelectInfo.pickCount) {
+                watcherChooseMeditateCards(*bc, bc->cardSelectInfo.selectedIndices);
+                bc->cardSelectInfo.selectedIndices.clear();
+            }
+            break;
+
+        case CardSelectTask::OMNISCIENCE:
+            watcherChooseOmniscienceCard(*bc, std::stoi(action));
             break;
 
         case CardSelectTask::NIGHTMARE:  // todo

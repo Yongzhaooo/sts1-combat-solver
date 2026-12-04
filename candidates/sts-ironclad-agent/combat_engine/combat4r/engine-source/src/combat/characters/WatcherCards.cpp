@@ -1,5 +1,6 @@
 #include "combat/CharacterCards.h"
 #include "combat/BattleContext.h"
+#include "combat/WatcherSkillsMZ.h"
 
 namespace sts {
 
@@ -82,7 +83,7 @@ namespace sts {
                 return true;
 
             default:
-                return false;
+                return useWatcherSkillsMZCard(bc);
         }
     }
 

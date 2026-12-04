@@ -94,6 +94,12 @@ class Comparator:
             # ModifyDamageAction lowers baseDamage by 2 per play and leaves misc at 0; the
             # engine keeps the total taken off in specialData.
             misc = (12 if raw["upgrades"] else 8) - raw["base_damage"]
+        elif name == "PERSEVERANCE":
+            # Perseverance.onRetained raises its own baseBlock and leaves misc at 0; the engine keeps
+            # the growth in specialData. build_snapshot derives the same value.
+            # A capture that never recorded base_block cannot show the growth.
+            if "base_block" in raw:
+                misc = raw["base_block"] - (7 if raw["upgrades"] else 5)
         elif name == "STEAM_BARRIER":
             # SteamBarrier.java drops its own baseBlock by 1 on every play and leaves
             # misc at 0; the engine keeps that count in specialData. build_snapshot

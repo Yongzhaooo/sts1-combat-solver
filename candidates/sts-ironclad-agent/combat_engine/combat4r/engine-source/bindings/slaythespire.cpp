@@ -261,6 +261,12 @@ namespace {
         bc.player.cardsPlayedThisTurn = snapshot.contains("cards_played_this_turn") ? py::cast<int>(snapshot["cards_played_this_turn"]) : 0;
         bc.player.attacksPlayedThisTurn = snapshot.contains("attacks_played_this_turn") ? py::cast<int>(snapshot["attacks_played_this_turn"]) : 0;
         bc.player.skillsPlayedThisTurn = snapshot.contains("skills_played_this_turn") ? py::cast<int>(snapshot["skills_played_this_turn"]) : 0;
+        // The export has no card history, only this turn's counters. When every card played this turn was one
+        // type, that is the type of the last one (Sanctity); a mixed turn or a turn start stays unknown.
+        if (bc.player.cardsPlayedThisTurn > 0) {
+            if (bc.player.skillsPlayedThisTurn == bc.player.cardsPlayedThisTurn) bc.player.lastCardTypePlayed = static_cast<std::int8_t>(CardType::SKILL);
+            else if (bc.player.attacksPlayedThisTurn == bc.player.cardsPlayedThisTurn) bc.player.lastCardTypePlayed = static_cast<std::int8_t>(CardType::ATTACK);
+        }
         bc.player.cardsDiscardedThisTurn = snapshot.contains("cards_discarded_this_turn") ? py::cast<int>(snapshot["cards_discarded_this_turn"]) : 0;
         bc.player.timesDamagedThisCombat = snapshot.contains("times_damaged") ? py::cast<int>(snapshot["times_damaged"]) : 0;
         bc.player.powersPlayedThisCombat = snapshot.contains("powers_played_this_combat") ? py::cast<int>(snapshot["powers_played_this_combat"]) : 0;

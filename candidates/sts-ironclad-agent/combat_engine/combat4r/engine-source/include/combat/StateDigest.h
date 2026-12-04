@@ -230,7 +230,7 @@ namespace sts::digest {
         LEAF(nunchakuCounter); LEAF(penNibCounter); LEAF(sundialCounter);
         LEAF(haveUsedNecronomiconThisTurn); LEAF(emotionChipPulse); LEAF(reboundJustEvoked);
         LEAF(combustHpLoss); LEAF(devaFormEnergyPerTurn); LEAF(echoFormCardsDoubled); LEAF(panacheCounter);
-        LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn);
+        LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn); LEAF(lastCardTypePlayed); LEAF(prevCardTypePlayed);
         LEAF(powersPlayedThisCombat);
         LEAF(orangePelletsCardTypesPlayed); LEAF(cardsDiscardedThisTurn);
         LEAF(lightningChanneledThisCombat); LEAF(frostChanneledThisCombat);
