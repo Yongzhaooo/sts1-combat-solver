@@ -851,7 +851,20 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 removeStatus<PS::NEXT_TURN_BLOCK>();
                 break;
 
-                // todo  case NightMarePower: this.bc.addToBot(new MakeTempCardInHandAction(this.card, this.amount)); bc.addToBot remove power
+            case PS::NIGHTMARE: {
+                if (nightmareCardId == 0) { // imported without its card: nothing to copy
+                    bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                    break;
+                }
+                // NightmarePower.atStartOfTurn (before the draw, so the copies lead the hand): MakeTempCardInHandAction(card, amount), then the
+                // power removes itself. resetAttributes() leaves the base cost and no free play.
+                CardInstance card(static_cast<CardId>(nightmareCardId), nightmareCardUpgraded);
+                card.specialData = nightmareCardSpecialData;
+                card.cost = card.costForTurn = nightmareCardCost;
+                bc.addToBot(Actions::MakeTempCardInHand(card, pair.second));
+                bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                break;
+            }
 
             case PS::PANACHE:
                 panacheCounter = 5;
@@ -923,21 +936,6 @@ void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
                 bc.addToBot( Actions::DrawCards(pair.second) );
                 removeStatus<PS::DRAW_CARD_NEXT_TURN>();
                 break;
-
-            case PS::NIGHTMARE: {
-                if (nightmareCardId == 0) { // imported without its card: nothing to copy
-                    bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
-                    break;
-                }
-                // NightmarePower.atStartOfTurn: MakeTempCardInHandAction(card, amount), then the
-                // power removes itself. resetAttributes() leaves the base cost and no free play.
-                CardInstance card(static_cast<CardId>(nightmareCardId), nightmareCardUpgraded);
-                card.specialData = nightmareCardSpecialData;
-                card.cost = card.costForTurn = nightmareCardCost;
-                bc.addToBot(Actions::MakeTempCardInHand(card, pair.second));
-                bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
-                break;
-            }
 
             case PS::NOXIOUS_FUMES:
                 bc.addToBot( Actions::DebuffAllEnemy<MS::POISON>(pair.second) );

@@ -87,7 +87,22 @@ def step_view(case, k):
     combat.pop('end_turn_shuffle', None)
     combat['relic_combat_state'] = {}
     combat['energy_per_turn'] = 3 + sum(r['id'] in ENERGY_RELICS for r in obs['relics'])
+    stored = nightmare_card(case, k)
+    for power in combat['player']['powers']:
+        if power['id'] == 'Night Terror' and stored and 'card' not in power:
+            power['card'] = stored
     return view
+
+
+def nightmare_card(case, k):
+    """Night Terror's stored card, which an observation does not carry: the card the recording picked
+    on the selection screen that opened before checkpoint k, read from the hand it was picked from."""
+    actions, cps = case['actions'], case['checkpoints']
+    for i in range(k - 1, -1, -1):
+        if actions[i]['kind'] == 'hand_select' and i > 0 and actions[i - 1].get('card') == 'Night Terror':
+            picked = cps[i]['observation']['piles']['hand'][actions[i]['index']]
+            return {**gaps.card(picked['id'], picked['upgrades'], picked['cost']), 'base_damage': -1, 'base_block': -1}
+    return None
 
 
 def sim_action(sts, action):

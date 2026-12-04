@@ -170,8 +170,8 @@ int main() try {
         check(bc.player.getStatus<PS::NIGHTMARE>() == 6, "amounts stack");
         fillDraw(bc, CardId::SLICE, 10);
         endTurn(bc);
-        // Five draws first, so only five of the six copies fit under the 10-card hand limit.
-        check(countInHand(bc, CardId::DEFEND_GREEN) == 5 && countInHand(bc, CardId::STRIKE_GREEN) == 0,
+        // The power acts before the draw (atStartOfTurn), so all six copies land and four draws fit under the 10-card hand limit.
+        check(countInHand(bc, CardId::DEFEND_GREEN) == 6 && countInHand(bc, CardId::STRIKE_GREEN) == 0,
               "the first chosen card is the one copied");
     }
     // A snapshot of the power without its card (an old capture) copies nothing and does not crash.
