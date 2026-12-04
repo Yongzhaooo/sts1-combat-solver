@@ -294,6 +294,8 @@ Action Actions::GainMantra(int amount) {
     // once (an if, not a loop), subtracts exactly ten and removes the power when nothing is left.
     return {[=] (BattleContext &bc) {
         const bool hadMantra = bc.player.hasStatus<PS::MANTRA>();
+        // MantraPower's constructor adds the amount to mantraGained, stacked or not (Brilliance reads it).
+        bc.player.mantraGainedThisCombat = static_cast<int16_t>(bc.player.mantraGainedThisCombat + amount);
         bc.player.buff<PS::MANTRA>(amount);
         if (!hadMantra || bc.player.getStatus<PS::MANTRA>() < MANTRA_PRAYER_REQUIRED) {
             return;

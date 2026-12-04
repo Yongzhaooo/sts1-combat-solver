@@ -6,6 +6,7 @@
 namespace sts {
 
     struct BattleContext;
+    struct CardInstance;
 
     // Per-character card behavior, one file each in src/combat/characters/. Each function runs
     // the card in bc.curCardQueueItem and returns true, or returns false for a card it does not
@@ -22,6 +23,12 @@ namespace sts {
     void watcherOnScryResolved(BattleContext &bc);
     // onChoseThisOption of the Wish result cards (Become Almighty, Fame and Fortune, Live Forever).
     void watcherChooseWishOption(BattleContext &bc, CardId id, bool upgraded);
+
+    // The Watcher attack cards, in WatcherAttacks.cpp. useWatcherCard hands every card it does not know to it.
+    bool useWatcherAttackCard(BattleContext &bc);
+    // AbstractCard.onRetained for the retained attacks (Sands of Time, Windmill Strike), run by
+    // RestoreRetainedCardsAction on each retained card before it returns to the hand.
+    void watcherAttackOnRetained(BattleContext &bc, CardInstance &c);
 
     // Reached from the default branch of useAttackCard, useSkillCard and usePowerCard.
     bool useCharacterCard(BattleContext &bc);

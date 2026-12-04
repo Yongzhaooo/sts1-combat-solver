@@ -19,7 +19,7 @@ int main() {
     const Case unimplemented[] = {
         {CharacterClass::SILENT, CardId::PREPARED},     // skill
         {CharacterClass::SILENT, CardId::WELL_LAID_PLANS}, // power, needs a multi-card retain choice
-        {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
+        // No Watcher attack is left unimplemented after the attack port, so this group has no Watcher attack.
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
         {CharacterClass::WATCHER, CardId::DEVA_FORM},   // power
     };

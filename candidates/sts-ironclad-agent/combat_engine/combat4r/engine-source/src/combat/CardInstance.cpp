@@ -77,6 +77,7 @@ bool CardInstance::usesSpecialData() const {
         case CardId::RITUAL_DAGGER:
         case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
         case CardId::EXPUNGER: // Expunger.setX: the number of hits
+        case CardId::WINDMILL_STRIKE: // the damage added by every retain (upgradeDamage(magicNumber))
             return true;
 
         default:
@@ -257,8 +258,17 @@ bool CardInstance::canUseOnAnyTarget(const BattleContext &bc) const {
     }
 }
 
-bool HandPlayRules::passesPileCheck(CardId id, const BattleContext &bc) {
+bool HandPlayRules::passesPileCheck(const CardInstance &card, const BattleContext &bc) {
+    const auto id = card.id;
     if (id == CardId::CLASH) return canUseClash(bc);
+    if (id == CardId::SIGNATURE_MOVE) {
+        // SignatureMove.canUse: no other Attack in the hand (the card itself is skipped by identity).
+        for (int i = 0; i < bc.cards.cardsInHand; ++i) {
+            const auto &other = bc.cards.hand[i];
+            if (other.getType() == CardType::ATTACK && other.uniqueId != card.uniqueId) return false;
+        }
+        return true;
+    }
     if (id == CardId::GRAND_FINALE) return bc.cards.drawPile.empty(); // GrandFinale.canUse
     const auto needed = id == CardId::SECRET_TECHNIQUE ? CardType::SKILL : CardType::ATTACK;
     return std::any_of(bc.cards.drawPile.begin(), bc.cards.drawPile.end(),
