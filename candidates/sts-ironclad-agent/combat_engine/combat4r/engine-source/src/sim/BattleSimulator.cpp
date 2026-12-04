@@ -386,6 +386,16 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
+        case CardSelectTask::DISCARD_MANY:
+            os << "Choose exactly " << bc->cardSelectInfo.pickCount << " cards from your hand to discard. (indices separated by spaces)\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
+            break;
+
+        case CardSelectTask::RETAIN_MANY:
+            os << "Choose up to " << bc->cardSelectInfo.pickCount << " cards from your hand to retain. (indices separated by spaces; none for zero)\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
+            break;
+
         case CardSelectTask::DISCARD_ONE:
             os << "Choose a card from your hand to discard.\n";
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
@@ -504,6 +514,14 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
 
         case CardSelectTask::DISCARD_ONE:
             bc->chooseDiscardOneCard(std::stoi(action));
+            break;
+
+        case CardSelectTask::DISCARD_MANY:
+            bc->chooseDiscardCards(getIdxListFromString(action));
+            break;
+
+        case CardSelectTask::RETAIN_MANY:
+            bc->chooseRetainCards(getIdxListFromString(action));
             break;
 
         case CardSelectTask::RECYCLE: // todo

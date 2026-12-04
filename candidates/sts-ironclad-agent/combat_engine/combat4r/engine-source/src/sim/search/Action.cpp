@@ -162,6 +162,8 @@ bool isValidSingleCardSelectAction(const BattleContext &bc, const search::Action
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE:
+        case CardSelectTask::DISCARD_MANY:
+        case CardSelectTask::RETAIN_MANY:
         default:
             return false;
     }
@@ -190,6 +192,23 @@ bool isValidMultiCardSelectAction(const BattleContext &bc, const search::Action 
 
         case sts::CardSelectTask::GAMBLE: {
             const auto selected = a.getSelectedIdxs();
+            for (auto x : selected) {
+                if (x >= bc.cards.cardsInHand) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // DISCARD_MANY needs exactly pickCount cards (a smaller hand is discarded without a screen,
+        // so the picker never opens for it); RETAIN_MANY takes any number up to pickCount, none included.
+        case sts::CardSelectTask::DISCARD_MANY:
+        case sts::CardSelectTask::RETAIN_MANY: {
+            const auto selected = a.getSelectedIdxs();
+            const int want = std::min<int>(bc.cardSelectInfo.pickCount, bc.cards.cardsInHand);
+            if (bc.cardSelectInfo.cardSelectTask == CardSelectTask::DISCARD_MANY ? selected.size() != want : selected.size() > want) {
+                return false;
+            }
             for (auto x : selected) {
                 if (x >= bc.cards.cardsInHand) {
                     return false;
@@ -459,6 +478,14 @@ void executeMultiCardSelectActionHelper(BattleContext &bc, search::Action a) {
             bc.chooseGambleCards(a.getSelectedIdxs());
             break;
 
+        case sts::CardSelectTask::DISCARD_MANY:
+            bc.chooseDiscardCards(a.getSelectedIdxs());
+            break;
+
+        case sts::CardSelectTask::RETAIN_MANY:
+            bc.chooseRetainCards(a.getSelectedIdxs());
+            break;
+
         default:
             break;
     }
@@ -630,6 +657,9 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE:
+        case CardSelectTask::DISCARD_MANY:
+        case CardSelectTask::RETAIN_MANY:
+            // One action per set of hand indices, in ascending order, so a set is never listed twice.
             for (int mask = 0; mask < (1 << bc.cards.cardsInHand); ++mask) {
                 search::Action action(search::ActionType::MULTI_CARD_SELECT, mask);
                 if (action.isValidAction(bc)) actions.push_back(action);

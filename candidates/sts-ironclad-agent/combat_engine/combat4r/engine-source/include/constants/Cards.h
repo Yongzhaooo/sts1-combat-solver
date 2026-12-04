@@ -833,6 +833,7 @@ namespace sts {
             // Silent skills and poison (M1b): each is the card class's baseCost, or the upgradeBaseCost argument.
             case CardId::DEFLECT:
             case CardId::PREPARED:
+            case CardId::CONCENTRATE:
             case CardId::ESCAPE_PLAN:
             case CardId::ADRENALINE:
             case CardId::CALCULATED_GAMBLE:
@@ -849,6 +850,7 @@ namespace sts {
             case CardId::PHANTASMAL_KILLER:
             case CardId::DISTRACTION:
             case CardId::SETUP:
+            case CardId::TOOLS_OF_THE_TRADE: // upgradeBaseCost(0)
                 return upgraded ? 0 : 1;
 
             case CardId::BULLET_TIME:

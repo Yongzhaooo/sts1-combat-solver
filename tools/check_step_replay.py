@@ -198,8 +198,27 @@ def grade_step(case, k, end):
     try:
         view = step_view(case, k)
         battle = comparator.import_battle(view, require_search_state=True)
-        for i in range(k, end):
-            act = sim_action(sts, case['actions'][i])
+        click_order = False  # a multi pick the recording clicked out of hand order
+        i = k - 1
+        while i + 1 < end:
+            i += 1
+            picks, multi = [], False
+            if case['actions'][i]['kind'] in ('hand_select', 'hand_confirm') and battle.input_state == sts.InputState.CARD_SELECT:
+                legal = sts.get_legal_actions(battle)
+                multi = bool(legal) and all(a.action_type == sts.SearchActionType.MULTI_CARD_SELECT for a in legal)
+            if multi:
+                # A hand picker taking several cards: the recording clicks cards one by one (each click
+                # leaves the list, so later indices shift) and confirms; the simulator takes the whole set.
+                order = list(range(battle.hand_size)) if hasattr(battle, 'hand_size') else list(range(len(battle.hand)))
+                while i < end and case['actions'][i]['kind'] == 'hand_select':
+                    picks.append(order.pop(case['actions'][i]['index']))
+                    i += 1
+                if i >= end or case['actions'][i]['kind'] != 'hand_confirm':
+                    i -= 1  # no confirm in this step: treat the clicks as the whole set
+                click_order = click_order or picks != sorted(picks)
+                act = sts.SearchAction(sts.SearchActionType.MULTI_CARD_SELECT, sum(1 << p for p in picks))
+            else:
+                act = sim_action(sts, case['actions'][i])
             if act is None:
                 continue
             if not act.is_valid(battle):
@@ -211,6 +230,12 @@ def grade_step(case, k, end):
             row['status'] = ENDED
             return row
         found, env, row['unobserved'] = kept(comparator.compare_battle(step_view(case, end), battle)['differences'])
+        if click_order:
+            # The simulator takes a picked set and applies it in hand order (the live transport clicks
+            # that order too); the recording's click order only reorders what the pick touches: the
+            # discard pile, the retained cards in the hand and a shuffle that follows. Per-slot
+            # differences there are ignored; pile sizes and everything else still count.
+            found = [d for d in found if not re.match(r'/piles/(hand|discard_pile|draw_pile)/\d+/', d['path'])]
     except (ValueError, KeyError, RuntimeError, NotImplementedError) as error:
         cause = blocked_cause(error, obs)
         row.update(status=BLOCKED if cause else DIFFERS,
