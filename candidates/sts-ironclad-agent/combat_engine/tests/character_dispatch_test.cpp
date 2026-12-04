@@ -20,7 +20,7 @@ int main() {
         {CharacterClass::SILENT, CardId::PREPARED},     // skill
         {CharacterClass::SILENT, CardId::WELL_LAID_PLANS}, // power, needs a multi-card retain choice
         {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
-        {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
+        {CharacterClass::WATCHER, CardId::SANCTITY},        // skill (Evaluate is implemented)
         {CharacterClass::WATCHER, CardId::DEVA_FORM},   // power
     };
     const Case implemented[] = {

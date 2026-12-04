@@ -15,7 +15,7 @@ sys.path.insert(0, str(SIM))
 
 import slaythespire as sts  # noqa: E402
 
-CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "APPARITION",
+CARD_ALIASES = {"Judgement": "JUDGMENT", "Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "APPARITION",
                 "J.A.X.": "JAX",
                 # Defect cards whose game cardID differs from the engine enum name.
                 "Strike_B": "STRIKE_BLUE", "Defend_B": "DEFEND_BLUE",
@@ -28,7 +28,10 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 # Silent cards whose game cardID is the card's old working name.
                 "Crippling Poison": "CRIPPLING_CLOUD", "Night Terror": "NIGHTMARE",
                 "Underhanded Strike": "SNEAKY_STRIKE", "Venomology": "ALCHEMIZE",
-                "Wraith Form v2": "WRAITH_FORM"}
+                "Wraith Form v2": "WRAITH_FORM",
+                # Watcher cards whose game cardID differs from the engine enum name.
+                "Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE", "ClearTheMind": "TRANQUILITY",
+                "PathToVictory": "PRESSURE_POINTS", "Vengeance": "SIMMERING_FURY"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",

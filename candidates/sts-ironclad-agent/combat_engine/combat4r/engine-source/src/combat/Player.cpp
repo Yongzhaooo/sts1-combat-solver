@@ -968,7 +968,8 @@ void Player::rechargeEnergy(BattleContext &bc) {
     // ****** Player powers onEnergyRecharge ******
     if (hasStatus<PS::COLLECT>()) {
         decrementStatus<PS::COLLECT>();
-        bc.addToBot(Actions::MakeTempCardInHand(CardId::MIRACLE) );
+        // CollectPower.onEnergyRecharge: the Miracle is upgraded (Collect.java never builds a plain one).
+        bc.addToBot(Actions::MakeTempCardInHand(CardId::MIRACLE, true) );
     }
 
     if (hasStatus<PS::DEVA>()) {

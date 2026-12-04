@@ -14,6 +14,7 @@ namespace sts {
     bool useSilentCard(BattleContext &bc);
     bool useDefectCard(BattleContext &bc);
     bool useWatcherCard(BattleContext &bc);
+    bool useWatcherSkillsALCard(BattleContext &bc); // skills Collect to Judgement, WatcherSkillsAL.cpp
 
     // Watcher hooks a card author extends with a case. Both walk the discard pile in order.
     // AbstractCard.triggerExhaustedCardsOnStanceChange, run after every real stance change (Flurry of Blows).

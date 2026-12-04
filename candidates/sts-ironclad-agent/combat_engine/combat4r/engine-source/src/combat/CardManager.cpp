@@ -413,6 +413,11 @@ void CardManager::draw(BattleContext &bc, int amount) {
             c.setCostForTurn(c.cost - bc.player.cardsDiscardedThisTurn); // Eviscerate.triggerWhenDrawn
         } else if (c.getId() == CardId::ENDLESS_AGONY) {
             bc.addToTop(Actions::MakeTempCardInHand(c, 1)); // triggerWhenDrawn: makeStatEquivalentCopy
+        } else if (c.getId() == CardId::DEUS_EX_MACHINA) {
+            // DeusExMachina.triggerWhenDrawn: addToTop the Miracles, then addToTop the exhaust, so the exhaust
+            // runs first. The card has not reached the hand yet; it will sit at index cardsInHand.
+            bc.addToTop(Actions::MakeTempCardInHand(CardId::MIRACLE, false, c.isUpgraded() ? 3 : 2));
+            bc.addToTop(Actions::ExhaustSpecificCardInHand(cardsInHand, c.uniqueId));
         }
 
         if (bc.player.hasStatus<PS::CONFUSED>()) {

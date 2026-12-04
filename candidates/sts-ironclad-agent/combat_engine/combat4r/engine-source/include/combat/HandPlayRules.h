@@ -27,8 +27,9 @@ class HandPlayRules {
                 if (id == CardId::CLASH || id == CardId::SECRET_TECHNIQUE || id == CardId::SECRET_WEAPON ||
                     id == CardId::GRAND_FINALE)
                     flags |= checkPiles;
-                // Tactician and Reflex.canUse() is false: they only act when discarded.
-                if (id == CardId::TACTICIAN || id == CardId::REFLEX) flags |= invalid;
+                // Tactician and Reflex.canUse() is false: they only act when discarded. Deus Ex Machina's is false
+                // too: it only acts when drawn.
+                if (id == CardId::TACTICIAN || id == CardId::REFLEX || id == CardId::DEUS_EX_MACHINA) flags |= invalid;
                 if (cardTargetsEnemy(id, upgraded != 0)) flags |= targeted;
             }
         }
