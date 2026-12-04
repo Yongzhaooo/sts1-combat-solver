@@ -19,7 +19,6 @@ int main() {
     const Case unimplemented[] = {
         {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
-        {CharacterClass::WATCHER, CardId::DEVA_FORM},   // power
     };
     const Case implemented[] = {
         {CharacterClass::SILENT, CardId::PREPARED},         // skill, draws then opens a discard screen

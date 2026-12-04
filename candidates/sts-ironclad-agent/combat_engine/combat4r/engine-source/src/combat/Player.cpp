@@ -814,9 +814,13 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 bc.addToBot( Actions::PlayerLoseHp(9999) );
                 break;
 
-            case PS::FASTING:
-                //  add energy dont need? just change energy per turn instead
+            case PS::FASTING: {
+                // EnergyDownPower.atStartOfTurn: LoseEnergyAction(amount) -> EnergyPanel.useEnergy, floored at 0.
+                // It runs after rechargeEnergy, so the loss comes off the refilled pool.
+                const int loss = pair.second;
+                bc.addToBot({[=] (BattleContext &next) { next.player.energy = std::max(0, next.player.energy - loss); }});
                 break;
+            }
 
             case PS::FORESIGHT:
                 // ForesightPower.atStartOfTurn: an empty draw pile is refilled first (EmptyDeckShuffleAction,
