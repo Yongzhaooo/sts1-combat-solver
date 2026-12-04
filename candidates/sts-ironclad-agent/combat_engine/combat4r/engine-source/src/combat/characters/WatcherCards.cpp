@@ -82,7 +82,7 @@ namespace sts {
                 return true;
 
             default:
-                return false;
+                return useWatcherPowerCard(bc);
         }
     }
 

@@ -36,7 +36,7 @@ GENERATED = {
 }
 # The shared switch for each card type; a case in the wrong one would never run for that card.
 TYPE_FUNCTIONS = {'ATTACK': 'useAttackCard', 'SKILL': 'useSkillCard', 'POWER': 'usePowerCard'}
-CHARACTER_FUNCTIONS = ['useSilentCard', 'useDefectCard', 'useWatcherCard']
+CHARACTER_FUNCTIONS = ['useSilentCard', 'useDefectCard', 'useWatcherCard', 'useWatcherPowerCard']
 
 
 def strip_comments(text):

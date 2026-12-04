@@ -73,6 +73,7 @@ PLAYER_POWER_ALIASES = {
     "OmegaPower": "OMEGA",
     "WaveOfTheHandPower": "WAVE_OF_THE_HAND",
     "EnergizedBlue": "ENERGIZED",
+    "EnergyDownPower": "FASTING",
     "Hello": "HELLO_WORLD",
     # Two Defect powers whose game ids differ from the engine's names.
     "Heatsink": "HEATSINKS",

@@ -1000,6 +1000,20 @@ namespace sts {
             case CardId::SEEK:
                 return 0;
 
+            // Watcher powers whose cost differs from 1 (cards/purple constructors and upgradeBaseCost).
+            case CardId::DEVA_FORM:
+                return 3;
+
+            case CardId::FASTING:
+                return 2;
+
+            case CardId::STUDY:
+                return upgraded ? 1 : 2;
+
+            case CardId::MASTER_REALITY:
+            case CardId::RUSHDOWN:
+                return upgraded ? 0 : 1;
+
             default:
                 return 1;
         }

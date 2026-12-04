@@ -21,9 +21,9 @@ int main() {
         {CharacterClass::SILENT, CardId::WELL_LAID_PLANS}, // power, needs a multi-card retain choice
         {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
-        {CharacterClass::WATCHER, CardId::DEVA_FORM},   // power
     };
     const Case implemented[] = {
+        {CharacterClass::WATCHER, CardId::DEVA_FORM},       // power, the last Watcher power to land
         {CharacterClass::DEFECT, CardId::BALL_LIGHTNING},   // attack
         {CharacterClass::DEFECT, CardId::ZAP},              // skill
         {CharacterClass::DEFECT, CardId::DEFRAGMENT},       // power
