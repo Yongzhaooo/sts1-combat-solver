@@ -502,6 +502,10 @@ namespace {
         }
         bc.player.redSkullActive = player.contains("red_skull_active") ? py::cast<bool>(player["red_skull_active"])
             : bc.player.hasRelic<RelicId::RED_SKULL>() && bc.player.isBloodied;
+        // HoveringKite.triggeredThisTurn, private relic state. An older capture has none: the flag
+        // stays clear and the comparison reports the gap.
+        if (player.contains("hovering_kite_triggered"))
+            bc.player.hoveringKiteTriggered = py::cast<bool>(player["hovering_kite_triggered"]);
         return bc;
     }
 }
@@ -1655,6 +1659,7 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("max_hp", &Player::maxHp)
         .def_readonly("is_bloodied", &Player::isBloodied)
         .def_readonly("red_skull_active", &Player::redSkullActive)
+        .def_readonly("hovering_kite_triggered", &Player::hoveringKiteTriggered)
         .def_readonly("block", &Player::block)
         .def_readonly("energy", &Player::energy)
         .def_readonly("strength", &Player::strength)

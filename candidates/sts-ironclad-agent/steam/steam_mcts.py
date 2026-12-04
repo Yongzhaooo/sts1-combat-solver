@@ -389,6 +389,11 @@ CHARACTER_FIELDS = (
      "snap": lambda s: next((nightmare_card_view(x["card"]) for x in s["player"]["powers"]
                              if x["id"] == int(sts.PlayerStatus.NIGHTMARE) and "card" in x), None),
      "read": lambda p: p.nightmare_card},
+    {"name": "hovering_kite_triggered", "characters": ("THE_SILENT",),
+     "export": "combat_state.relic_combat_state.hovering_kite_triggered",
+     "snapshot": "player.hovering_kite_triggered", "compare": ("/player/hovering_kite_triggered",),
+     "snap": lambda s: s["player"].get("hovering_kite_triggered", False),
+     "read": lambda p: p.hovering_kite_triggered},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -762,6 +767,8 @@ def build_snapshot(game_state, counters=None):
         snapshot["player"]["is_bloodied"] = bool(combat["is_bloodied"])
     if "red_skull_active" in relic_state:
         snapshot["player"]["red_skull_active"] = bool(relic_state["red_skull_active"])
+    if "hovering_kite_triggered" in relic_state:
+        snapshot["player"]["hovering_kite_triggered"] = bool(relic_state["hovering_kite_triggered"])
     for identifier, field in [("Necronomicon", "necronomicon_used"), ("OrangePellets", "orange_pellets_mask")]:
         if any(r.get("id")==identifier for r in game_state.get("relics") or []):
             if field not in relic_state and combat.get("cards_played_this_turn", 0):

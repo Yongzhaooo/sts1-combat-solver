@@ -35,6 +35,8 @@ REPLAYS = sorted((root / 'fixtures/player-replays').glob('defect-*.json'))
 FORCE_FIELD_EXPORT = root / 'overlay/test/force-field-export.json'
 # Projection of the power export (stock CommunicationMod, reflection on NightmarePower.card) from a Java headless Silent combat.
 NIGHTMARE_EXPORT = root / 'overlay/test/silent-nightmare-export.json'
+# Projection of CombatStatePatch.postfix's HoveringKite branch (reflection on triggeredThisTurn) from a Java headless Silent combat.
+KITE_EXPORT = root / 'overlay/test/silent-hovering-kite-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
@@ -68,6 +70,10 @@ def states():
     # Non-default values, or the record would not show the exporter reads the card the power holds.
     assert stored['amount'] == 3 and stored['card']['id'] == 'Strike_G' and stored['card']['upgrades'] == 1, stored
     yield NIGHTMARE_EXPORT, nightmare
+    kite = json.loads(KITE_EXPORT.read_text(encoding='utf-8'))
+    # After the manual discard the flag is true: a default value would not show the exporter reads it.
+    assert kite['combat_state']['relic_combat_state']['hovering_kite_triggered'] is True, kite
+    yield KITE_EXPORT, kite
 
 
 def resolve(node, path):
@@ -114,7 +120,13 @@ NIGHT_TERROR = {'id': 'Night Terror', 'name': 'Nightmare', 'amount': 3,
                 'card': {'id': 'Strike_G', 'name': 'Strike+', 'upgrades': 1, 'cost': 1, 'base_cost': 1, 'misc': 0}}
 NIGHT_VIEW = {'id': int(sts.card_id_from_name('STRIKE_GREEN')), 'upgraded': True, 'misc': 0, 'cost': 1}
 
+def probe_kite(c, g):
+    g['relics'].append({'id': 'HoveringKite', 'name': 'Hovering Kite', 'counter': -1})
+    c['relic_combat_state'] = {'hovering_kite_triggered': True}
+
+
 PROBES = {
+    'hovering_kite_triggered': (probe_kite, True),
     'nightmare_card': (lambda c, g: c['player']['powers'].append(copy.deepcopy(NIGHT_TERROR)), NIGHT_VIEW),
     'character': (lambda c, g: g.update({'class': 'THE_SILENT'}), 'SILENT'),
     'orbs': (lambda c, g: probe_orbs(c), ['LIGHTNING', 'FROST']),
@@ -192,6 +204,22 @@ assert not [d for d in report['differences'] if d['path'].startswith('/player/ni
 assert any(g['kind'] == 'missing_observation' and g['path'].endswith('/card') for g in report['gaps']), report['gaps']
 assert s.comparator.import_battle(old_view, require_search_state=True).player.nightmare_card['id'] == 0, 'an old capture imports without a card'
 print('  nightmare_card: a changed stored card differs, a capture without the card is a missing_observation gap')
+
+# Hovering Kite's flag, beyond the table's three steps: a capture of the relic without the flag
+# (an old export) is a gap, neither a pass nor an error, and the flag the Mod exports is not
+# silently replaced by the simulator's own value.
+kite_game = copy.deepcopy(base['game'])
+kite_game['relics'].append({'id': 'HoveringKite', 'name': 'Hovering Kite', 'counter': -1})
+kite_game['combat_state']['relic_combat_state'] = {'hovering_kite_triggered': False}
+kite_view = {**base, 'game': kite_game}
+assert not s.comparator.compare_battle(kite_view, s.comparator.import_battle(kite_view, require_search_state=True))['differences'],     'a Hovering Kite capture imported and compared against itself should be clean'
+old_kite = copy.deepcopy(kite_game)
+del old_kite['combat_state']['relic_combat_state']['hovering_kite_triggered']
+old_report = s.comparator.compare_battle({**base, 'game': old_kite}, s.comparator.import_battle(kite_view, require_search_state=True))
+assert not [d for d in old_report['differences'] if d['path'].startswith('/player/hovering_kite_triggered')], old_report['differences']
+assert any(g['kind'] == 'missing_observation' and g['path'].endswith('hovering_kite_triggered') for g in old_report['gaps']), old_report['gaps']
+assert not s.comparator.import_battle({**base, 'game': old_kite}, require_search_state=True).player.hovering_kite_triggered,     'an old capture imports with the flag clear'
+print('  hovering_kite_triggered: a capture without the flag is a missing_observation gap')
 
 # Importer player keys: every one is shared state, a table row, or pending export.
 source = next((root / 'candidates').rglob('slaythespire.cpp')).read_text(encoding='utf-8')

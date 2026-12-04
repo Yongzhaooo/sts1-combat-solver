@@ -335,6 +335,19 @@ class Comparator:
             actual["player"]["nightmare_card"] = battle.player.nightmare_card
         else:
             gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/player/powers/{night[0]}/card"})
+        # Hovering Kite's triggered-this-turn flag (private relic state): strict when the capture
+        # carries it; an old capture with the relic and no flag is a gap, not an agreement.
+        kite_flag = combat.get("relic_combat_state", {}).get("hovering_kite_triggered")
+        if not any(r.get("id") == "HoveringKite" for r in game.get("relics", [])):
+            expected["player"]["hovering_kite_triggered"] = False
+            actual["player"]["hovering_kite_triggered"] = bool(battle.player.hovering_kite_triggered)
+        elif kite_flag is None:
+            gaps.append({"kind": "missing_observation",
+                         "path": "/game/combat_state/relic_combat_state/hovering_kite_triggered"})
+        else:
+            expected["player"]["hovering_kite_triggered"] = observation.consume(
+                "/game/combat_state/relic_combat_state/hovering_kite_triggered")
+            actual["player"]["hovering_kite_triggered"] = bool(battle.player.hovering_kite_triggered)
         for field in (*self.bridge.CHANNELED_FIELDS, "powers_played_this_combat"):
             if field in combat:
                 expected["player"][field] = observation.consume("/game/combat_state/" + field)

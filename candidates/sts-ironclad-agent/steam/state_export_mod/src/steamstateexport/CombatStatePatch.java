@@ -116,6 +116,13 @@ public class CombatStatePatch {
                     relicState.put("red_skull_active", field.getBoolean(relic));
                 } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
             }
+            if (relic.relicId.equals("HoveringKite")) {
+                try {
+                    Field field = relic.getClass().getDeclaredField("triggeredThisTurn");
+                    field.setAccessible(true);
+                    relicState.put("hovering_kite_triggered", field.getBoolean(relic));
+                } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+            }
             if (relic.relicId.equals("Necronomicon")) relicState.put("necronomicon_used", !relic.checkTrigger());
             if (relic.relicId.equals("OrangePellets")) {
                 int mask = 0;
