@@ -21,6 +21,7 @@ public class CardExportPatch {
         __result.put("cost_modified_for_turn",card.isCostModifiedForTurn);
         __result.put("target",card.target.name());
         __result.put("misc",card.misc);
+        __result.put("retain",steamstateexport.WatcherExport.retained(card));
         return __result;
     }
 }

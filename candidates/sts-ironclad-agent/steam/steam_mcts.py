@@ -326,8 +326,8 @@ def card_snapshot(card):
         if field in card:
             result[field] = card[field]
     if "retain" in card:
-        # Only when the capture recorded it; the importer defaults to not retained, which is
-        # the same value the game showed while the Mod does not export the keyword.
+        # Only when the capture recorded it (the Mod exports the one-shot bit); the importer
+        # defaults to not retained.
         result["retain"] = bool(card["retain"])
     if key == "RAMPAGE" and "base_damage" in card:
         result["misc"] = int(card["base_damage"]) - 8
@@ -403,6 +403,14 @@ CHARACTER_FIELDS = (
      "snapshot": "player.powers", "compare": ("/player/deva_energy",),
      "snap": lambda s: next(x.get("misc", x["amount"]) for x in s["player"]["powers"] if x["id"] == int(sts.PlayerStatus.DEVA)),
      "read": lambda p: p.deva_form_energy_per_turn},
+    # The stance id is the game's own spelling; the engine's stanceNames[] is the only table of them.
+    {"name": "stance", "characters": ("WATCHER",), "export": "combat_state.player.stance",
+     "snapshot": "player.stance", "compare": ("/player/stance",),
+     "snap": lambda s: s["player"].get("stance", sts.STANCE_NAMES[0]), "read": lambda p: p.stance},
+    {"name": "mantra", "characters": ("WATCHER",), "export": "combat_state.player.mantra",
+     "snapshot": "player.mantra", "compare": ("/player/mantra",),
+     "snap": lambda s: s["player"].get("mantra", 0),
+     "read": lambda p: int(p.get_status(sts.PlayerStatus.MANTRA))},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -710,9 +718,9 @@ def build_snapshot(game_state, counters=None):
                        "counter": int(counter if counter is not None else -1)})
     snapshot = {
         # Optional: the importer reads Ironclad when absent. Character fields are listed in
-        # CHARACTER_FIELDS; stance, mantra and retain join it once the Mod exports them, so
-        # here they pass through only when the capture carries them: an unrecorded value must
-        # not be invented by the exporter.
+        # CHARACTER_FIELDS; stance and mantra pass through only when the capture carries them
+        # (the Mod exports both; an older capture has neither), and the card-level retain bit follows
+        # the same rule: an unrecorded value must not be invented by the exporter.
         **({"character": game_state["class"]} if game_state.get("class") else {}),
         "seed": int(game_state.get("seed") or 0),
         "floor": int(game_state.get("floor") or 0),

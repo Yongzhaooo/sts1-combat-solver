@@ -98,7 +98,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 - 导入器读快照里的 `character`（`ES/bindings/slaythespire.cpp` 的职业映射），缺省时按战士处理，以兼容旧导出。
 - 机器人的宝珠、栏位和 Focus 已进入导出、快照、导入和逐步核对，但这些字段是分散加在约 8 个文件里的，没有共用的字段表。新职业的状态字段按[架构](architecture.md)的角色状态字段契约加入：Mod 导出、快照导入和逐步核对在同一个 PR 里改，由检查保证三处都到位。
-- 观者的姿态、真言和保留位已进快照与核对：导入器能读可选的 `stance`/`mantra`，牌条目可带 `retain`；`build_snapshot` 在捕捉有这三项时原样写进快照（没有就不写，导入器缺省中立、无真言、不保留，导出端不编值），`compare_battle` 逐项比对，观测没记录的字段记 `missing_observation` 而不是算作一致。代码里的姿态拼写只有引擎的 `stanceNames[]` 一张表（暴露为 `sts.STANCE_NAMES`），检查脚本从它解包，不另写一份。Mod 侧仍未导出这三项：姿态与真言挂在字段表的 `PENDING_EXPORT` 里，等 Mod 导出时移进 `CHARACTER_FIELDS`；保留位是卡级字段，那张表只扫玩家级键，所以它不在 `PENDING_EXPORT` 里，导出时和姿态、真言一起处理。
+- 观者的姿态、真言和保留位已进快照与核对：导入器能读可选的 `stance`/`mantra`，牌条目可带 `retain`；`build_snapshot` 在捕捉有这三项时原样写进快照（没有就不写，导入器缺省中立、无真言、不保留，导出端不编值），`compare_battle` 逐项比对，观测没记录的字段记 `missing_observation` 而不是算作一致。代码里的姿态拼写只有引擎的 `stanceNames[]` 一张表（暴露为 `sts.STANCE_NAMES`），检查脚本从它解包，不另写一份。Mod 侧现在导出这三项：`CombatStatePatch` 在玩家条目里写 `stance`（游戏的姿态 id）和 `mantra`（Mantra 能力的层数，没有则为 0），`CardExportPatch` 在每张牌上写 `retain`（一次性保留位，来自 Well-Laid Plans、Meditate、Equilibrium；自带保留的牌由引擎按牌本身判断，不进这一位）。读取逻辑在 `steamstateexport/WatcherExport.java`，只依赖游戏类，所以无头 Java 真值也能直接调用。姿态与真言已是 `CHARACTER_FIELDS` 的两行（角色 WATCHER）；保留位是卡级字段，那张表只扫玩家级键，所以 `tools/check_character_fields.py` 在表之外单独验证它的导出、导入和逐步比对。真实导出记录是 `overlay/test/watcher-state-export.json`，由无头 Java 真值跑一局观者战斗取得（打出 Defend、Prostrate、Eruption，再执行 Meditate 的选牌动作而不触发其回合结束），记录里姿态为 Wrath、真言为 2、被 Meditate 取回的牌带保留位。它是 `CombatStatePatch` 与 `CardExportPatch` 输出的投影，还没有从在线 Steam 游戏里录过一份。
 - 牌池导出与职业无关，换职业不用改；Java 卡牌 ID 与引擎名不一致的牌由覆盖清单的映射表处理。
 
 ### 2.3 搜索评估与启发式
