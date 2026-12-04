@@ -100,6 +100,7 @@ public class CombatStatePatch {
             if (!monster.isDeadOrEscaped() && (monster.drawX < AbstractDungeon.player.drawX) == AbstractDungeon.player.flipHorizontal) facing = i;
         }
         result.put("facing_monster_index", facing);
+        WatcherPowerExport.putPowerState((List<?>) ((Map<String, Object>) result.get("player")).get("powers"), AbstractDungeon.player);
         Map<String, Object> relicState = new HashMap<>();
         for (com.megacrit.cardcrawl.relics.AbstractRelic relic : AbstractDungeon.player.relics) {
             if (relic.relicId.equals("Centennial Puzzle")) {

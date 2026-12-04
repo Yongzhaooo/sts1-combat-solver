@@ -337,6 +337,13 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
+        case CardSelectTask::SCRY:
+            os << "Scry: Choose any of the top cards of your draw pile to discard (0 is the top card; none keeps all).\n";
+            for (int i = 0; i < bc->cardSelectInfo.pickCount; ++i) {
+                os << i << ": " << bc->cards.drawPile[bc->cards.drawPile.size() - 1 - i] << '\n';
+            }
+            break;
+
         case CardSelectTask::HEADBUTT:
             os << "Headbutt Action: Choose a card from your discard pile to put on top of your draw pile.\n";
             printCardOptionsHelper(os, bc->cards.discardPile.begin(), bc->cards.discardPile.end());
@@ -492,6 +499,13 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
         case CardSelectTask::GAMBLE:
             bc->chooseGambleCards(getIdxListFromString(action));
             break;
+
+        case CardSelectTask::SCRY: {
+            auto idxs = getIdxListFromString(action);
+            std::sort(idxs.begin(), idxs.end());
+            bc->chooseScryCards(idxs);
+            break;
+        }
 
         case CardSelectTask::HEADBUTT:
             bc->chooseHeadbuttCard(std::stoi(action));

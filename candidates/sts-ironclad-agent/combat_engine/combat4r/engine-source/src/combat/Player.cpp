@@ -21,7 +21,8 @@ namespace {
             case PS::PEN_NIB: return 6;
             case PS::FRAIL: return 10;
             case PS::DRAW_CARD_NEXT_TURN: return 20;
-            case PS::TOOLS_OF_THE_TRADE: return 25;
+            case PS::TOOLS_OF_THE_TRADE:
+            case PS::ESTABLISHMENT: return 25; // EstablishmentPower.priority
             case PS::INTANGIBLE: return 75;
             case PS::WEAK: return 99;
             case PS::CONSTRICTED: return 105;
@@ -566,9 +567,18 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
                 }
                 break;
 
-            case PS::ESTABLISHMENT:
-                // todo addToBot establishmentPowerAction
+            case PS::ESTABLISHMENT: {
+                // EstablishmentPower.atEndOfTurn: EstablishmentPowerAction lowers, for the rest of the
+                // combat, the cost of every hand card that retains (innately or by a Retain effect).
+                const int discount = pair.second;
+                bc.addToBot({[=] (BattleContext &next) {
+                    for (int i = 0; i < next.cards.cardsInHand; ++i) {
+                        auto &c = next.cards.hand[i];
+                        if (c.hasSelfRetain() || c.retain) c.modifyCostForCombat(-discount);
+                    }
+                }});
                 break;
+            }
 
             case PS::LOSE_DEXTERITY:
                 bc.addToBot(Actions::DebuffPlayer<PS::DEXTERITY>(-pair.second));
@@ -586,6 +596,15 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
 
             case PS::OMEGA:
                 bc.addToBot(Actions::DamageAllEnemy(pair.second));
+                break;
+
+            case PS::STUDY:
+                // StudyPower.atEndOfTurn: MakeTempCardInDrawPileAction(Insight, amount, randomSpot).
+                bc.addToBot(Actions::MakeTempCardInDrawPile(CardInstance(CardId::INSIGHT), pair.second, true));
+                break;
+
+            case PS::CANNOT_CHANGE_STANCE:
+                bc.addToBot(Actions::RemoveStatus<PS::CANNOT_CHANGE_STANCE>());
                 break;
 
             case PS::RAGE:
@@ -768,7 +787,10 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
 
         switch (pair.first) {
             case PS::BATTLE_HYMN:
-                bc.addToBot(Actions::MakeTempCardInHand(CardId::SMITE, hasStatus<PS::MASTER_REALITY>(), pair.second) );
+                // BattleHymnPower.atStartOfTurn only fires while an enemy is still alive.
+                if (!bc.monsters.areMonstersBasicallyDead()) {
+                    bc.addToBot(Actions::MakeTempCardInHand(CardId::SMITE, hasStatus<PS::MASTER_REALITY>(), pair.second) );
+                }
                 break;
 
             case PS::BIAS:
@@ -797,10 +819,13 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 break;
 
             case PS::FORESIGHT:
+                // ForesightPower.atStartOfTurn: an empty draw pile is refilled first (EmptyDeckShuffleAction,
+                // whose constructor runs the relics' onShuffle), then the scry is queued.
                 if (bc.cards.drawPile.empty()) {
-                    bc.addToTop( Actions::SetState(InputState::SHUFFLE_DISCARD_TO_DRAW) );
+                    bc.onShuffle();
+                    bc.addToTop( Actions::EmptyDeckShuffle() );
                 }
-//                bc.addToBot( Actions::SetState(InputState::SCRY, pair.second) ); // tood
+                bc.addToBot( Actions::ScryAction(pair.second) );
                 break;
 
             case PS::FLAME_BARRIER:

@@ -2250,7 +2250,10 @@ void BattleContext::callEndOfTurnActions() {
     // Bottom-queued relic actions keep Java relic order: a Codex pick before or after Stone Calendar's damage.
     for (const auto relic : player.endTurnBotRelics) {
         if (relic == R::CLOAK_CLASP) {
-            addToBot( Actions::GainBlock(cards.cardsInHand) );
+            // CloakClasp.onPlayerEndTurn queues the block only when the hand is not empty.
+            if (cards.cardsInHand > 0) {
+                addToBot( Actions::GainBlock(cards.cardsInHand) );
+            }
         } else if (relic == R::NILRYS_CODEX) {
             addToBot(Actions::CodexAction());
         } else if (relic == R::STONE_CALENDAR && turn == 6) {
@@ -2624,7 +2627,7 @@ void BattleContext::drinkPotion(int idx, int target) {
             break;
 
         case Potion::STANCE_POTION:
-            addToBot(Actions::SetState(InputState::CHOOSE_STANCE_ACTION));
+            addToBot(Actions::ChooseOneAction(0)); // StancePotion.use: ChooseOneAction(ChooseWrath, ChooseCalm)
             break;
 
         case Potion::STRENGTH_POTION:
@@ -3088,7 +3091,7 @@ void BattleContext::onShuffle() {
     }
 
     if (player.hasRelic<R::MELANGE>()) {
-//        addToBot(Actions::SetState(InputState::SCRY, 3) ); // TODO SCRY Action
+        addToBot(Actions::ScryAction(3));
     }
 
     if (player.hasRelic<R::SUNDIAL>()) {
@@ -3098,6 +3101,61 @@ void BattleContext::onShuffle() {
         } else {
             ++player.sundialCounter;
         }
+    }
+}
+
+void BattleContext::scry(int amount) {
+    // ScryAction.update(): nothing happens once the monsters are all (basically) dead. Golden Eye adds 2
+    // when the action is built. The onScry powers fire before the draw pile is looked at, so Nirvana pays
+    // even for an empty draw pile; then an empty pile ends the action without running the discard
+    // pile's triggerOnScry. Otherwise the grid shows the top cards (the card on top first) and the
+    // player discards any subset. The grid cannot show more than the 10 cards a pick mask can address.
+    if (monsters.areMonstersBasicallyDead()) {
+        return;
+    }
+    if (player.hasRelic<R::GOLDEN_EYE>()) {
+        amount += 2;
+    }
+    if (player.hasStatus<PS::NIRVANA>()) {
+        addToBot(Actions::GainBlock(player.getStatus<PS::NIRVANA>()));
+    }
+    if (cards.drawPile.empty()) {
+        return;
+    }
+    const int shown = std::min({amount, static_cast<int>(cards.drawPile.size()), 10});
+    openSimpleCardSelectScreen(CardSelectTask::SCRY, shown);
+    cardSelectInfo.canPickAnyNumber = true;
+    cardSelectInfo.canPickZero = true;
+}
+
+void BattleContext::chooseScryCards(const fixed_list<int,10> &idxs) {
+    // idxs count from the top of the draw pile. The game moves the picked cards to the discard pile in the
+    // order they were clicked; the canonical order here is top first. Removing from the top down never
+    // shifts a lower position, so every pick can be addressed against the original size.
+    const int size = static_cast<int>(cards.drawPile.size());
+    for (const int idx : idxs) {
+        const CardInstance c = cards.drawPile[size - 1 - idx];
+        cards.removeFromDrawPileAtIdx(size - 1 - idx);
+        cards.moveToDiscardPile(c);
+    }
+    watcherOnScryResolved(*this);
+}
+
+void BattleContext::openChooseOne(int kind) {
+    openSimpleCardSelectScreen(CardSelectTask::CHOOSE_ONE, 1);
+    cardSelectInfo.data0 = kind;
+    // Stance Potion offers ChooseWrath and ChooseCalm, which have no card ids; Wish offers its three result cards.
+    cardSelectInfo.cards = kind == 0 ? std::array<CardId, 3>{CardId::INVALID, CardId::INVALID, CardId::INVALID}
+        : std::array<CardId, 3>{CardId::BECOME_ALMIGHTY, CardId::FAME_AND_FORTUNE, CardId::LIVE_FOREVER};
+}
+
+void BattleContext::chooseOneOption(int idx) {
+    const int kind = cardSelectInfo.data0;
+    if (kind == 0) {
+        // ChooseWrath / ChooseCalm.onChoseThisOption: addToBot(ChangeStanceAction).
+        addToBot(Actions::ChangeStance(idx == 0 ? Stance::WRATH : Stance::CALM));
+    } else {
+        watcherChooseWishOption(*this, cardSelectInfo.cards[idx], kind == 2);
     }
 }
 

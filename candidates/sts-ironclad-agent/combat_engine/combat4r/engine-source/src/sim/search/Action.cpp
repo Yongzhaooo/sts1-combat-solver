@@ -96,6 +96,9 @@ bool isValidSingleCardSelectAction(const BattleContext &bc, const search::Action
         case CardSelectTask::DISCOVERY:
             return a.getSelectIdx() >= 0 && a.getSelectIdx() < 3;
 
+        case CardSelectTask::CHOOSE_ONE:
+            return a.getSelectIdx() >= 0 && a.getSelectIdx() < BattleContext::chooseOneCount(bc.cardSelectInfo.data0);
+
         case CardSelectTask::HOLOGRAM:
         case CardSelectTask::HEADBUTT:
         case CardSelectTask::MEDITATE:
@@ -217,6 +220,12 @@ bool isValidMultiCardSelectAction(const BattleContext &bc, const search::Action 
             return true;
         }
 
+        case sts::CardSelectTask::SCRY: {
+            // Bit i is the i-th card from the top of the draw pile; any subset of the shown cards may go.
+            const int shown = std::min(static_cast<int>(bc.cardSelectInfo.pickCount), static_cast<int>(bc.cards.drawPile.size()));
+            return (a.getSelectIdx() >> shown) == 0;
+        }
+
         default:
             return false;
     }
@@ -267,9 +276,10 @@ std::ostream& printMultiCardSelectDescHelper(std::ostream &os, const BattleConte
         return os << " none";
     }
 
+    const bool scry = bc.cardSelectInfo.cardSelectTask == CardSelectTask::SCRY;
     for (int i = 0; i < selected.size(); ++i) {
         os << " (" << a.getSelectIdx() << ") ";
-        const auto &c = bc.cards.hand[selected[i]];
+        const auto &c = scry ? bc.cards.drawPile[bc.cards.drawPile.size() - 1 - selected[i]] : bc.cards.hand[selected[i]];
         c.printSimpleDesc(os);
         if (i+1 < selected.size()) {
             os << ',';
@@ -347,6 +357,10 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
 
         case CardSelectTask::DISCOVERY:
             bc.chooseDiscoveryCard(bc.cardSelectInfo.discovery_Cards()[idx]);
+            break;
+
+        case CardSelectTask::CHOOSE_ONE:
+            bc.chooseOneOption(idx);
             break;
 
         case CardSelectTask::DUAL_WIELD:
@@ -486,6 +500,10 @@ void executeMultiCardSelectActionHelper(BattleContext &bc, search::Action a) {
             bc.chooseRetainCards(a.getSelectedIdxs());
             break;
 
+        case sts::CardSelectTask::SCRY:
+            bc.chooseScryCards(a.getSelectedIdxs());
+            break;
+
         default:
             break;
     }
@@ -601,6 +619,12 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
             }
             break;
 
+        case CardSelectTask::CHOOSE_ONE:
+            for (int i = 0; i < BattleContext::chooseOneCount(bc.cardSelectInfo.data0); ++i) {
+                actions.push_back({Action(search::ActionType::SINGLE_CARD_SELECT, i)});
+            }
+            break;
+
         case CardSelectTask::DUAL_WIELD:
             setupCardOptionsHelper( actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand,
                                     [] (const CardInstance &c) {
@@ -665,6 +689,16 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
                 if (action.isValidAction(bc)) actions.push_back(action);
             }
             break;
+
+        case CardSelectTask::SCRY: {
+            // One action per subset of the shown cards, as a bit mask: a canonical index order, so no
+            // subset appears twice. Mask 0 keeps every card.
+            const int shown = std::min(static_cast<int>(bc.cardSelectInfo.pickCount), static_cast<int>(bc.cards.drawPile.size()));
+            for (int mask = 0; mask < (1 << shown); ++mask) {
+                actions.emplace_back(ActionType::MULTI_CARD_SELECT, mask);
+            }
+            break;
+        }
 
         case CardSelectTask::HOLOGRAM:
             setupCardOptionsHelper(actions, bc.cards.discardPile.begin(), bc.cards.discardPile.end());

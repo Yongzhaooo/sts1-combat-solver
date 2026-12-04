@@ -193,7 +193,8 @@ class Comparator:
                            # Stance keeps the game's spelling; mantra is a status in the
                            # engine, so it is exported the way the capture reports it.
                            "stance": p.stance,
-                           "mantra": int(p.get_status(self.sts.PlayerStatus.MANTRA))},
+                           "mantra": int(p.get_status(self.sts.PlayerStatus.MANTRA)),
+                           "deva_energy": int(p.deva_form_energy_per_turn)},
                 "turn": battle.turn + 1,
                 "piles": {pile: [self.simulator_card(card) for card in getattr(battle, pile)] for pile in PILES},
                 "monsters": [{"id": int(m.id), "hp": m.cur_hp, "max_hp": m.max_hp,
@@ -309,6 +310,16 @@ class Comparator:
                 del actual["player"][field]
                 continue
             expected["player"][field] = observation.consume("/game/combat_state/player/" + field)
+        # Deva Form's next energy payment is a private field the Mod exports as the power's misc. Without the
+        # power the payment is 0; a capture that has the power but no misc never observed it.
+        deva = next((i for i, power in enumerate(combat["player"]["powers"]) if power["id"] == "DevaForm"), None)
+        if deva is None:
+            expected["player"]["deva_energy"] = 0
+        elif "misc" not in combat["player"]["powers"][deva]:
+            gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/player/powers/{deva}/misc"})
+            del actual["player"]["deva_energy"]
+        else:
+            expected["player"]["deva_energy"] = observation.consume(f"/game/combat_state/player/powers/{deva}/misc")
         expected["turn"] = observation.consume("/game/combat_state/turn")
         if "orbs" in combat["player"]:
             # The game exports one entry per orb slot, null for an empty one; the
@@ -507,6 +518,9 @@ class Comparator:
                        "repr": re.sub(r"\bsum: \d+", "sum: diagnostic", repr(battle))})
 
 
+CHOOSE_ONE_OPTION_IDS = {"Wrath", "Calm", "BecomeAlmighty", "FameAndFortune", "LiveForever"}
+
+
 class ActionMapper:
     """Translate recorded commands; no fallback to legal[idx] on ambiguity."""
     def __init__(self, comparator: Comparator, battle, view: dict):
@@ -604,6 +618,10 @@ class ActionMapper:
             screen = view["game"]["screen_state"]
             options = screen.get("cards", screen.get("hand", []))
             selected = options[int(words[1])]
+            if (battle.input_state == S.InputState.CARD_SELECT and options
+                    and {c.get("id") for c in options} <= CHOOSE_ONE_OPTION_IDS):
+                # Stance Potion or Wish: the options are made on the spot and have no identity to look up.
+                return S.SearchAction(S.SearchActionType.SINGLE_CARD_SELECT, int(words[1]))
             info = battle.parity_state.get("selection") if hasattr(battle, "parity_state") else None
             if info and "generated_cards" in info:
                 index = int(words[1])

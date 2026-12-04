@@ -112,6 +112,12 @@ class LiveSearch:
             options = game["screen_state"].get("cards", game["screen_state"].get("hand", []))
             if action.action_type == self.sts.SearchActionType.SINGLE_CARD_SELECT:
                 index = int(action.select_idx)
+                if "option_ids" in info:
+                    option = options[index] if index < len(options) else {}
+                    if (option.get("id") != info["option_ids"][index]
+                            or bool(option.get("upgrades")) != info["option_upgraded"]):
+                        raise ValueError("choose-one option differs from the predicted card")
+                    return action, f"choose {index}"
                 if "generated_cards" in info:
                     if info["task"] == "CODEX" and index == 3:
                         if not (game["screen_state"].get("skip_available") or "skip" in available or "return" in available):
@@ -138,6 +144,10 @@ class LiveSearch:
                 # discard/exhaust trigger order, so send that exact sequence.
                 if info["task"] in ("GAMBLE", "EXHAUST_MANY"):
                     indices.sort(reverse=True)
+                elif info["task"] == "SCRY":
+                    # A scry pick counts from the top of the draw pile, whose last card is the top one; the grid
+                    # lists them top first and the clicks go in that order, which is the order the engine discards.
+                    indices = [len(self.battle.draw_pile) - 1 - index for index in indices]
                 self.pending_multi = {"action": action, "remaining": deque(
                     self._selection_uuid(info["source_pile"], index, options) for index in indices)}
             if self.pending_multi["remaining"]:

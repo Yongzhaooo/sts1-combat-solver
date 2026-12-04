@@ -1,0 +1,20 @@
+{
+  "class": "WATCHER",
+  "combat_state": {
+    "player": {
+      "powers": [
+        {
+          "amount": 2,
+          "id": "DevaForm",
+          "misc": 5
+        }
+      ]
+    }
+  },
+  "source": {
+    "encounter": "Cultist",
+    "engine": "headless-java",
+    "scenario": "Deva Form played on turns 1 and 2; after the second end of turn the recharge paid 3 and the next payment is 5 (power amount 2)",
+    "seed": 42
+  }
+}

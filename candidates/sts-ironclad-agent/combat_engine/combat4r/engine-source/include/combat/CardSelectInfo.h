@@ -37,6 +37,8 @@ namespace sts {
         DISCARD_ONE,
         DISCARD_MANY, // exactly pickCount cards from the hand (DiscardAction), picked as one multi-select mask
         RETAIN_MANY,  // up to pickCount cards from the hand (RetainCardsAction), the mask may be empty
+        SCRY,
+        CHOOSE_ONE,
     };
 
     static constexpr const char* cardSelectTaskStrings[] = {
@@ -64,6 +66,8 @@ namespace sts {
             "DISCARD_ONE",
             "DISCARD_MANY",
             "RETAIN_MANY",
+            "SCRY",
+            "CHOOSE_ONE",
     };
 
     struct CardSelectInfo {

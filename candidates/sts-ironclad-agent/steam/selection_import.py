@@ -25,7 +25,11 @@ def resolving_card(comparator, view, name):
     effects = [a for a in actions if a['class'] not in ('WaitAction', 'HandCheckAction')]
     if len(effects) != 1 or effects[0].get('class_full') != 'com.megacrit.cardcrawl.actions.utility.UseCardAction':
         raise ValueError(f'unsupported continuation after {name} selection')
-    finish = effects[0]
+    return finish_card(comparator, view, effects[0], name)
+
+
+def finish_card(comparator, view, finish, name):
+    live, combat = view['live_run'], view['game']['combat_state']
     card = finish.get('targetCard', {})
     if card.get('id') != name or card.get('uuid') != combat.get('card_in_play', {}).get('uuid'):
         raise ValueError(f'{name} selection needs the resolving card export; restart with the updated mod')
@@ -89,7 +93,7 @@ def queued_power(comparator, view, action):
     # Startup relic powers have explicit equivalents. Refuse unknown powers;
     # mapping their visible amount alone would omit callbacks and artifact.
     player = {'Buffer', 'Intangible', 'Strength', 'Dexterity', 'Artifact', 'LoseStrength', 'Weak', 'Vulnerable', 'Frail', 'No Draw',
-              'Pen Nib'}
+              'Pen Nib', 'Mantra'}
     monster = {'Strength', 'Weak', 'Vulnerable', 'Poison', 'Artifact'}
     identifier = {'Weakened':'Weak', 'IntangiblePlayer':'Intangible'}.get(power.get('ID'), power.get('ID'))
     if identifier not in (player if owner == 'player' else monster):
@@ -144,12 +148,62 @@ def mid_turn_selection(comparator, view):
                 queue=[resolving_card(comparator, view, card['id'])])
 
 
+def scry_selection(comparator, view):
+    """A ScryAction grid that is already open, at turn start (Foresight, Melange) or behind a card.
+
+    The grid lists the top cards of the draw pile, the top card first; the draw pile export ends with its top.
+    """
+    game = view['game']
+    screen, combat = game['screen_state'], game['combat_state']
+    if (screen.get('selected_cards') or screen.get('confirm_up') or not screen.get('any_number')
+            or any(screen.get(k) for k in ('for_upgrade', 'for_transform', 'for_purge'))):
+        raise ValueError('Scry requires an untouched any-number draw pile picker')
+    shown = [c['uuid'] for c in screen['cards']]
+    top = [c['uuid'] for c in reversed(combat['draw_pile'])][:len(shown)]
+    if not shown or shown != top or len(shown) != min(screen['num_cards'], len(combat['draw_pile'])):
+        raise ValueError('Scry picker differs from the top of the draw pile')
+    return dict(task='SCRY', pick_count=len(shown), queue=queued_effects(comparator, view),
+                cards=[comparator.sts.CardId(comparator.bridge.card_snapshot(c)['id']) for c in screen['cards']])
+
+
+# ChooseOneAction options: Stance Potion offers Wrath and Calm, Wish its three result cards (all upgraded or none).
+CHOOSE_ONE_WISH = ['BecomeAlmighty', 'FameAndFortune', 'LiveForever']
+
+
+def choose_one_selection(comparator, view):
+    game = view['game']
+    options = game['screen_state'].get('cards', [])
+    ids = [c.get('id') for c in options]
+    queue = queued_effects(comparator, view)
+    in_play = game['combat_state'].get('card_in_play')
+    if ids == ['Wrath', 'Calm']:
+        kind = 0
+        if in_play or any(a['kind'] == 'finish_card' for a in queue):
+            raise ValueError('Stance Potion choice is expected without a resolving card')
+    elif ids == CHOOSE_ONE_WISH:
+        upgraded = {bool(c.get('upgrades')) for c in options}
+        if len(upgraded) != 1:
+            raise ValueError('Wish options differ in upgrade level')
+        kind = 2 if upgraded.pop() else 1
+        if not isinstance(in_play, dict) or in_play.get('id') != 'Wish' or [a['kind'] for a in queue].count('finish_card') != 1:
+            raise ValueError('Wish choice needs the resolving Wish card export')
+        if bool(in_play.get('upgrades')) != (kind == 2):
+            raise ValueError('Wish options differ from the Wish being played')
+    else:
+        raise ValueError('unsupported choose-one options: ' + repr(ids))
+    return dict(task='CHOOSE_ONE', kind=kind, queue=queue)
+
+
 def start_selection(comparator, view):
     g, r = view['game'], view['live_run']
     screen = g['screen_type']
     current = r.get('current_action', {}).get('class')
     if screen == 'GRID' and current == 'DiscardPileToTopOfDeckAction':
         return headbutt_selection(comparator, view)
+    if screen == 'GRID' and current == 'ScryAction':
+        return scry_selection(comparator, view)
+    if screen == 'CARD_REWARD' and current == 'ChooseOneAction':
+        return choose_one_selection(comparator, view)
     card = g['combat_state'].get('card_in_play')
     # Hologram, Recycle and Seek open their picker on any turn, turn 1 included.
     if g['combat_state']['turn'] != 1 or (isinstance(card, dict) and card.get('id') in MID_TURN_TASKS):
@@ -168,6 +222,12 @@ def start_selection(comparator, view):
         spec = dict(task='GAMBLING_CHIP')
     else:
         raise ValueError('unsupported pending original selection')
+    spec['queue'] = queued_effects(comparator, view)
+    return spec
+
+
+def queued_effects(comparator, view):
+    """The actions still queued behind an open picker, as the native importer's queue entries."""
     queue = []
     for a in queued_actions(view):
         kind, amount = a['class'], a.get('amount', 0)
@@ -198,6 +258,12 @@ def start_selection(comparator, view):
             c = a['cardToMake']
             queue.append(dict(kind='make_draw', card=comparator.sts.CardId(comparator.bridge.card_snapshot(c)['id']),
                               amount=amount, shuffle=a['randomSpot']))
+        elif a.get('class_full') == 'com.megacrit.cardcrawl.actions.utility.UseCardAction':
+            # The card that opened the picker (Wish, a scry card) is still waiting to reach its pile.
+            card = view['game']['combat_state'].get('card_in_play')
+            if not isinstance(card, dict):
+                raise ValueError('queued UseCardAction without the card in play export')
+            queue.append(finish_card(comparator, view, a, card['id']))
         elif kind == 'DamageAllEnemiesAction':
             values = a['damage']
             if not values or len(set(values)) != 1 or a['damageType'] != 'THORNS':
@@ -205,5 +271,4 @@ def start_selection(comparator, view):
             queue.append(dict(kind='damage_all', amount=values[0]))
         else:
             raise ValueError('unmapped original queued action: ' + kind)
-    spec['queue'] = queue
-    return spec
+    return queue

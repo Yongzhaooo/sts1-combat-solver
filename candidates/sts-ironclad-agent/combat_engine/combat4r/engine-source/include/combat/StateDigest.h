@@ -291,7 +291,8 @@ namespace sts::digest {
         // and Discovery fill cards (every other task leaves stale or uninitialised stack bytes there).
         if (selecting) {
             LEAF(cardSelectTask);
-            if (x.cardSelectTask == CardSelectTask::CODEX || x.cardSelectTask == CardSelectTask::DISCOVERY)
+            if (x.cardSelectTask == CardSelectTask::CODEX || x.cardSelectTask == CardSelectTask::DISCOVERY ||
+                x.cardSelectTask == CardSelectTask::CHOOSE_ONE)
                 for (int i = 0; i < 3; ++i) { auto s = v.in("cards", i); v.leaf("v", x.cards[i]); }
         }
         LEAF(canPickZero); LEAF(canPickAnyNumber); LEAF(pickCount); LEAF(data0); LEAF(discoveryZeroCost);

@@ -282,6 +282,8 @@ namespace {
                 if (status == PlayerStatus::PANACHE) bc.player.panacheCounter = power.contains("counter") ? py::cast<int>(power["counter"]) : 5;
                 if (status == PlayerStatus::COMBUST) bc.player.combustHpLoss = power.contains("misc") ? py::cast<int>(power["misc"]) : 1;
                 if (status == PlayerStatus::ECHO_FORM && power.contains("misc")) bc.player.echoFormCardsDoubled = py::cast<int>(power["misc"]);
+                // DevaPower.energyGainAmount is private and not exported yet; a power without it is read as a fresh one.
+                if (status == PlayerStatus::DEVA) bc.player.devaFormEnergyPerTurn = power.contains("misc") ? py::cast<int>(power["misc"]) : amount;
                 if (status == PlayerStatus::THE_BOMB) {
                     if (!power.contains("bomb_turns")) throw std::invalid_argument("Bomb snapshot requires remaining turns");
                     const int turns = py::cast<int>(power["bomb_turns"]);
@@ -1680,6 +1682,7 @@ PYBIND11_MODULE(slaythespire, m) {
             return card;
         })
         .def_readonly("combust_hp_loss", &Player::combustHpLoss)
+        .def_readonly("deva_form_energy_per_turn", &Player::devaFormEnergyPerTurn)
         .def_property_readonly("character", [](const Player &p) {
             return std::string(characterClassEnumNames[static_cast<int>(p.cc)]);
         })

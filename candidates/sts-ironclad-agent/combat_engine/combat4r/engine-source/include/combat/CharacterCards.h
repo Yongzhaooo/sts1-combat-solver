@@ -1,6 +1,8 @@
 #ifndef STS_COMBAT_CHARACTER_CARDS_H
 #define STS_COMBAT_CHARACTER_CARDS_H
 
+#include "constants/Cards.h"
+
 namespace sts {
 
     struct BattleContext;
@@ -12,6 +14,14 @@ namespace sts {
     bool useSilentCard(BattleContext &bc);
     bool useDefectCard(BattleContext &bc);
     bool useWatcherCard(BattleContext &bc);
+
+    // Watcher hooks a card author extends with a case. Both walk the discard pile in order.
+    // AbstractCard.triggerExhaustedCardsOnStanceChange, run after every real stance change (Flurry of Blows).
+    void watcherOnStanceChanged(BattleContext &bc);
+    // AbstractCard.triggerOnScry, run when a scry that had cards to show resolves (Weave).
+    void watcherOnScryResolved(BattleContext &bc);
+    // onChoseThisOption of the Wish result cards (Become Almighty, Fame and Fortune, Live Forever).
+    void watcherChooseWishOption(BattleContext &bc, CardId id, bool upgraded);
 
     // Reached from the default branch of useAttackCard, useSkillCard and usePowerCard.
     bool useCharacterCard(BattleContext &bc);

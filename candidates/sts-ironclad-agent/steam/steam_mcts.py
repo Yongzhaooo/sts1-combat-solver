@@ -67,6 +67,9 @@ PLAYER_POWER_ALIASES = {
     "EstablishmentPower": "ESTABLISHMENT",
     "WireheadingPower": "FORESIGHT",
     "LikeWaterPower": "LIKE_WATER",
+    "Controlled": "MENTAL_FORTRESS",
+    "Adaptation": "RUSHDOWN",
+    "CannotChangeStancePower": "CANNOT_CHANGE_STANCE",
     "OmegaPower": "OMEGA",
     "WaveOfTheHandPower": "WAVE_OF_THE_HAND",
     "EnergizedBlue": "ENERGIZED",
@@ -394,6 +397,12 @@ CHARACTER_FIELDS = (
      "snapshot": "player.hovering_kite_triggered", "compare": ("/player/hovering_kite_triggered",),
      "snap": lambda s: s["player"].get("hovering_kite_triggered", False),
      "read": lambda p: p.hovering_kite_triggered},
+    # Deva Form's energy for the next turn: a private field, exported as the power's misc, read by the importer
+    # like the power amount when absent.
+    {"name": "deva_form_energy", "characters": ("WATCHER",), "export": "combat_state.player.powers[id=DevaForm].misc",
+     "snapshot": "player.powers", "compare": ("/player/deva_energy",),
+     "snap": lambda s: next(x.get("misc", x["amount"]) for x in s["player"]["powers"] if x["id"] == int(sts.PlayerStatus.DEVA)),
+     "read": lambda p: p.deva_form_energy_per_turn},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
