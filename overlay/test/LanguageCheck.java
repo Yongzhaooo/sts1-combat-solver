@@ -12,6 +12,7 @@ public class LanguageCheck {
         require(I18n.t("执行中").equals("Executing"), "the lead while a step runs");
         // The character list joins two names; each half and the separator need their own row.
         require(I18n.t("机器人").equals("Defect"), "Defect name");
+        require(I18n.t("静默猎手").equals("Silent"), "Silent name");
         require(I18n.t("、").equals(", "), "Character name separator");
         require(I18n.t("还没有红钥匙！这是最后一个火堆，请选择「回忆」。").contains("Recall"), "Key warning");
         require(I18n.backend("等效 unknown: 不用药 / 消耗小精灵").equals("等效 unknown: No potions / Uses Fairy"), "Backend display fragments");
