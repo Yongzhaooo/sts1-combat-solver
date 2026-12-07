@@ -41,6 +41,15 @@ int main() try {
         }
     }
     {
+        // A played Eviscerate keeps its discounted cost in the discard pile until the end of the turn.
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.monsters.arr[0].curHp = bc.monsters.arr[0].maxHp = 3000;
+        bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        bc.cards.hand[0].setCostForTurn(0);
+        search::Action(search::ActionType::CARD, 0, 0).execute(bc);
+        check(bc.cards.discardPile.size() == 1 && bc.cards.discardPile[0].costForTurn == 0, "played Eviscerate keeps its cost in the discard pile");
+    }
+    {
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
         bc.player.cardsDiscardedThisTurn = 1;
         Actions::MakeTempCardInHand(CardId::EVISCERATE, false, 1).actFunc(bc);
