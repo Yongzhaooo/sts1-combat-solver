@@ -48,8 +48,12 @@ int run() {
     {   // Damaru.atTurnStart: one Mantra at every turn start through MantraPower, including the first turn.
         WatcherBattle damaru({R::DAMARU}, true);
         check(damaru.battle.player.getStatus<PS::MANTRA>() == 1, "Damaru gives a Mantra on turn 1");
+        // Battle start gives the first one and applyStartOfTurnRelics only runs from the second turn on, so
+        // neither the Mantra nor the Mantra-gained count (Brilliance) is paid twice on turn 1.
+        check(damaru.battle.player.mantraGainedThisCombat == 1, "and counts it once");
         endTurn(damaru);
         check(damaru.battle.player.getStatus<PS::MANTRA>() == 2, "and another each turn");
+        check(damaru.battle.player.mantraGainedThisCombat == 2, "each counted once");
 
         WatcherBattle ten({R::DAMARU}, true);
         ten.battle.player.buff<PS::MANTRA>(8);   // 9 with the first turn's
