@@ -124,8 +124,11 @@ int run() {
             item.freeToPlay = true;
             b.battle.addToBotCard(item);
             play(b, CardId::VAULT, up);
-            check(b.battle.cards.discardPile.size() >= 1 && b.battle.cards.discardPile[0].getId() == CardId::VAULT,
-                  "Vault is filed before the queued autoplay card");
+            int vaults = 0;   // the new turn reshuffled the discard pile into the draw pile
+            for (const auto &x : b.battle.cards.drawPile) vaults += x.getId() == CardId::VAULT;
+            for (const auto &x : b.battle.cards.discardPile) vaults += x.getId() == CardId::VAULT;
+            check(vaults == 1 && b.battle.cards.drawPile.size() + b.battle.cards.discardPile.size() + b.battle.cards.cardsInHand == 1,
+                  "Vault is filed, and the queued Power is not filed in its place");
         }
         {   // Vault: the extra turn is a turn the monsters sit out, so their own turn counters (Collector's turnsTaken, Hexaghost's)
             // stay where they were (found by the Watcher acceptance: the engine called the Collector's mega debuff a turn early).
