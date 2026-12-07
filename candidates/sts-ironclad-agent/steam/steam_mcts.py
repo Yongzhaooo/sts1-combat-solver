@@ -520,6 +520,9 @@ def power_snapshot(power, owner):
         power_id = helper(identifier)
     amount = power.get("amount")
     signed_amount = identifier in {"Strength", "Dexterity", "Focus", "STRENGTH", "DEXTERITY", "FOCUS"}
+    if identifier == "WRAITH_FORM" and amount:
+        # Java stacks Wraith Form v2 as -1 per play; the engine counts the plays (the Dexterity lost per turn).
+        amount = abs(amount)
     result = {"id": power_id,
             "amount": int(amount if amount is not None and (amount >= 0 or signed_amount) else 1),
             "just_applied": bool(power.get("just_applied", False))}

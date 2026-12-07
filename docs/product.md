@@ -16,7 +16,7 @@ Players of *Slay the Spire 1* install one local Mod and get bounded combat plann
 - In a run with a character that is not yet supported, the panel says the combat engine does not support that character yet. No search starts and nothing crashes.
 - In a supported character's combat, a card, relic, power or potion the simulator does not implement is reported as a limitation, naming the item, before search starts. The simulator never reaches an unimplemented branch mid-search.
 - Ironclad behavior does not regress. Every existing Ironclad check and fixture keeps passing on each change.
-- Ironclad and Defect combat are supported (Defect since v0.9.8); Watcher is in development by an outside contributor, then Silent.
+- Ironclad, Defect, Silent and Watcher combat are supported (Defect since v0.9.8; Silent and Watcher once their release is cut). Outside-combat autopilot stays Ironclad-only.
 - Combat support and full autopilot are separate claims. A new character gets Standby and Combat auto first; AI autopilot stays Ironclad only until that character has its own outside-combat model and rules, and the mode switch says so.
 - Before a character's Combat auto opens, the automatic choice prices that character's own bottles; it does not fall back to treating them as ordinary bottles (proposed). Today the keep costs list Ironclad and shared bottles only, so Defect's Focus, Capacity and Essence of Darkness bottles count as ordinary.
 

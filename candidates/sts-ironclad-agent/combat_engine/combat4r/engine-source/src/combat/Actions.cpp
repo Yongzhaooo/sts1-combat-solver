@@ -409,6 +409,9 @@ Action Actions::MakeTempCardInHand(CardInstance card, int amount) {
                 // ShowCardAndAddToHandEffect adds the card, then runs
                 // onCardDrawOrDiscard, so Corruption makes a generated skill
                 // permanently free before its setCostForTurn(-9).
+                // Truth (Silent acceptance A0 n=8): a generated Eviscerate enters the hand at its cost minus the
+                // cards discarded this turn, as a Discovered one does.
+                if (c.getId() == CardId::EVISCERATE) c.setCostForTurn(c.cost - bc.player.cardsDiscardedThisTurn);
                 bc.cards.moveToHand(c);
                 bc.onCardDrawOrDiscard();
             }

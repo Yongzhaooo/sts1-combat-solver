@@ -117,9 +117,9 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
     // Out-of-combat foresight works for every class.
     static final EnumSet<AbstractPlayer.PlayerClass> SUPPORTED =
             EnumSet.of(AbstractPlayer.PlayerClass.IRONCLAD, AbstractPlayer.PlayerClass.DEFECT,
-                    AbstractPlayer.PlayerClass.WATCHER);
+                    AbstractPlayer.PlayerClass.THE_SILENT, AbstractPlayer.PlayerClass.WATCHER);
     static String supportedNames() { return I18n.t("战士") + I18n.t("、") + I18n.t("机器人")
-            + I18n.t("、") + I18n.t("观者"); }
+            + I18n.t("、") + I18n.t("静默猎手") + I18n.t("、") + I18n.t("观者"); }
 
     static boolean supported() {
         return AbstractDungeon.player != null && SUPPORTED.contains(AbstractDungeon.player.chosenClass);

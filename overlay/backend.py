@@ -40,7 +40,7 @@ REPO = ROOT / 'candidates/sts-ironclad-agent'
 sys.path.insert(0, str(REPO))
 # Classes the combat engine imports exactly. Adding one also needs its card/relic
 # coverage in the engine and the same entry in SolverMod.SUPPORTED.
-SUPPORTED_CLASSES = {'IRONCLAD': '战士', 'DEFECT': '机器人', 'WATCHER': '观者'}
+SUPPORTED_CLASSES = {'IRONCLAD': '战士', 'DEFECT': '机器人', 'THE_SILENT': '静默猎手', 'WATCHER': '观者'}
 COVERAGE_MANIFEST = Path(__file__).with_name('coverage_manifest.json')
 # A Heart win longer than this many actions is searched again at the deep budget, past the loop macro shortcut, and the
 # shorter win is kept: any Heart win ends the run, and hundreds of plays are a poor watch (user, 2026-10-24).
@@ -794,7 +794,7 @@ class Advisor:
             raise ValueError('没有可继续执行的路线')
         if action is None:
             if s.pending_multi is not None:
-                if view['game']['screen_type'] != 'NONE':
+                if s.multi_picker_open(view):
                     return
                 if s.pending_multi['remaining']:
                     raise ValueError('战斗选牌提前关闭')

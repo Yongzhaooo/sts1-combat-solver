@@ -91,7 +91,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ### 2.1 开关：三处列表加一致性检查
 
-- 战斗支持：`overlay/backend.py` 的 `SUPPORTED_CLASSES` 与 `SolverMod.java` 的 `SUPPORTED`，现为战士和机器人。`tools/check_character_registry.py`（CI 运行）断言两者相等。面板文案 `SolverMod.supportedNames()` 是手写的，不在检查里，开开关时一并改。
+- 战斗支持：`overlay/backend.py` 的 `SUPPORTED_CLASSES` 与 `SolverMod.java` 的 `SUPPORTED`，现为战士、机器人、静默猎手和观者（局外 `OutsidePacket` 仍只支持战士）。`tools/check_character_registry.py`（CI 运行）断言两者相等。面板文案 `SolverMod.supportedNames()` 是手写的，不在检查里，开开关时一并改。
 - 局外全自动：`OutsidePacket.java` 的 `build` 与 `plannedRoute` 只接受战士，机器人走战斗全自动。检查只要求它是战斗支持的子集。局外网络、路线偏好和删牌顺序按战士数据训练和书写（`Distill2.java` 的别名表、`OutsidePacket.java` 的 Strike/Defend/Bash 删牌顺序），新职业没有现成模型，所以战斗支持和局外全自动分开开放。
 
 ### 2.2 状态捕获、导入与核对

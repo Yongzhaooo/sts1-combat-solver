@@ -790,6 +790,23 @@ void BattleContext::executeActions() {
             continue;
         }
 
+        // Poison at the start of the monsters' turn can end the fight with Darklings left half dead. Java queues
+        // those monsters after the tick; the battle-end clear of the action queue lands after the first queued
+        // monster's turn actions were added and before the next one's, so only the later half-dead Darklings
+        // play out: a waiting reincarnation REVIVEs, and every one ends its turn with RollMove (an aiRng draw).
+        // Truth, Silent acceptance A0 n=3 and n=1: exactly one draw, from the last of two half-dead Darklings.
+        if (outcome == Outcome::PLAYER_VICTORY && turnHasEnded && monsterTurnIdx == 0) {
+            bool first = true;
+            for (int i = 0; i < monsters.monsterCount; ++i) {
+                auto &m = monsters.arr[i];
+                if (m.id != MonsterId::DARKLING || !m.isHalfDead()) continue;
+                if (first) { first = false; continue; }
+                if (m.moveHistory[0] == MonsterMoveId::DARKLING_REINCARNATE) m.halfDead = false;
+                m.rollMove(*this);
+            }
+            monsterTurnIdx = monsters.monsterCount;
+        }
+
         // Java keeps playing the card queue after the kill; only the end-turn card Time Warp queued on the killing card is modelled.
         if (outcome != Outcome::UNDECIDED && !(endTurnAfterVictory && outcome == Outcome::PLAYER_VICTORY && !cardQueue.isEmpty())) {
             break;
@@ -2216,6 +2233,9 @@ void BattleContext::onAfterUseCard() {
 
         } else {
             cards.moveToDiscardPile(c);
+            // Truth (Silent acceptance A0 n=8): a played Eviscerate sits in the discard pile at its cost minus this
+            // turn's discards, not at its printed cost (the other cards reset to theirs).
+            if (c.getId() == CardId::EVISCERATE) cards.discardPile.back().setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
             onCardDrawOrDiscard(); // Java CardGroup.moveToDiscardPile, after moving the used card
         }
     }
@@ -2963,7 +2983,8 @@ int BattleContext::calculateCardDamage(const CardInstance &card, int targetIdx, 
         damage += 3;
     }
 
-    if (player.hasRelic<R::WRIST_BLADE>() && card.costForTurn == 0) {
+    // Java WristBlade.atDamageModify: costForTurn 0, or freeToPlayOnce on a non-X card.
+    if (player.hasRelic<R::WRIST_BLADE>() && (card.costForTurn == 0 || (card.freeToPlayOnce && card.cost != -1))) {
         damage += 4;
     }
 
@@ -3390,6 +3411,9 @@ void BattleContext::chooseDiscoveryCard(CardId id) {
     // effects do the same. Both go to the hand or the discard pile, so the upgrade comes first either way.
     if (player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
     if (cardSelectInfo.discoveryZeroCost) c.setCostForTurn(0);
+    // Truth (Silent acceptance A0 n=7, Attack Potion): a Discovered Eviscerate ends the turn at its cost minus the
+    // cards discarded this turn, not at 0 -- Eviscerate.triggerWhenDrawn's setCostForTurn runs after Discovery's.
+    if (c.getId() == CardId::EVISCERATE) c.setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
 
     for (int i = 0; i < discoveryAmount; ++i) {
         if (cards.cardsInHand + 1 <= CardManager::MAX_HAND_SIZE) {
