@@ -2401,7 +2401,10 @@ void BattleContext::afterMonsterTurns() {
         return;
     }
 
-    addToBot(Actions::DrawCards(player.cardDrawPerTurn)); // in this action, an effect queue item is added to rechard energy lol
+    // DrawCardAction's constructor (endTurnDraw) builds the PlayerTurnEffect, whose constructor recharges the energy and
+    // runs the onEnergyRecharge powers (Collect's Miracle) before the draw is queued, so what they queue comes first.
+    player.rechargeEnergy(*this);
+    addToBot(Actions::DrawCards(player.cardDrawPerTurn));
 
     if (player.hasStatus<PS::DRAW_REDUCTION>()) {
         if (player.wasJustApplied<PS::DRAW_REDUCTION>()) {
@@ -2420,8 +2423,6 @@ void BattleContext::afterMonsterTurns() {
     player.attacksPlayedThisTurn = 0;
     player.skillsPlayedThisTurn = 0;
     player.cardsDiscardedThisTurn = 0;
-
-    player.rechargeEnergy(*this); // this is called by the PlayerTurnEffect in game, I think it can be done here
 }
 
 void BattleContext::obtainPotion(Potion p) {

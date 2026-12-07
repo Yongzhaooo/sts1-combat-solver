@@ -114,6 +114,16 @@ int run() {
             check(b.battle.player.getStatus<PS::COLLECT>() == (up ? 2 : 1) && inHand(b, CardId::MIRACLE) == 2,
                   "the unused Miracle is retained and a second one arrives");
         }
+        {   // The recharge runs while DrawCardAction is built, so the Miracle reaches the hand before the drawn cards
+            // (found by the Watcher acceptance: truth had it ahead of the draw, the engine behind it).
+            WatcherBattle b;
+            b.battle.player.energy = 3;
+            play(b, CardId::COLLECT, up);
+            fillDraw(b, 8);
+            endTurn(b);
+            check(b.battle.cards.cardsInHand > 1 && b.battle.cards.hand[0].getId() == CardId::MIRACLE &&
+                  b.battle.cards.hand[0].isUpgraded(), "the Collect Miracle comes before the drawn cards");
+        }
         {   // Collect with no energy: X = 0 does nothing for the base card, and 1 for the upgraded one.
             WatcherBattle b;
             b.battle.player.energy = 0;
