@@ -10,13 +10,16 @@ static void check(bool value, const char *why) {
     if (!value) throw std::runtime_error(why);
 }
 
-// Two things must hold at the per-character dispatch. A card a character has not implemented yet
-// must be declined and reported by the shared switch, never skipped silently. A card that is
-// implemented must run without that report. The Defect list is implemented in full now, so its
-// entries moved to the second group, keeping attack, skill and power covered for both groups.
-int main() {
+// Two things must hold at the per-character dispatch. A card the engine sources do not implement must be
+// declined and reported by the shared switch, never skipped silently. A card that is implemented must run
+// without that report. All four characters are implemented in full, so the first group holds Piercing
+// Wail, which only overlay/build_native.py injects into the shared switch (the manifest counts it
+// as implemented); this unit-test build has no injection, so it still reaches the report. No attack or
+// power is left in that state, so those types are covered by the second group only.
+static void run() {
     struct Case { CharacterClass cc; CardId card; };
     const Case unimplemented[] = {
+        {CharacterClass::SILENT, CardId::PIERCING_WAIL},    // skill, injected by build_native.py
     };
     const Case implemented[] = {
         {CharacterClass::SILENT, CardId::PREPARED},         // skill, draws then opens a discard screen
@@ -25,6 +28,9 @@ int main() {
         {CharacterClass::DEFECT, CardId::BALL_LIGHTNING},   // attack
         {CharacterClass::DEFECT, CardId::ZAP},              // skill
         {CharacterClass::DEFECT, CardId::DEFRAGMENT},       // power
+        {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
+        {CharacterClass::WATCHER, CardId::SANCTITY},        // skill
+        {CharacterClass::WATCHER, CardId::DEVA_FORM},       // power
     };
     for (const auto &c : unimplemented) {
         GameContext game(c.cc, 123, 20);
@@ -62,6 +68,14 @@ int main() {
         }
         check(!reported, "an implemented card was reported as unimplemented");
     }
-    std::cout << "unimplemented cards of 2 characters and 3 card types are still reported;"
-                 " implemented Defect cards run\n";
+    std::cout << "cards the engine does not implement are still reported; implemented Silent, Defect and Watcher cards run\n";
+}
+
+int main() {
+    try {
+        run();
+    } catch (const std::exception &error) {
+        std::cerr << "character_dispatch: " << error.what() << '\n';
+        return 1;
+    }
 }
