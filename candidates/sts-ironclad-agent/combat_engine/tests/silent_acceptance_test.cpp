@@ -45,9 +45,16 @@ int main() try {
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
         bc.monsters.arr[0].curHp = bc.monsters.arr[0].maxHp = 3000;
         bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        bc.player.cardsDiscardedThisTurn = 4;
         bc.cards.hand[0].setCostForTurn(0);
         search::Action(search::ActionType::CARD, 0, 0).execute(bc);
-        check(bc.cards.discardPile.size() == 1 && bc.cards.discardPile[0].costForTurn == 0, "played Eviscerate keeps its cost in the discard pile");
+        check(bc.cards.discardPile.size() == 1 && bc.cards.discardPile[0].costForTurn == 0, "played Eviscerate sits at cost minus discards in the discard pile");
+        BattleContext other = freshBattle(MonsterEncounter::CULTIST);
+        other.monsters.arr[0].curHp = other.monsters.arr[0].maxHp = 3000;
+        other.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        other.cards.hand[0].setCostForTurn(0);
+        search::Action(search::ActionType::CARD, 0, 0).execute(other);
+        check(other.cards.discardPile[0].costForTurn == 1, "any other played card resets to its cost");
     }
     {
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);

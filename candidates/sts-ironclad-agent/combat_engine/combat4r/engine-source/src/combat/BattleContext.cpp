@@ -2225,10 +2225,9 @@ void BattleContext::onAfterUseCard() {
 
         } else {
             cards.moveToDiscardPile(c);
-            // The used card's Soul has not landed when the state is read (truth, Silent acceptance A0 n=8: a
-            // played Eviscerate sits in the discard pile at cost 0 until the end of the turn), so it keeps its
-            // costForTurn there.
-            cards.discardPile.back().costForTurn = c.costForTurn;
+            // Truth (Silent acceptance A0 n=8): a played Eviscerate sits in the discard pile at its cost minus this
+            // turn's discards, not at its printed cost (the other cards reset to theirs).
+            if (c.getId() == CardId::EVISCERATE) cards.discardPile.back().setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
             onCardDrawOrDiscard(); // Java CardGroup.moveToDiscardPile, after moving the used card
         }
     }
