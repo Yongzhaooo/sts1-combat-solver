@@ -192,7 +192,8 @@ base = recorded_view()
 # can detect a mismatch when only the simulator has the probe value.
 base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_channeled_this_combat=0,
                                    powers_played_this_combat=0, last_card_type_played='NONE',
-                                   previous_card_type_played='NONE', mantra_gained_this_combat=0)
+                                   previous_card_type_played='NONE', mantra_gained_this_combat=0,
+                                   master_deck_upgradable_count=0)
 # Same for the Watcher state, the way the Mod now exports it: explicit defaults, nothing retained.
 base['game']['combat_state']['player'].update(stance='Neutral', mantra=0)
 for pile in ('hand', 'draw_pile', 'discard_pile', 'exhaust_pile'):
