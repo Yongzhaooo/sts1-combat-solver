@@ -1799,6 +1799,9 @@ Action Actions::LessonLearnedAction(int idx, int damage) {
         const int upgradable = bc.player.masterDeckUpgradable;
         if (killed && upgradable != 0) {
             bc.miscRng.random(upgradable < 0 ? 0 : upgradable - 1);
+            // The chosen card is upgraded and can no longer be. shortcut: a Searing Blow stays upgradable, so a deck holding one
+            // reads one low after its pick; the next decision re-imports the real count.
+            if (upgradable > 0) bc.player.masterDeckUpgradable = static_cast<std::int16_t>(upgradable - 1);
         }
         bc.checkCombat();
     }};

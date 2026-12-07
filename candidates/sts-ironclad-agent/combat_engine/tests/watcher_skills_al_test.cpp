@@ -127,6 +127,8 @@ int run() {
                     play(b, CardId::LESSON_LEARNED, up);
                     const int expected = kills && upgradable != 0 ? 1 : 0;
                     check(b.battle.miscRng.counter - before == expected, "Lesson Learned advances miscRng once per upgradable kill");
+                    check(b.battle.player.masterDeckUpgradable == (expected && upgradable > 0 ? upgradable - 1 : upgradable),
+                          "the picked master-deck card is no longer upgradable");
                 }
             }
         }
