@@ -3378,6 +3378,9 @@ void BattleContext::chooseDiscoveryCard(CardId id) {
             generateDiscoveryCards(cardRandomRng, player.cc, cardSelectInfo.discoveryType);
     }
     CardInstance c = createGeneratedCard(id);
+    // MasterRealityPower: DiscoveryAction upgrades the pick itself; Foreign Influence's ShowCardAndAddToHand / ToDiscard
+    // effects do the same. Both go to the hand or the discard pile, so the upgrade comes first either way.
+    if (player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
     if (cardSelectInfo.discoveryZeroCost) c.setCostForTurn(0);
 
     for (int i = 0; i < discoveryAmount; ++i) {

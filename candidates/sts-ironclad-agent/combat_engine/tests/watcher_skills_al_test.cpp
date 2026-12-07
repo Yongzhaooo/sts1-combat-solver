@@ -295,6 +295,14 @@ int run() {
                 check(!lesson, "Lesson Learned is never offered");
             }
 
+            {   // Master Reality upgrades the picked card, in hand or in the discard pile (found by the Watcher acceptance)
+                WatcherBattle m;
+                m.battle.player.buff<PS::MASTER_REALITY>(1);
+                play(m, CardId::FOREIGN_INFLUENCE, up);
+                search::Action(search::ActionType::SINGLE_CARD_SELECT, 0).execute(m.battle);
+                check(m.battle.cards.cardsInHand == 1 && m.battle.cards.hand[0].isUpgraded(), "Master Reality upgrades the pick");
+            }
+
             WatcherBattle full;   // a hand that is full when the pick resolves sends the card to the discard pile
             for (int i = 0; i < 8; ++i) full.battle.cards.createTempCardInHand(CardInstance(CardId::DEFEND_PURPLE));
             play(full, CardId::FOREIGN_INFLUENCE, up);
