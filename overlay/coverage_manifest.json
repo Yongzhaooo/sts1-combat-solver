@@ -60,15 +60,13 @@
       },
       "class_relic_tests": {
         "total": 11,
-        "implemented": 4,
+        "implemented": 6,
         "missing": [
           "NINJA_SCROLL",
           "PAPER_KRANE",
           "RING_OF_THE_SERPENT",
           "RING_OF_THE_SNAKE",
-          "THE_SPECIMEN",
-          "TWISTED_FUNNEL",
-          "WRIST_BLADE"
+          "TWISTED_FUNNEL"
         ]
       }
     },
