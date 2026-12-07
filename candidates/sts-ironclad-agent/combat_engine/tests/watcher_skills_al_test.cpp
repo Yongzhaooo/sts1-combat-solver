@@ -248,7 +248,8 @@ int run() {
             const auto &options = b.battle.cardSelectInfo.cards;
             for (int i = 0; i < 3; ++i) {
                 check(getCardType(options[i]) == CardType::ATTACK, "every option is an attack");
-                check(options[i] != CardId::FEED && options[i] != CardId::REAPER, "healing attacks are left out");
+                check(options[i] != CardId::FEED && options[i] != CardId::REAPER && options[i] != CardId::LESSON_LEARNED,
+                      "healing attacks are left out");
                 for (int j = i + 1; j < 3; ++j) check(options[i] != options[j], "the options are distinct");
             }
             const int used = b.battle.cardRandomRng.counter - before;
@@ -285,6 +286,13 @@ int run() {
                 check(differs, "a different cardRng gives other options");
                 offered(1234, false, none);
                 check(none == 0, "an unknown cardRng is left alone");
+                // Java's pool leaves out every HEALING-tagged attack; Lesson Learned is the rare one the pool once kept
+                // (found by the Watcher acceptance: truth offered Fiend Fire where the engine offered Unload).
+                bool lesson = false;
+                for (std::uint64_t seed = 1; seed <= 300; ++seed) {
+                    for (const CardId id : offered(seed, true, other)) lesson = lesson || id == CardId::LESSON_LEARNED;
+                }
+                check(!lesson, "Lesson Learned is never offered");
             }
 
             WatcherBattle full;   // a hand that is full when the pick resolves sends the card to the discard pile

@@ -20,7 +20,9 @@ namespace sts {
                 auto add = [&out] (const CardId *cards, int size, int slot) {
                     for (int i = 0; i < size; ++i) {
                         const CardId id = cards[i];
-                        if (getCardType(id) != CardType::ATTACK || id == CardId::FEED || id == CardId::REAPER) continue;
+                        // CardLibrary.getAnyColorCard leaves out every card tagged HEALING: the attacks are Feed, Reaper, Lesson Learned.
+                        if (getCardType(id) != CardType::ATTACK || id == CardId::FEED || id == CardId::REAPER ||
+                            id == CardId::LESSON_LEARNED) continue;
                         out[slot].push_back(id);
                     }
                 };
