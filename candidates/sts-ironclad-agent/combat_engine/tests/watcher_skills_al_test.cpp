@@ -124,11 +124,9 @@ int run() {
             item.freeToPlay = true;
             b.battle.addToBotCard(item);
             play(b, CardId::VAULT, up);
-            int vaults = 0;   // the new turn reshuffled the discard pile into the draw pile and drew it
-            for (int i = 0; i < b.battle.cards.cardsInHand; ++i) vaults += b.battle.cards.hand[i].getId() == CardId::VAULT;
-            for (const auto &x : b.battle.cards.drawPile) vaults += x.getId() == CardId::VAULT;
-            for (const auto &x : b.battle.cards.discardPile) vaults += x.getId() == CardId::VAULT;
-            check(vaults == 1, "Vault is filed once, and the queued Power is not filed in its place");   // Study's Insight is the other card
+            // Vault exhausts; the Study card was played and left no card in a pile
+            check(b.battle.cards.exhaustPile.size() == 1 && b.battle.cards.exhaustPile[0].getId() == CardId::VAULT,
+                  "Vault is exhausted, and the queued Power is not filed in its place");
         }
         {   // Vault: the extra turn is a turn the monsters sit out, so their own turn counters (Collector's turnsTaken, Hexaghost's)
             // stay where they were (found by the Watcher acceptance: the engine called the Collector's mega debuff a turn early).
