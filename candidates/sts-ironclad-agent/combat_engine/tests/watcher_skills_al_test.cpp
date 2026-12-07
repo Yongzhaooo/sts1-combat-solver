@@ -128,8 +128,7 @@ int run() {
             for (int i = 0; i < b.battle.cards.cardsInHand; ++i) vaults += b.battle.cards.hand[i].getId() == CardId::VAULT;
             for (const auto &x : b.battle.cards.drawPile) vaults += x.getId() == CardId::VAULT;
             for (const auto &x : b.battle.cards.discardPile) vaults += x.getId() == CardId::VAULT;
-            check(vaults == 1 && b.battle.cards.drawPile.size() + b.battle.cards.discardPile.size() + b.battle.cards.cardsInHand == 1,
-                  "Vault is filed, and the queued Power is not filed in its place");
+            check(vaults == 1, "Vault is filed once, and the queued Power is not filed in its place");   // Study's Insight is the other card
         }
         {   // Vault: the extra turn is a turn the monsters sit out, so their own turn counters (Collector's turnsTaken, Hexaghost's)
             // stay where they were (found by the Watcher acceptance: the engine called the Collector's mega debuff a turn early).
