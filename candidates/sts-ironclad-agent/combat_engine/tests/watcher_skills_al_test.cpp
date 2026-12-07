@@ -124,7 +124,8 @@ int run() {
             item.freeToPlay = true;
             b.battle.addToBotCard(item);
             play(b, CardId::VAULT, up);
-            int vaults = 0;   // the new turn reshuffled the discard pile into the draw pile
+            int vaults = 0;   // the new turn reshuffled the discard pile into the draw pile and drew it
+            for (int i = 0; i < b.battle.cards.cardsInHand; ++i) vaults += b.battle.cards.hand[i].getId() == CardId::VAULT;
             for (const auto &x : b.battle.cards.drawPile) vaults += x.getId() == CardId::VAULT;
             for (const auto &x : b.battle.cards.discardPile) vaults += x.getId() == CardId::VAULT;
             check(vaults == 1 && b.battle.cards.drawPile.size() + b.battle.cards.discardPile.size() + b.battle.cards.cardsInHand == 1,
