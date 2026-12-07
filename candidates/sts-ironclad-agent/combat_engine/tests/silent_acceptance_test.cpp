@@ -41,6 +41,12 @@ int main() try {
         }
     }
     {
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.player.cardsDiscardedThisTurn = 1;
+        Actions::MakeTempCardInHand(CardId::EVISCERATE, false, 1).actFunc(bc);
+        check(bc.cards.cardsInHand == 1 && bc.cards.hand[0].costForTurn == 2, "a generated Eviscerate costs its cost minus discards");
+    }
+    {
         // Poison finishes the last live Darkling at the start of the monsters' turn: the Darkling already
         // waiting to reincarnate takes its turn and rolls (one aiRng draw); the one half dead from this tick
         // does not.
