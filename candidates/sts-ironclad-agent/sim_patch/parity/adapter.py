@@ -94,6 +94,9 @@ class Comparator:
             # ModifyDamageAction lowers baseDamage by 2 per play and leaves misc at 0; the
             # engine keeps the total taken off in specialData.
             misc = (12 if raw["upgrades"] else 8) - raw["base_damage"]
+        elif name == "WINDMILL_STRIKE" and "base_damage" in raw:
+            # onRetained raises the card's own baseDamage; the engine keeps the total raise in specialData.
+            misc = raw["base_damage"] - (10 if raw["upgrades"] else 7)
         elif name == "STEAM_BARRIER":
             # SteamBarrier.java drops its own baseBlock by 1 on every play and leaves
             # misc at 0; the engine keeps that count in specialData. build_snapshot
@@ -320,6 +323,14 @@ class Comparator:
             del actual["player"]["deva_energy"]
         else:
             expected["player"]["deva_energy"] = observation.consume(f"/game/combat_state/player/powers/{deva}/misc")
+        # Card history Crush Joints, Follow Up, Sash Whip, Sanctity and Brilliance read. Compared whenever the
+        # capture has it; a Watcher capture without it never observed the simulator's value.
+        for field in ("last_card_type_played", "previous_card_type_played", "mantra_gained_this_combat"):
+            if field in combat:
+                expected["player"][field] = observation.consume("/game/combat_state/" + field)
+                actual["player"][field] = getattr(battle.player, field)
+            elif game.get("class") == "WATCHER":
+                gaps.append({"kind": "missing_observation", "path": "/game/combat_state/" + field})
         expected["turn"] = observation.consume("/game/combat_state/turn")
         if "orbs" in combat["player"]:
             # The game exports one entry per orb slot, null for an empty one; the
@@ -370,9 +381,15 @@ class Comparator:
             for index, card in enumerate(cards):
                 for field in ("id", "upgrades", "cost", "base_cost", "free_to_play_once"):
                     observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife") else ("misc",)):
+                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife", "WindmillStrike") else ("misc",)):
                     if field in card:
                         observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
+                if card["id"] == "WindmillStrike" and "base_damage" not in card:
+                    # Without the card's baseDamage the retained growth was never observed.
+                    gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/{pile}/{index}/base_damage"})
+                    expected["piles"][pile][index].pop("special_data", None)
+                    if index < len(actual["piles"][pile]):
+                        actual["piles"][pile][index].pop("special_data", None)
                 if "retain" in card:
                     expected["piles"][pile][index]["retain"] = bool(
                         observation.consume(f"/game/combat_state/{pile}/{index}/retain"))

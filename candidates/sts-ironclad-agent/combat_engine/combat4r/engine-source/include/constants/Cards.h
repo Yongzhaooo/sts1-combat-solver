@@ -911,6 +911,27 @@ namespace sts {
             case CardId::VIGILANCE:
                 return 2;
 
+            // Watcher attack costs (attack port); none of these upgrade() methods changes the cost.
+            case CardId::CONSECRATE:
+            case CardId::FLURRY_OF_BLOWS:
+            case CardId::JUST_LUCKY:
+            case CardId::WEAVE:
+                return 0;
+
+            case CardId::LESSON_LEARNED:
+            case CardId::REACH_HEAVEN:
+            case CardId::SIGNATURE_MOVE:
+            case CardId::WALLOP:
+            case CardId::WHEEL_KICK:
+            case CardId::WINDMILL_STRIKE:
+                return 2;
+
+            case CardId::RAGNAROK:
+                return 3;
+
+            case CardId::SANDS_OF_TIME:
+                return 4;
+
             case CardId::BETA:
                 return upgraded ? 1 : 2; // upgradeBaseCost(1)
 

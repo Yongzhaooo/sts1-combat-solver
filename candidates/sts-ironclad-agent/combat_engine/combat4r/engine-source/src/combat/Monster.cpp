@@ -485,6 +485,11 @@ void Monster::attacked(BattleContext &bc, int damage, DamageType type) {
     if (type == DamageType::NORMAL && hasStatus<MS::THORNS>()) {
         bc.addToTop(Actions::DamagePlayer(getStatus<MS::THORNS>()));
     }
+    // BlockReturnPower.onAttacked (Talk to the Hand): like Thorns it fires for a zero or fully blocked hit, skips
+    // THORNS and HP_LOSS, and tops a GainBlockAction onto the queue for the player.
+    if (type == DamageType::NORMAL && hasStatus<MS::BLOCK_RETURN>()) {
+        bc.addToTop(Actions::GainBlock(getStatus<MS::BLOCK_RETURN>()));
+    }
     if (damage > 0) {
         attackedUnblockedHelper(bc, damage, type);
     }

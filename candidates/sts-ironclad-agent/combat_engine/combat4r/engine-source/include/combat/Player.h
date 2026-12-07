@@ -22,6 +22,7 @@
 
 #include <constants/CharacterClasses.h>
 #include <constants/Relics.h>
+#include <constants/Cards.h>
 #include <constants/PlayerStatusEffects.h>
 #include <data_structure/fixed_list.h>
 
@@ -131,6 +132,17 @@ namespace sts {
         int16_t attacksPlayedThisTurn = 0;
         int16_t skillsPlayedThisTurn = 0;
         int powersPlayedThisCombat = 0;
+        // The types of the last two entries of GameActionManager.cardsPlayedThisCombat, which lasts the whole
+        // combat. A card's use() sees itself last, so Crush Joints, Follow Up and Sash Whip read the second one.
+        // A CardType value, or CardType::INVALID while fewer cards than that were played.
+        std::int8_t lastCardTypePlayed = static_cast<std::int8_t>(CardType::INVALID);
+        std::int8_t previousCardTypePlayed = static_cast<std::int8_t>(CardType::INVALID);
+        // GameActionManager.mantraGained: every Mantra the combat has given, which Brilliance adds to its damage.
+        int16_t mantraGainedThisCombat = 0;
+        void notePlayedCardType(CardType type) {
+            previousCardTypePlayed = lastCardTypePlayed;
+            lastCardTypePlayed = static_cast<std::int8_t>(type);
+        }
         std::bitset<3> orangePelletsCardTypesPlayed;
         int16_t cardsDiscardedThisTurn = 0;
         // HoveringKite.triggeredThisTurn: cleared by atTurnStart, set by the first manual discard.

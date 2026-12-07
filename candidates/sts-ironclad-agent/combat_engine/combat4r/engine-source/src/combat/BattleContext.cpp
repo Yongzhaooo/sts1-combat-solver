@@ -293,6 +293,7 @@ void BattleContext::initRelics(const GameContext &gc, int extraOpeningDraw) {
 
             case R::DAMARU:
                 p.buff<PS::MANTRA>(1);
+                ++p.mantraGainedThisCombat; // MantraPower's constructor counts it, as at every later turn start
                 break;
 
             case R::DATA_DISK:
@@ -899,6 +900,7 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
                           [](const CardInstance &h) { return h.getType() == CardType::ATTACK; }));
         if (playable) {
             ++player.cardsPlayedThisTurn;
+            player.notePlayedCardType(c.getType());
             return;
         }
     }
@@ -953,6 +955,7 @@ void BattleContext::useCard() {
 
     item.exhaustOnUse |= c.doesExhaust();
     ++player.cardsPlayedThisTurn;
+    player.notePlayedCardType(c.getType());
 
     // AbstractCard keeps the printed X cost at -1 for the whole time the card is
     // in play: use() reads it, and the printed cost is what RecycleAction tests.
@@ -2835,6 +2838,7 @@ void BattleContext::restoreRetainedCards(int count) {
     for (int i = 0; i < count; ++i) {
         auto &c = cards.limbo[i];
         // check that c retained or self retained?
+        watcherAttackOnRetained(*this, c);
         c.retain = false;
         cards.hand[cards.cardsInHand++] = c;
     }

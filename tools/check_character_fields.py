@@ -41,6 +41,8 @@ KITE_EXPORT = root / 'overlay/test/silent-hovering-kite-export.json'
 WATCHER_DEVA_EXPORT = root / 'overlay/test/watcher-deva-export.json'
 # Projection of WatcherExport (stance, Mantra amount, one-shot retain) from a Java headless Watcher combat.
 WATCHER_EXPORT = root / 'overlay/test/watcher-state-export.json'
+# Projection of CardHistoryExport.put and the retained Windmill Strike's baseDamage from a Java headless Watcher combat.
+WATCHER_HISTORY_EXPORT = root / 'overlay/test/watcher-history-export.json'
 # Importer player keys that are shared combat state, verified with HP, block and piles.
 SHARED = {'current_hp', 'max_hp', 'is_bloodied', 'block', 'energy', 'gold', 'necronomicon_used',
           'orange_pellets_mask', 'last_targeted_monster', 'energy_per_turn', 'card_draw_per_turn',
@@ -88,6 +90,13 @@ def states():
     assert watcher['combat_state']['player']['mantra'] == 2, watcher['combat_state']['player']
     assert any(c['retain'] for c in watcher['combat_state']['hand']), 'Watcher export: no retained card'
     yield WATCHER_EXPORT, watcher
+    history = json.loads(WATCHER_HISTORY_EXPORT.read_text(encoding='utf-8'))
+    # Non-default values, or the record would not show the exporter reads the game state.
+    combat = history['combat_state']
+    assert (combat['last_card_type_played'], combat['previous_card_type_played']) == ('SKILL', 'ATTACK'), combat
+    assert combat['mantra_gained_this_combat'] == 2, combat
+    assert combat['hand'][0]['id'] == 'WindmillStrike' and combat['hand'][0]['base_damage'] == 11, combat['hand']
+    yield WATCHER_HISTORY_EXPORT, history
 
 
 def resolve(node, path):
@@ -153,6 +162,9 @@ PROBES = {
         {'id': 'DevaForm', 'name': 'Deva', 'amount': 2, 'misc': 5}), 5),
     'stance': (lambda c, g: c['player'].update(stance='Wrath'), 'Wrath'),
     'mantra': (lambda c, g: c['player'].update(mantra=4), 4),
+    'last_card_type_played': (lambda c, g: c.update(last_card_type_played='SKILL'), 'SKILL'),
+    'previous_card_type_played': (lambda c, g: c.update(previous_card_type_played='ATTACK'), 'ATTACK'),
+    'mantra_gained_this_combat': (lambda c, g: c.update(mantra_gained_this_combat=3), 3),
 }
 assert set(PROBES) == {f['name'] for f in FIELDS}, \
     f"table rows without a probe, or probes without a row: {set(PROBES) ^ {f['name'] for f in FIELDS}}"
@@ -177,7 +189,8 @@ base = recorded_view()
 # Give the older recording explicit values for the optional counters so the comparison
 # can detect a mismatch when only the simulator has the probe value.
 base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_channeled_this_combat=0,
-                                   powers_played_this_combat=0)
+                                   powers_played_this_combat=0, last_card_type_played='NONE',
+                                   previous_card_type_played='NONE', mantra_gained_this_combat=0)
 # Same for the Watcher state, the way the Mod now exports it: explicit defaults, nothing retained.
 base['game']['combat_state']['player'].update(stance='Neutral', mantra=0)
 for pile in ('hand', 'draw_pile', 'discard_pile', 'exhaust_pile'):
@@ -257,6 +270,36 @@ assert not base_battle.hand[0].retain
 paths = [d['path'] for d in s.comparator.compare_battle(base, s.comparator.import_battle(view, require_search_state=True))['differences']]
 assert any(p.endswith('/retain') for p in paths), ('retain', paths)
 print('  retain: exported on each card, imported as hand[].retain, compared per card')
+# Windmill Strike's retained growth is a card field: the recording has the card's baseDamage, build_snapshot turns
+# it into misc, the importer keeps it, and a simulator holding another growth makes the comparison fail.
+windmill = copy.deepcopy(base['game'])
+hand = windmill['combat_state']['hand']
+hand[0].update(id='WindmillStrike', name='Windmill Strike', upgrades=0, cost=2, base_cost=2, base_damage=7, misc=0)
+view = {**base, 'game': windmill}
+grown = copy.deepcopy(windmill)
+grown['combat_state']['hand'][0]['base_damage'] = 15  # 7 + two retains of 4
+grown_view = {**base, 'game': grown}
+battle, snapshot = imported(grown_view)
+assert snapshot['hand'][0]['misc'] == 8 and battle.hand[0].special_data == 8, 'Windmill Strike growth did not survive the import'
+upgraded = copy.deepcopy(grown)
+upgraded['combat_state']['hand'][0].update(upgrades=1, base_damage=19)  # 10 + two retains of 5
+assert imported({**base, 'game': upgraded})[1]['hand'][0]['misc'] == 9
+plain = s.comparator.import_battle(view, require_search_state=True)
+paths = [d['path'] for d in s.comparator.compare_battle(grown_view, plain)['differences']]
+assert any(p.endswith('/special_data') for p in paths), ('windmill growth', paths)
+old = copy.deepcopy(windmill)
+del old['combat_state']['hand'][0]['base_damage']
+gaps_seen = s.comparator.compare_battle({**base, 'game': old}, plain)['gaps']
+assert any(g['path'].endswith('/hand/0/base_damage') and g['kind'] == 'missing_observation' for g in gaps_seen), gaps_seen
+print('  windmill strike growth: exported as the card baseDamage, imported as misc, compared as special_data')
+
+# Every Java starter id of the four characters resolves to an engine card through CARD_ALIASES.
+STARTERS = {'Strike_R', 'Defend_R', 'Bash', 'Strike_G', 'Defend_G', 'Neutralize', 'Survivor',
+            'Strike_B', 'Defend_B', 'Zap', 'Dualcast', 'Strike_P', 'Defend_P', 'Eruption', 'Vigilance'}
+for identifier in sorted(STARTERS):
+    key = bridge.CARD_ALIASES.get(identifier, bridge.enum_key(identifier))
+    sts.card_id_from_name(key)  # raises for an id the importer cannot resolve
+print(f'  starter decks: {len(STARTERS)} Java card ids resolve')
 
 # Importer player keys: every one is shared state, a table row, or pending export.
 source = next((root / 'candidates').rglob('slaythespire.cpp')).read_text(encoding='utf-8')

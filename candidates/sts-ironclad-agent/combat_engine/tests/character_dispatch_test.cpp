@@ -17,7 +17,6 @@ static void check(bool value, const char *why) {
 int main() {
     struct Case { CharacterClass cc; CardId card; };
     const Case unimplemented[] = {
-        {CharacterClass::WATCHER, CardId::CRUSH_JOINTS},    // attack
         {CharacterClass::WATCHER, CardId::EVALUATE},        // skill
     };
     const Case implemented[] = {

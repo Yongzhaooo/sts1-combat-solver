@@ -1,0 +1,22 @@
+{
+  "class": "WATCHER",
+  "combat_state": {
+    "hand": [
+      {
+        "base_damage": 11,
+        "id": "WindmillStrike",
+        "upgrades": 0
+      }
+    ],
+    "last_card_type_played": "SKILL",
+    "mantra_gained_this_combat": 2,
+    "previous_card_type_played": "ATTACK",
+    "turn": 2
+  },
+  "source": {
+    "encounter": "Cultist",
+    "engine": "headless-java",
+    "scenario": "Strike_P, Prostrate (2 Mantra) played, turn ended with Windmill Strike in hand (retained once); CardHistoryExport.put and the card's baseDamage read at the next turn",
+    "seed": 42
+  }
+}

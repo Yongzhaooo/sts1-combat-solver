@@ -107,7 +107,7 @@ rng                   13 个种子随机数流的计数（Random.counter）：
 
 原生夹具的观测另有一个可选字段 `rng_state`：`{流名: {seed0, seed1, counter}}`，流名与 `rng` 的 13 个相同，`counter` 与 `rng` 里的值一致。`rng` 只记计数，从某个检查点重新开始重放时，一旦引擎再次抽取随机数（回合结束洗牌、怪物意图），就需要种子字，缺了这些字，导入器会用 0 顶替，重放会在回合结束处与真值分歧。录制端看得到种子字时（上游 Java 轨迹就是）写出 `rng_state`；没有就不写，导入器照旧只用计数。适配器不返回它，`run.py` 比较前先去掉它，格式检查单独核对它的形状。
 
-牌（`deck` 和 `piles` 里的每张）另有一个可选字段 `base_damage`（整数，`AbstractCard.baseDamage`），目前只有 Glass Knife 用：它每打出一次就把 baseDamage 降 2，导入器靠这个值还原引擎里的累计减伤。没有这个字段就按旧行为处理。适配器不返回它，`run.py` 比较前先去掉它，格式检查只核对它是整数。
+牌（`deck` 和 `piles` 里的每张）另有一个可选字段 `base_damage`（整数，`AbstractCard.baseDamage`），目前 Glass Knife 和 Windmill Strike 用：Windmill Strike 每次保留都会把自己的 baseDamage 加上 magicNumber，导入器用它还原引擎里累计的增伤，没有这个字段的捕获记为 `missing_observation`。Glass Knife：它每打出一次就把 baseDamage 降 2，导入器靠这个值还原引擎里的累计减伤。没有这个字段就按旧行为处理。适配器不返回它，`run.py` 比较前先去掉它，格式检查只核对它是整数。
 
 Focus 仍写在 `powers` 里。宝珠由 CommunicationMod 导出，生产端（`steam_mcts.build_snapshot`）原样透传；姿态和真言的单项格式等 M2 再定。
 
