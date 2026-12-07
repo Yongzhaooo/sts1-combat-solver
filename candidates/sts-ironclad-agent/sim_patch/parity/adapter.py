@@ -19,6 +19,8 @@ from .core import Observation, differences, digest, field_family, leaves, sha256
 
 RNG_NAMES = {"ai": "aiRng", "card_random": "cardRandomRng", "misc": "miscRng",
              "monster_hp": "monsterHpRng", "potion": "potionRng", "shuffle": "shuffleRng"}
+# The map-level card stream: imported and compared only when the view carries it (Foreign Influence picks with it).
+CARD_RNG = ("card", "cardRng")
 PILES = ("hand", "draw_pile", "discard_pile", "exhaust_pile")
 # The game's orb id -> engine name, and the amounts each orb shows at Focus 0.
 # Plasma ignores Focus in the game, so it must ignore it in the projection too.
@@ -94,6 +96,18 @@ class Comparator:
             # ModifyDamageAction lowers baseDamage by 2 per play and leaves misc at 0; the
             # engine keeps the total taken off in specialData.
             misc = (12 if raw["upgrades"] else 8) - raw["base_damage"]
+        elif name == "WINDMILL_STRIKE" and raw.get("base_damage", -1) >= 0:
+            # onRetained raises the card's own baseDamage; the engine keeps the total raise in specialData.
+            misc = raw["base_damage"] - (10 if raw["upgrades"] else 7)
+        elif name == "EXPUNGER" and "magic_number" in raw:
+            # Expunger.setX stored X (the number of hits) in magicNumber; the engine keeps it in specialData.
+            misc = raw["magic_number"]
+        elif name == "PERSEVERANCE":
+            # Perseverance.onRetained raises its own baseBlock and leaves misc at 0; the engine keeps
+            # the growth in specialData. build_snapshot derives the same value.
+            # A capture that never recorded base_block cannot show the growth.
+            if raw.get("base_block", -1) >= 0:
+                misc = raw["base_block"] - (7 if raw["upgrades"] else 5)
         elif name == "STEAM_BARRIER":
             # SteamBarrier.java drops its own baseBlock by 1 on every play and leaves
             # misc at 0; the engine keeps that count in specialData. build_snapshot
@@ -140,6 +154,8 @@ class Comparator:
     def import_battle(self, view: dict, *, require_search_state=False):
         game = copy.deepcopy(view["game"])
         game["combat_state"]["rngs"] = {k: view["rng"][name] for k, name in RNG_NAMES.items()}
+        if CARD_RNG[1] in view["rng"]:
+            game["combat_state"]["rngs"][CARD_RNG[0]] = view["rng"][CARD_RNG[1]]
         snapshot = self.bridge.build_snapshot(game)
         # Historical captures already contain the original private flags in the
         # audit record. Use them only at the initial import, never during replay.
@@ -193,7 +209,8 @@ class Comparator:
                            # Stance keeps the game's spelling; mantra is a status in the
                            # engine, so it is exported the way the capture reports it.
                            "stance": p.stance,
-                           "mantra": int(p.get_status(self.sts.PlayerStatus.MANTRA))},
+                           "mantra": int(p.get_status(self.sts.PlayerStatus.MANTRA)),
+                           "deva_energy": int(p.deva_form_energy_per_turn)},
                 "turn": battle.turn + 1,
                 "piles": {pile: [self.simulator_card(card) for card in getattr(battle, pile)] for pile in PILES},
                 "monsters": [{"id": int(m.id), "hp": m.cur_hp, "max_hp": m.max_hp,
@@ -309,6 +326,29 @@ class Comparator:
                 del actual["player"][field]
                 continue
             expected["player"][field] = observation.consume("/game/combat_state/player/" + field)
+        # Deva Form's next energy payment is a private field the Mod exports as the power's misc. Without the
+        # power the payment is 0; a capture that has the power but no misc never observed it.
+        deva = next((i for i, power in enumerate(combat["player"]["powers"]) if power["id"] == "DevaForm"), None)
+        if deva is None:
+            expected["player"]["deva_energy"] = 0
+        elif "misc" not in combat["player"]["powers"][deva]:
+            gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/player/powers/{deva}/misc"})
+            del actual["player"]["deva_energy"]
+        else:
+            expected["player"]["deva_energy"] = observation.consume(f"/game/combat_state/player/powers/{deva}/misc")
+        # Card history Crush Joints, Follow Up, Sash Whip, Sanctity and Brilliance read. Compared whenever the
+        # capture has it; a Watcher capture without it never observed the simulator's value.
+        for field in ("last_card_type_played", "previous_card_type_played", "mantra_gained_this_combat"):
+            if field in combat:
+                expected["player"][field] = observation.consume("/game/combat_state/" + field)
+                actual["player"][field] = getattr(battle.player, field)
+            elif game.get("class") == "WATCHER":
+                gaps.append({"kind": "missing_observation", "path": "/game/combat_state/" + field})
+        # Lesson Learned's miscRng draw count: compared only where the capture carries it (an older export has none and the
+        # engine assumes an upgradable card, which a gap entry would only repeat for every Watcher capture).
+        if "master_deck_upgradable_count" in combat:
+            expected["player"]["master_deck_upgradable_count"] = observation.consume("/game/combat_state/master_deck_upgradable_count")
+            actual["player"]["master_deck_upgradable_count"] = battle.player.master_deck_upgradable
         expected["turn"] = observation.consume("/game/combat_state/turn")
         if "orbs" in combat["player"]:
             # The game exports one entry per orb slot, null for an empty one; the
@@ -323,6 +363,31 @@ class Comparator:
             actual["player"]["orbs"] = [self.simulator_orb(orb, battle.player.focus)
                                         for orb in battle.player.orbs]
             actual["player"]["orb_slots"] = int(battle.player.orb_slots)
+        # Night Terror's stored card: strict when the capture carries it. An old capture has the
+        # power without the card: the simulator's value was never observed, so it is a gap.
+        night = next(((i, p) for i, p in enumerate(combat["player"]["powers"]) if p["id"] == "Night Terror"), None)
+        if night is None:
+            expected["player"]["nightmare_card"] = None
+            actual["player"]["nightmare_card"] = battle.player.nightmare_card
+        elif "card" in night[1]:
+            card = observation.consume(f"/game/combat_state/player/powers/{night[0]}/card")
+            expected["player"]["nightmare_card"] = self.bridge.nightmare_card_view(self.bridge.card_snapshot(card))
+            actual["player"]["nightmare_card"] = battle.player.nightmare_card
+        else:
+            gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/player/powers/{night[0]}/card"})
+        # Hovering Kite's triggered-this-turn flag (private relic state): strict when the capture
+        # carries it; an old capture with the relic and no flag is a gap, not an agreement.
+        kite_flag = combat.get("relic_combat_state", {}).get("hovering_kite_triggered")
+        if not any(r.get("id") == "HoveringKite" for r in game.get("relics", [])):
+            expected["player"]["hovering_kite_triggered"] = False
+            actual["player"]["hovering_kite_triggered"] = bool(battle.player.hovering_kite_triggered)
+        elif kite_flag is None:
+            gaps.append({"kind": "missing_observation",
+                         "path": "/game/combat_state/relic_combat_state/hovering_kite_triggered"})
+        else:
+            expected["player"]["hovering_kite_triggered"] = observation.consume(
+                "/game/combat_state/relic_combat_state/hovering_kite_triggered")
+            actual["player"]["hovering_kite_triggered"] = bool(battle.player.hovering_kite_triggered)
         for field in (*self.bridge.CHANNELED_FIELDS, "powers_played_this_combat"):
             if field in combat:
                 expected["player"][field] = observation.consume("/game/combat_state/" + field)
@@ -334,14 +399,23 @@ class Comparator:
             for index, card in enumerate(cards):
                 for field in ("id", "upgrades", "cost", "base_cost", "free_to_play_once"):
                     observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife") else ("misc",)):
+                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife", "WindmillStrike")
+                              else ("base_block",) if card["id"] == "Perseverance"
+                              else ("magic_number",) if card["id"] == "Expunger" else ("misc",)):
                     if field in card:
                         observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
+                grown = {"WindmillStrike": "base_damage", "Perseverance": "base_block", "Expunger": "magic_number"}.get(card["id"])
+                if grown and grown not in card:
+                    # Without the card's own base value the retained growth was never observed.
+                    gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/{pile}/{index}/{grown}"})
+                    expected["piles"][pile][index].pop("special_data", None)
+                    if index < len(actual["piles"][pile]):
+                        actual["piles"][pile][index].pop("special_data", None)
                 if "retain" in card:
                     expected["piles"][pile][index]["retain"] = bool(
                         observation.consume(f"/game/combat_state/{pile}/{index}/retain"))
                 else:
-                    # The capture does not record the bit (the Mod does not export it). Both
+                    # The capture does not record the bit (an older Mod build does not export it). Both
                     # sides carry one, but neither was observed against the other, so it must
                     # not pass as agreement: drop it and report the gap below.
                     expected["piles"][pile][index].pop("retain", None)
@@ -371,6 +445,8 @@ class Comparator:
                 if "sacred_bark_doubled" in potion:
                     observation.consume(f"/game/potions/{index}/sacred_bark_doubled")
         expected["rng"] = {name: rng_bits(observation.consume("/rng/" + raw)) for name, raw in RNG_NAMES.items()}
+        if CARD_RNG[1] in view["rng"]:
+            expected["rng"][CARD_RNG[0]] = rng_bits(observation.consume("/rng/" + CARD_RNG[1]))
         counters = ("cards_drawn", "energy_wasted")
         if all(key in combat for key in counters):
             native = importlib.import_module("live_combat_search")
@@ -482,6 +558,9 @@ class Comparator:
                        "repr": re.sub(r"\bsum: \d+", "sum: diagnostic", repr(battle))})
 
 
+CHOOSE_ONE_OPTION_IDS = {"Wrath", "Calm", "BecomeAlmighty", "FameAndFortune", "LiveForever"}
+
+
 class ActionMapper:
     """Translate recorded commands; no fallback to legal[idx] on ambiguity."""
     def __init__(self, comparator: Comparator, battle, view: dict):
@@ -579,6 +658,10 @@ class ActionMapper:
             screen = view["game"]["screen_state"]
             options = screen.get("cards", screen.get("hand", []))
             selected = options[int(words[1])]
+            if (battle.input_state == S.InputState.CARD_SELECT and options
+                    and {c.get("id") for c in options} <= CHOOSE_ONE_OPTION_IDS):
+                # Stance Potion or Wish: the options are made on the spot and have no identity to look up.
+                return S.SearchAction(S.SearchActionType.SINGLE_CARD_SELECT, int(words[1]))
             info = battle.parity_state.get("selection") if hasattr(battle, "parity_state") else None
             if info and "generated_cards" in info:
                 index = int(words[1])

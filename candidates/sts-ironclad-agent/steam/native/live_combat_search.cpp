@@ -27,6 +27,7 @@ static Action queuedPower(const py::dict &a) {
         if(power=="Vulnerable")return Actions::DebuffPlayer<PS::VULNERABLE>(amount,sourceMonster);
         if(power=="Frail")return Actions::DebuffPlayer<PS::FRAIL>(amount,sourceMonster);
         if(power=="No Draw")return Actions::DebuffPlayer<PS::NO_DRAW>(amount,sourceMonster);
+        if(power=="Mantra")return Actions::GainMantra(amount);
     } else if(owner=="monster") {
         const int target=a["target"].cast<int>();
         if(power=="Strength")return amount<0?Actions::DebuffEnemy<MS::STRENGTH>(target,amount,sourceMonster):Actions::BuffEnemy<MS::STRENGTH>(target,amount);
@@ -76,6 +77,22 @@ PYBIND11_MODULE(live_combat_search, m) {
         } else if(task=="HEADBUTT") {
             b.cardSelectInfo.cardSelectTask=CardSelectTask::HEADBUTT;
             b.cardSelectInfo.pickCount=1;
+        } else if(task=="SCRY") {
+            // ScryAction already ran its onScry powers (Nirvana) and opened the grid: the top cards of the draw
+            // pile, top first. Restore the same screen chooseScryCards resolves, after checking it shows them.
+            const int shown=d["pick_count"].cast<int>();
+            const auto offered=d["cards"].cast<std::vector<CardId>>();
+            const int size=(int)b.cards.drawPile.size();
+            if(shown<1||shown>10||shown>size||(int)offered.size()!=shown)
+                throw std::invalid_argument("scry shows a different number of cards than the draw pile holds");
+            for(int i=0;i<shown;i++)
+                if(b.cards.drawPile[size-1-i].id!=offered[i])
+                    throw std::invalid_argument("scry shows different cards than the top of the draw pile");
+            b.openSimpleCardSelectScreen(CardSelectTask::SCRY,shown);
+            b.cardSelectInfo.canPickAnyNumber=true;
+            b.cardSelectInfo.canPickZero=true;
+        } else if(task=="CHOOSE_ONE") {
+            b.openChooseOne(d["kind"].cast<int>());
         } else if(task=="MID_TURN") {
             // A picker a Defect card opened mid-turn (Hologram, Recycle, Seek).
             // The task and picks are restored here and the opening card's own
@@ -189,6 +206,12 @@ PYBIND11_MODULE(live_combat_search, m) {
             case CardSelectTask::DISCOVERY:
                 out["generated_cards"] = std::vector<CardId>(info.cards.begin(), info.cards.end());
                 break;
+            case CardSelectTask::CHOOSE_ONE:
+                // Option cards that have no CardId (Stance Potion's Wrath and Calm) are matched by their Java id.
+                if (info.data0 == 0) out["option_ids"] = std::vector<std::string>{"Wrath", "Calm"};
+                else out["option_ids"] = std::vector<std::string>{"BecomeAlmighty", "FameAndFortune", "LiveForever"};
+                out["option_upgraded"] = info.data0 == 2;
+                break;
             case CardSelectTask::HEADBUTT:
             case CardSelectTask::HOLOGRAM:
             case CardSelectTask::LIQUID_MEMORIES_POTION:
@@ -196,7 +219,9 @@ PYBIND11_MODULE(live_combat_search, m) {
             case CardSelectTask::EXHUME: pile = "exhaust_pile"; break;
             case CardSelectTask::SECRET_TECHNIQUE:
             case CardSelectTask::SECRET_WEAPON:
-            case CardSelectTask::SEEK: pile = "draw_pile"; break;
+            case CardSelectTask::SEEK:
+            case CardSelectTask::SCRY:
+            case CardSelectTask::OMNISCIENCE: pile = "draw_pile"; break;
             case CardSelectTask::INVALID:
                 throw std::invalid_argument("invalid card selection task");
             default: pile = "hand"; break;

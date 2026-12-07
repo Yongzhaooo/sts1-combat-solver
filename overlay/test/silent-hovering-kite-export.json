@@ -1,0 +1,39 @@
+{
+  "class": "THE_SILENT",
+  "combat_state": {
+    "hand": [
+      {
+        "base_block": 5,
+        "base_cost": 1,
+        "base_damage": -1,
+        "cost": 1,
+        "exhausts": false,
+        "free_to_play_once": false,
+        "id": "Defend_G",
+        "misc": 0,
+        "name": "Defend",
+        "upgrades": 0
+      }
+    ],
+    "relic_combat_state": {
+      "hovering_kite_triggered": true
+    }
+  },
+  "relics": [
+    {
+      "counter": -1,
+      "id": "WristBlade",
+      "name": "Wrist Blade"
+    },
+    {
+      "counter": -1,
+      "id": "HoveringKite",
+      "name": "Hovering Kite"
+    }
+  ],
+  "source": {
+    "engine": "headless-java",
+    "scenario": "Survivor played with Hovering Kite in a hand of Survivor, Strike and Defend; Strike discarded by hand, then the kite's triggeredThisTurn read by reflection exactly as CombatStatePatch.postfix does (before the discard it is false, after it is true; energy 3 = 3 - 1 + 1). Reproduced in a harness because the Mod needs the game and ModTheSpire",
+    "seed": 42
+  }
+}

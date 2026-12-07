@@ -21,7 +21,8 @@ namespace {
             case PS::PEN_NIB: return 6;
             case PS::FRAIL: return 10;
             case PS::DRAW_CARD_NEXT_TURN: return 20;
-            case PS::TOOLS_OF_THE_TRADE: return 25;
+            case PS::TOOLS_OF_THE_TRADE:
+            case PS::ESTABLISHMENT: return 25; // EstablishmentPower.priority
             case PS::INTANGIBLE: return 75;
             case PS::WEAK: return 99;
             case PS::CONSTRICTED: return 105;
@@ -170,11 +171,19 @@ void Player::gainBlock(BattleContext &bc, int amount) {
 
     block = std::min(999, block + amount);
 
-    if (hasStatus<PS::JUGGERNAUT>()) {
-        bc.addToBot(Actions::DamageRandomEnemy(getStatus<PS::JUGGERNAUT>()));
+    // AbstractCreature.addBlock calls onGainedBlock on the powers in list order.
+    const PowerSnapshot ordered(powerOrder);
+    for (const auto &power : ordered) {
+        if (power.status == PS::JUGGERNAUT) {
+            bc.addToBot(Actions::DamageRandomEnemy(getStatus<PS::JUGGERNAUT>()));
+        } else if (power.status == PS::WAVE_OF_THE_HAND) {
+            // WaveOfTheHandPower.onGainedBlock: one ApplyPowerAction(Weak, not from a monster) per monster, in list order.
+            const int weak = getStatus<PS::WAVE_OF_THE_HAND>();
+            for (int i = 0; i < bc.monsters.monsterCount; ++i) {
+                bc.addToBot(Actions::DebuffEnemy<MS::WEAK>(i, weak, false));
+            }
+        }
     }
-
-    // todo watcher weak power
 }
 
 void Player::gainGold(BattleContext &bc, int amount) {
@@ -566,9 +575,18 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
                 }
                 break;
 
-            case PS::ESTABLISHMENT:
-                // todo addToBot establishmentPowerAction
+            case PS::ESTABLISHMENT: {
+                // EstablishmentPower.atEndOfTurn: EstablishmentPowerAction lowers, for the rest of the
+                // combat, the cost of every hand card that retains (innately or by a Retain effect).
+                const int discount = pair.second;
+                bc.addToBot({[=] (BattleContext &next) {
+                    for (int i = 0; i < next.cards.cardsInHand; ++i) {
+                        auto &c = next.cards.hand[i];
+                        if (c.hasSelfRetain() || c.retain) c.modifyCostForCombat(-discount);
+                    }
+                }});
                 break;
+            }
 
             case PS::LOSE_DEXTERITY:
                 bc.addToBot(Actions::DebuffPlayer<PS::DEXTERITY>(-pair.second));
@@ -588,6 +606,15 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
                 bc.addToBot(Actions::DamageAllEnemy(pair.second));
                 break;
 
+            case PS::STUDY:
+                // StudyPower.atEndOfTurn: MakeTempCardInDrawPileAction(Insight, amount, randomSpot).
+                bc.addToBot(Actions::MakeTempCardInDrawPile(CardInstance(CardId::INSIGHT), pair.second, true));
+                break;
+
+            case PS::CANNOT_CHANGE_STANCE:
+                bc.addToBot(Actions::RemoveStatus<PS::CANNOT_CHANGE_STANCE>());
+                break;
+
             case PS::RAGE:
                 removeStatus<PS::RAGE>();
                 break;
@@ -601,7 +628,12 @@ void Player::applyEndOfTurnPowers(BattleContext &bc) {
                 bc.addToTop(Actions::DecrementStatus<PS::REGEN>());
                 break;
 
-                //case RetainCardPower -> if not has relic runic pyramid and not has power equilibrium, addToBot retain cards action
+            case PS::RETAIN_CARDS:
+                // RetainCardPower.atEndOfTurn: checked when queued, with the hand as it is now.
+                if (bc.cards.cardsInHand > 0 && !bc.player.hasRelic<R::RUNIC_PYRAMID>() && !bc.player.hasStatus<PS::EQUILIBRIUM>()) {
+                    bc.addToBot(Actions::RetainCards(pair.second));
+                }
+                break;
 
             case PS::RITUAL:
                 bc.addToBot(Actions::BuffPlayer<PS::STRENGTH>(pair.second));
@@ -662,11 +694,13 @@ void Player::applyAtEndOfRoundPowers() {
     }
 
     if (hasStatus<PS::WAVE_OF_THE_HAND>()) {
-        decrementStatus<PS::WAVE_OF_THE_HAND>();
+        // WaveOfTheHandPower.atEndOfRound: RemoveSpecificPowerAction, the whole stack.
+        removeStatus<PS::WAVE_OF_THE_HAND>();
     }
 }
 
 void Player::applyStartOfTurnRelics(BattleContext &bc) {
+    hoveringKiteTriggered = false; // HoveringKite.atTurnStart
     //****** Player relics atTurnStart ******
     if (hasRelic<R::ART_OF_WAR>()) {
         if (attacksPlayedThisTurn == 0) {
@@ -762,7 +796,10 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
 
         switch (pair.first) {
             case PS::BATTLE_HYMN:
-                bc.addToBot(Actions::MakeTempCardInHand(CardId::SMITE, hasStatus<PS::MASTER_REALITY>(), pair.second) );
+                // BattleHymnPower.atStartOfTurn only fires while an enemy is still alive.
+                if (!bc.monsters.areMonstersBasicallyDead()) {
+                    bc.addToBot(Actions::MakeTempCardInHand(CardId::SMITE, hasStatus<PS::MASTER_REALITY>(), pair.second) );
+                }
                 break;
 
             case PS::BIAS:
@@ -786,15 +823,22 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 bc.addToBot( Actions::PlayerLoseHp(9999) );
                 break;
 
-            case PS::FASTING:
-                //  add energy dont need? just change energy per turn instead
+            case PS::FASTING: {
+                // EnergyDownPower.atStartOfTurn: LoseEnergyAction(amount) -> EnergyPanel.useEnergy, floored at 0.
+                // It runs after rechargeEnergy, so the loss comes off the refilled pool.
+                const int loss = pair.second;
+                bc.addToBot({[=] (BattleContext &next) { next.player.energy = std::max(0, next.player.energy - loss); }});
                 break;
+            }
 
             case PS::FORESIGHT:
+                // ForesightPower.atStartOfTurn: an empty draw pile is refilled first (EmptyDeckShuffleAction,
+                // whose constructor runs the relics' onShuffle), then the scry is queued.
                 if (bc.cards.drawPile.empty()) {
-                    bc.addToTop( Actions::SetState(InputState::SHUFFLE_DISCARD_TO_DRAW) );
+                    bc.onShuffle();
+                    bc.addToTop( Actions::EmptyDeckShuffle() );
                 }
-//                bc.addToBot( Actions::SetState(InputState::SCRY, pair.second) ); // tood
+                bc.addToBot( Actions::ScryAction(pair.second) );
                 break;
 
             case PS::FLAME_BARRIER:
@@ -845,7 +889,20 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 removeStatus<PS::NEXT_TURN_BLOCK>();
                 break;
 
-                // todo  case NightMarePower: this.bc.addToBot(new MakeTempCardInHandAction(this.card, this.amount)); bc.addToBot remove power
+            case PS::NIGHTMARE: {
+                if (nightmareCardId == 0) { // imported without its card: nothing to copy
+                    bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                    break;
+                }
+                // NightmarePower.atStartOfTurn (before the draw, so the copies lead the hand): MakeTempCardInHandAction(card, amount), then the
+                // power removes itself. resetAttributes() leaves the base cost and no free play.
+                CardInstance card(static_cast<CardId>(nightmareCardId), nightmareCardUpgraded);
+                card.specialData = nightmareCardSpecialData;
+                card.cost = card.costForTurn = nightmareCardCost;
+                bc.addToBot(Actions::MakeTempCardInHand(card, pair.second));
+                bc.addToBot(Actions::RemoveStatus<PS::NIGHTMARE>());
+                break;
+            }
 
             case PS::PANACHE:
                 panacheCounter = 5;
@@ -923,8 +980,9 @@ void Player::applyStartOfTurnPostDrawPowers(BattleContext &bc) {
                 break;
 
             case PS::TOOLS_OF_THE_TRADE:
+                // ToolsOfTheTradePower.atStartOfTurnPostDraw: DrawCardAction then DiscardAction, both amount.
                 bc.addToBot( Actions::DrawCards(pair.second) );
-//                bc.addToBot( Actions::SetState(InputState::CHOOSE_DISCARD_CARDS, pair.second) );
+                bc.addToBot( Actions::DiscardCards(pair.second) );
                 break;
 
             default:
@@ -943,7 +1001,8 @@ void Player::rechargeEnergy(BattleContext &bc) {
     // ****** Player powers onEnergyRecharge ******
     if (hasStatus<PS::COLLECT>()) {
         decrementStatus<PS::COLLECT>();
-        bc.addToBot(Actions::MakeTempCardInHand(CardId::MIRACLE) );
+        // CollectPower.onEnergyRecharge: the Miracle is upgraded (Collect.java never builds a plain one).
+        bc.addToBot(Actions::MakeTempCardInHand(CardId::MIRACLE, true) );
     }
 
     if (hasStatus<PS::DEVA>()) {

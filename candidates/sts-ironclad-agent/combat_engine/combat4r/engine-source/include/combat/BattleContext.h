@@ -68,6 +68,10 @@ namespace sts {
 
         Random aiRng;
         Random cardRandomRng;
+        // AbstractDungeon.cardRng, the map-level card stream. Only the snapshot's "card" stream sets it; Foreign
+        // Influence is the one combat card that draws from it (CardGroup.getRandomCard(true, rarity)).
+        Random cardRng;
+        bool cardRngKnown = false;
         Random miscRng;
         Random monsterHpRng;
         Random potionRng;
@@ -89,6 +93,7 @@ namespace sts {
         bool endTurnAfterVictory = false; // Time Warp ended the turn on the killing card; Java still plays the queued end-turn card
         bool turnHasEnded = false;
         bool skipMonsterTurn = false;
+        int skippedMonsterTurns = 0; // Vault turns the monsters sat out; their own turn counters did not advance
 
         ActionQueue<16> actionQueue;
         CardQueue cardQueue;
@@ -220,6 +225,14 @@ namespace sts {
 
         void onManualDiscard(const CardInstance &c);
         void onShuffle();
+        // Java ScryAction. Opens CardSelectTask::SCRY; pick indices count from the top of the draw pile.
+        void scry(int amount);
+        void chooseScryCards(const fixed_list<int,10> &idxs);
+        // CardSelectTask::CHOOSE_ONE, data0 = kind (see Actions::ChooseOneAction). The option's onChoseThisOption
+        // actions go to the bottom of the queue.
+        void openChooseOne(int kind);
+        static int chooseOneCount(int kind) { return kind == 0 ? 2 : 3; }
+        void chooseOneOption(int idx);
         void triggerAndMoveToExhaustPile(CardInstance c);
         void mummifiedHandOnUsePower();
 
@@ -240,6 +253,8 @@ namespace sts {
         void chooseHeadbuttCard(int discardIdx);
         void chooseRecycleCard(int handIdx);
         void chooseDiscardOneCard(int handIdx);
+        void chooseNightmareCard(int handIdx);
+        void applyNightmare(const CardInstance &card, int amount);
         void chooseWarcryCard(int handIdx);
         void chooseSetupCard(int handIdx);
 
@@ -247,6 +262,8 @@ namespace sts {
         void chooseDrawToHandCards(const int *idxs, int cardCount);
         void chooseExhaustCards(const fixed_list<int,10> &idxs);
         void chooseGambleCards(const fixed_list<int,10> &idxs);
+        void chooseDiscardCards(const fixed_list<int,10> &idxs);  // DISCARD_MANY
+        void chooseRetainCards(const fixed_list<int,10> &idxs);   // RETAIN_MANY
 
     };
 

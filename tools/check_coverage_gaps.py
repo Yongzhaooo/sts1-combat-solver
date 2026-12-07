@@ -24,9 +24,9 @@ Four kinds of result are reported:
 * any other native fixture is graded where it can be. An importable checkpoint that disagrees is
   still a failure;
 * a checkpoint the capture could never support -- a value the recording does not carry at all --
-  is counted as UNOBSERVABLE and named by cause. Three causes are known and named: a hand-built
+  is counted as UNOBSERVABLE and named by cause. Four causes are known and named: a hand-built
   monster recorded before the harness fix that made it announce an intent, Steam Barrier's play
-  count, and a Louse's rolled bite damage. Those stay visible without pretending to be capture
+  count, a Louse's rolled bite damage, and an Expunger's X. Those stay visible without pretending to be capture
   defects, which keeps `not importable` at zero on the committed fixtures: an entry there is a new
   defect;
 * a fixture with no compared checkpoint at all is printed as SKIP, so a character whose captures
@@ -146,6 +146,8 @@ def to_view(observation, root, rng_names, character):
     state = observation.get('rng_state')
     view['rng'] = {name: dict(state[key]) if state else _rng(observation['rng'][key])
                    for key, name in rng_names.items()}
+    if state and 'card' in state:
+        view['rng']['cardRng'] = dict(state['card'])  # the map-level stream: Foreign Influence picks with it
     return view
 
 
@@ -199,6 +201,9 @@ UNOBSERVABLE = (
     ('louse-bite-damage',
      lambda error: isinstance(error, ValueError) and 'biteDamage' in str(error),
      'a Louse derives its bite damage in rollMove and the capture carries only intent and move'),
+    ('expunger-x',
+     lambda error: isinstance(error, ValueError) and 'Expunger snapshot requires magic_number' in str(error),
+     "an Expunger holds the number of hits Conjure Blade gave it in magicNumber, which the capture's cards do not carry"),
 )
 
 

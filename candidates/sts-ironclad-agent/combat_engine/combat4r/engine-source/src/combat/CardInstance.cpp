@@ -76,6 +76,9 @@ bool CardInstance::usesSpecialData() const {
         case CardId::GENETIC_ALGORITHM:
         case CardId::RITUAL_DAGGER:
         case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
+        case CardId::EXPUNGER: // Expunger.setX: the number of hits
+        case CardId::WINDMILL_STRIKE: // the damage added by every retain (upgradeDamage(magicNumber))
+        case CardId::PERSEVERANCE: // block gained by onRetained
             return true;
 
         default:
@@ -98,6 +101,16 @@ void CardInstance::updateCost(int amount) {
     if (tmpCost != cost) {
         cost = static_cast<int8_t>(tmpCost);
         costForTurn = static_cast<int8_t>(std::max(0, static_cast<int>(cost)-diff));
+    }
+}
+
+void CardInstance::modifyCostForCombat(int amount) {
+    if (costForTurn > 0) {
+        costForTurn = static_cast<int8_t>(std::max(0, costForTurn + amount));
+        cost = costForTurn;
+    } else if (cost >= 0) {
+        cost = static_cast<int8_t>(std::max(0, cost + amount));
+        costForTurn = 0;
     }
 }
 
@@ -246,8 +259,17 @@ bool CardInstance::canUseOnAnyTarget(const BattleContext &bc) const {
     }
 }
 
-bool HandPlayRules::passesPileCheck(CardId id, const BattleContext &bc) {
+bool HandPlayRules::passesPileCheck(const CardInstance &card, const BattleContext &bc) {
+    const auto id = card.id;
     if (id == CardId::CLASH) return canUseClash(bc);
+    if (id == CardId::SIGNATURE_MOVE) {
+        // SignatureMove.canUse: no other Attack in the hand (the card itself is skipped by identity).
+        for (int i = 0; i < bc.cards.cardsInHand; ++i) {
+            const auto &other = bc.cards.hand[i];
+            if (other.getType() == CardType::ATTACK && other.uniqueId != card.uniqueId) return false;
+        }
+        return true;
+    }
     if (id == CardId::GRAND_FINALE) return bc.cards.drawPile.empty(); // GrandFinale.canUse
     const auto needed = id == CardId::SECRET_TECHNIQUE ? CardType::SKILL : CardType::ATTACK;
     return std::any_of(bc.cards.drawPile.begin(), bc.cards.drawPile.end(),

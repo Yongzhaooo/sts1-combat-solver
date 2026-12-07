@@ -24,6 +24,17 @@ if __name__ == "__main__":
     backend.serve()
 '''
 
+# Every card and class relic of the four characters is implemented, so the coverage manifest lists nothing as
+# missing. The refusal check injects one card and one relic as missing, the way the worker would see a real gap.
+GAPPED = '''import json, sys
+sys.path.insert(0, "{overlay}")
+import backend
+backend.coverage_manifest = lambda: {{**json.loads(backend.COVERAGE_MANIFEST.read_text(encoding="utf-8")),
+    "missing_cards": {{"Conclude": "Conclude"}}, "missing_relics": {{"GoldenEye": "Golden Eye"}}}}
+if __name__ == "__main__":
+    backend.serve()
+'''
+
 
 def check_deadline(backend, timeout, requests):
     """Run one backend with shortened search deadlines; `requests` gets a send(value, wait) callable."""
@@ -59,11 +70,13 @@ def main():
     backend = parser.parse_args().root.resolve() / 'overlay/backend.py'
     with tempfile.TemporaryDirectory(prefix='solver 协议 check ') as folder:
         data = Path(folder)
+        gapped = data / 'gapped_backend.py'
+        gapped.write_text(GAPPED.format(overlay=backend.parent.as_posix()), encoding='utf-8')
         env = dict(os.environ, STS_SOLVER_DATA=folder, PYTHONUTF8='1', PYTHONIOENCODING='utf-8')
         env.pop('PYTHONHOME', None)
         env.pop('PYTHONPATH', None)
         with (data / 'backend.log').open('w', encoding='utf-8') as log:
-            process = subprocess.Popen([sys.executable, '-X', 'utf8', '-B', '-u', str(backend)],
+            process = subprocess.Popen([sys.executable, '-X', 'utf8', '-B', '-u', str(gapped)],
                 cwd=data, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=log, text=True, encoding='utf-8')
             replies = queue.Queue()
@@ -112,7 +125,7 @@ def main():
                 reply = send({'id': 4, 'op': 'advance', 'state': divergent, 'budget': 2000})
                 assert reply.get('id') == 4 and reply.get('status') == 'error', reply
                 # A card or class relic the coverage manifest lists as missing is refused before search.
-                for field, item in (('hand', 'Prepared'), ('relics', 'Tingsha')):
+                for field, item in (('hand', 'Conclude'), ('relics', 'GoldenEye')):
                     gapped = json.loads(json.dumps(state))
                     target = gapped['game_state']['combat_state']['hand'] if field == 'hand' else gapped['game_state']['relics']
                     target[0]['id'] = item

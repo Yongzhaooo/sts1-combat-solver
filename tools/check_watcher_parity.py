@@ -144,6 +144,24 @@ def main(search):
     assert any(d["path"].startswith("/piles/hand/") and d["path"].endswith("/retain")
                for d in found), found
 
+    # Deva Form's next energy payment (the Mod exports the private field as the power's misc) is compared strictly:
+    # a capture with another payment is a difference, and a capture without the value is a gap, never agreement.
+    deva_view = watcher_view(root, neutral)
+    deva_view["game"]["combat_state"]["player"]["powers"].append(
+        {"id": "DevaForm", "name": "Deva", "amount": 2, "misc": 5})
+    deva_battle = import_view(search, deva_view)
+    assert deva_battle.player.deva_form_energy_per_turn == 5, deva_battle.player.deva_form_energy_per_turn
+    compare(search, deva_view, deva_battle, what="Deva Form with its payment")
+    wrong_deva = copy.deepcopy(deva_view)
+    wrong_deva["game"]["combat_state"]["player"]["powers"][-1]["misc"] = 3
+    found = compare(search, wrong_deva, deva_battle, expect_difference=True, what="a capture that says the payment is 3")
+    assert any(d["path"] == "/player/deva_energy" for d in found), found
+    old_deva = copy.deepcopy(deva_view)
+    del old_deva["game"]["combat_state"]["player"]["powers"][-1]["misc"]
+    result = search.comparator.compare_battle(old_deva, deva_battle)
+    assert any(g["kind"] == "missing_observation" and g["path"].endswith("/misc") for g in result["gaps"]), result["gaps"]
+    assert not any(d["path"] == "/player/deva_energy" for d in result["differences"]), result["differences"]
+
     # The engine writes the spellings, so only those spellings import.
     try:
         import_view(search, watcher_view(root, calm.lower()))
@@ -153,7 +171,7 @@ def main(search):
         raise AssertionError("a lower-case stance must not import")
 
     print("PASS: stance, mantra and Retain cross the import boundary, and a capture "
-          "that misstates any of them is reported")
+          "that misstates any of them is reported; Deva Form's payment is compared strictly")
     return 0
 
 

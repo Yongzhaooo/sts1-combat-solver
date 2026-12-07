@@ -639,6 +639,12 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
             }
             break;
 
+        case CardSelectTask::CHOOSE_ONE:
+            for (int i = 0; i < BattleContext::chooseOneCount(bc.cardSelectInfo.data0); ++i) {
+                node.edges.push_back({Action(search::ActionType::SINGLE_CARD_SELECT, i)});
+            }
+            break;
+
         case CardSelectTask::DUAL_WIELD:
             setupCardOptionsHelper( node, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand,
                                     [] (const CardInstance &c) {
@@ -657,6 +663,8 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
 
         case CardSelectTask::FORETHOUGHT:
         case CardSelectTask::LIQUID_MEMORIES_POTION:
+        case CardSelectTask::MEDITATE:
+        case CardSelectTask::OMNISCIENCE:
             for (const auto &action : Action::enumerateCardSelectActions(bc)) node.edges.push_back({action});
             break;
 
@@ -685,6 +693,9 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE:
+        case CardSelectTask::DISCARD_MANY:
+        case CardSelectTask::RETAIN_MANY:
+        case CardSelectTask::SCRY:
             for (const auto &action : Action::enumerateCardSelectActions(bc)) {
                 node.edges.push_back({action});
             }
@@ -694,6 +705,7 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
             setupCardOptionsHelper(node, bc.cards.discardPile.begin(), bc.cards.discardPile.end());
             break;
 
+        case CardSelectTask::NIGHTMARE:
         case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::RECYCLE:
             setupCardOptionsHelper(node, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);

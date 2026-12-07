@@ -764,7 +764,6 @@ namespace sts {
                 return 1;
 
             case CardId::BASH:
-            case CardId::BETA:
             case CardId::CARNAGE:
             case CardId::CHRYSALIS:
             case CardId::CLOTHESLINE:
@@ -795,6 +794,7 @@ namespace sts {
 
             case CardId::BLUDGEON:
             case CardId::OMEGA:
+            case CardId::WISH:
             case CardId::WRAITH_FORM:
             case CardId::DEMON_FORM:
                 return 3;
@@ -811,7 +811,7 @@ namespace sts {
                 return upgraded ? 1 : 2;
 
             case CardId::VAULT:
-                return 3;
+                return upgraded ? 2 : 3; // Vault.upgrade(): upgradeBaseCost(2)
 
             case CardId::HAVOC:
             case CardId::INFERNAL_BLADE:
@@ -833,6 +833,7 @@ namespace sts {
             // Silent skills and poison (M1b): each is the card class's baseCost, or the upgradeBaseCost argument.
             case CardId::DEFLECT:
             case CardId::PREPARED:
+            case CardId::CONCENTRATE:
             case CardId::ESCAPE_PLAN:
             case CardId::ADRENALINE:
             case CardId::CALCULATED_GAMBLE:
@@ -849,9 +850,11 @@ namespace sts {
             case CardId::PHANTASMAL_KILLER:
             case CardId::DISTRACTION:
             case CardId::SETUP:
+            case CardId::TOOLS_OF_THE_TRADE: // upgradeBaseCost(0)
                 return upgraded ? 0 : 1;
 
             case CardId::BULLET_TIME:
+            case CardId::NIGHTMARE: // Nightmare.java: cost 3, upgradeBaseCost(2)
                 return upgraded ? 2 : 3;
 
             case CardId::TACTICIAN:
@@ -907,6 +910,60 @@ namespace sts {
 
             case CardId::VIGILANCE:
                 return 2;
+
+            // Watcher attack costs (attack port); none of these upgrade() methods changes the cost.
+            case CardId::CONSECRATE:
+            case CardId::FLURRY_OF_BLOWS:
+            case CardId::JUST_LUCKY:
+            case CardId::WEAVE:
+                return 0;
+
+            case CardId::LESSON_LEARNED:
+            case CardId::REACH_HEAVEN:
+            case CardId::SIGNATURE_MOVE:
+            case CardId::WALLOP:
+            case CardId::WHEEL_KICK:
+            case CardId::WINDMILL_STRIKE:
+                return 2;
+
+            case CardId::RAGNAROK:
+                return 3;
+
+            case CardId::SANDS_OF_TIME:
+                return 4;
+            // Watcher skills A-L: constructor costs and the upgradeBaseCost calls of their upgrade().
+            case CardId::COLLECT:
+            case CardId::CONJURE_BLADE:
+                return -1; // X cost
+            case CardId::DEUS_EX_MACHINA:
+                return -2; // unplayable, acts when drawn
+            case CardId::CRESCENDO:
+                return upgraded ? 0 : 1; // upgradeBaseCost(0)
+            case CardId::HALT:
+            case CardId::FOREIGN_INFLUENCE:
+                return 0;
+            case CardId::ALPHA:
+            case CardId::BLASPHEMY:
+            case CardId::DECEIVE_REALITY:
+            case CardId::EMPTY_BODY:
+            case CardId::EMPTY_MIND:
+            case CardId::EVALUATE:
+            case CardId::INDIGNATION:
+            case CardId::INNER_PEACE:
+            case CardId::JUDGMENT:
+                return 1;
+
+            case CardId::BETA:
+                return upgraded ? 1 : 2; // upgradeBaseCost(1)
+
+            case CardId::THROUGH_VIOLENCE:
+                return 0;
+
+            // Wish's result cards are cost -2 (unplayable): only the Wish choice reaches them.
+            case CardId::BECOME_ALMIGHTY:
+            case CardId::FAME_AND_FORTUNE:
+            case CardId::LIVE_FOREVER:
+                return -2;
 
             // Defect costs that differ from the historical default of 1. Each one
             // is the card class's own baseCost, or the argument of the
@@ -988,6 +1045,37 @@ namespace sts {
 
             case CardId::SEEK:
                 return 0;
+
+            // Watcher powers whose cost differs from 1 (cards/purple constructors and upgradeBaseCost).
+            case CardId::DEVA_FORM:
+                return 3;
+
+            case CardId::FASTING:
+                return 2;
+
+            case CardId::STUDY:
+                return upgraded ? 1 : 2;
+
+
+            // Watcher skills M-Z: the class's own baseCost, or the argument of upgradeBaseCost.
+            case CardId::PROSTRATE:
+                return 0;
+
+            case CardId::PROTECT:
+            case CardId::SPIRIT_SHIELD:
+            case CardId::SWIVEL:
+            case CardId::WORSHIP:
+                return 2;
+
+            case CardId::OMNISCIENCE:
+                return upgraded ? 3 : 4;
+
+
+            case CardId::MASTER_REALITY:
+            case CardId::RUSHDOWN:
+            case CardId::SCRAWL:
+            case CardId::TRANQUILITY:
+                return upgraded ? 0 : 1;
 
             default:
                 return 1;

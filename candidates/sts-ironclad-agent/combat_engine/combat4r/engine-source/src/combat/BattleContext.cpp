@@ -4,6 +4,7 @@
 
 #include "combat/BattleContext.h"
 #include "combat/CharacterCards.h"
+#include "combat/WatcherSkillsMZ.h"
 #include "game/GameContext.h"
 #include "game/Game.h"
 #include <sstream>
@@ -293,6 +294,7 @@ void BattleContext::initRelics(const GameContext &gc, int extraOpeningDraw) {
 
             case R::DAMARU:
                 p.buff<PS::MANTRA>(1);
+                ++p.mantraGainedThisCombat; // MantraPower's constructor counts it, as at every later turn start
                 break;
 
             case R::DATA_DISK:
@@ -689,7 +691,8 @@ bool BattleContext::requiresStolenGoldCheck() const {
 }
 
 int BattleContext::getMonsterTurnNumber() const {
-    return turn+1; // todo;
+    // The turns the monsters took: Java's per-monster counters (Collector's turnsTaken, Hexaghost's) skip a Vault turn.
+    return turn + 1 - skippedMonsterTurns;
 }
 
 void BattleContext::setState(InputState s) {
@@ -785,6 +788,23 @@ void BattleContext::executeActions() {
             // do a action
             actionQueue.executeFront(*this);
             continue;
+        }
+
+        // Poison at the start of the monsters' turn can end the fight with Darklings left half dead. Java queues
+        // those monsters after the tick; the battle-end clear of the action queue lands after the first queued
+        // monster's turn actions were added and before the next one's, so only the later half-dead Darklings
+        // play out: a waiting reincarnation REVIVEs, and every one ends its turn with RollMove (an aiRng draw).
+        // Truth, Silent acceptance A0 n=3 and n=1: exactly one draw, from the last of two half-dead Darklings.
+        if (outcome == Outcome::PLAYER_VICTORY && turnHasEnded && monsterTurnIdx == 0) {
+            bool first = true;
+            for (int i = 0; i < monsters.monsterCount; ++i) {
+                auto &m = monsters.arr[i];
+                if (m.id != MonsterId::DARKLING || !m.isHalfDead()) continue;
+                if (first) { first = false; continue; }
+                if (m.moveHistory[0] == MonsterMoveId::DARKLING_REINCARNATE) m.halfDead = false;
+                m.rollMove(*this);
+            }
+            monsterTurnIdx = monsters.monsterCount;
         }
 
         // Java keeps playing the card queue after the kill; only the end-turn card Time Warp queued on the killing card is modelled.
@@ -899,6 +919,7 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
                           [](const CardInstance &h) { return h.getType() == CardType::ATTACK; }));
         if (playable) {
             ++player.cardsPlayedThisTurn;
+            player.notePlayedCardType(c.getType());
             return;
         }
     }
@@ -953,6 +974,7 @@ void BattleContext::useCard() {
 
     item.exhaustOnUse |= c.doesExhaust();
     ++player.cardsPlayedThisTurn;
+    player.notePlayedCardType(c.getType());
 
     // AbstractCard keeps the printed X cost at -1 for the whole time the card is
     // in play: use() reads it, and the printed cost is what RecycleAction tests.
@@ -1624,7 +1646,10 @@ void BattleContext::useSkillCard() {
 
         case CardId::VAULT:
             skipMonsterTurn = true;
-            callEndTurnEarlySequence();
+            // Vault.use queues SkipEnemiesTurnAction and PressEndTurnButtonAction; the latter calls callEndTurnEarlySequence, whose
+            // UseCardActions for the queued autoplay cards go to the bottom, behind Vault's own UseCardAction. Doing it inline queued them
+            // ahead of OnAfterCardUsed, which then filed the last of them (a Power, already emptied) as Vault.
+            addToBot({[](BattleContext &bc) { bc.callEndTurnEarlySequence(); }});
             break;
 
         default:
@@ -2208,6 +2233,9 @@ void BattleContext::onAfterUseCard() {
 
         } else {
             cards.moveToDiscardPile(c);
+            // Truth (Silent acceptance A0 n=8): a played Eviscerate sits in the discard pile at its cost minus this
+            // turn's discards, not at its printed cost (the other cards reset to theirs).
+            if (c.getId() == CardId::EVISCERATE) cards.discardPile.back().setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
             onCardDrawOrDiscard(); // Java CardGroup.moveToDiscardPile, after moving the used card
         }
     }
@@ -2250,7 +2278,10 @@ void BattleContext::callEndOfTurnActions() {
     // Bottom-queued relic actions keep Java relic order: a Codex pick before or after Stone Calendar's damage.
     for (const auto relic : player.endTurnBotRelics) {
         if (relic == R::CLOAK_CLASP) {
-            addToBot( Actions::GainBlock(cards.cardsInHand) );
+            // CloakClasp.onPlayerEndTurn queues the block only when the hand is not empty.
+            if (cards.cardsInHand > 0) {
+                addToBot( Actions::GainBlock(cards.cardsInHand) );
+            }
         } else if (relic == R::NILRYS_CODEX) {
             addToBot(Actions::CodexAction());
         } else if (relic == R::STONE_CALENDAR && turn == 6) {
@@ -2356,6 +2387,7 @@ void BattleContext::afterMonsterTurns() {
     }
 
     ++turn;
+    if (skipMonsterTurn) ++skippedMonsterTurns;
     skipMonsterTurn = false;
     turnHasEnded = false;
 
@@ -2394,7 +2426,10 @@ void BattleContext::afterMonsterTurns() {
         return;
     }
 
-    addToBot(Actions::DrawCards(player.cardDrawPerTurn)); // in this action, an effect queue item is added to rechard energy lol
+    // DrawCardAction's constructor (endTurnDraw) builds the PlayerTurnEffect, whose constructor recharges the energy and
+    // runs the onEnergyRecharge powers (Collect's Miracle) before the draw is queued, so what they queue comes first.
+    player.rechargeEnergy(*this);
+    addToBot(Actions::DrawCards(player.cardDrawPerTurn));
 
     if (player.hasStatus<PS::DRAW_REDUCTION>()) {
         if (player.wasJustApplied<PS::DRAW_REDUCTION>()) {
@@ -2413,8 +2448,6 @@ void BattleContext::afterMonsterTurns() {
     player.attacksPlayedThisTurn = 0;
     player.skillsPlayedThisTurn = 0;
     player.cardsDiscardedThisTurn = 0;
-
-    player.rechargeEnergy(*this); // this is called by the PlayerTurnEffect in game, I think it can be done here
 }
 
 void BattleContext::obtainPotion(Potion p) {
@@ -2624,7 +2657,7 @@ void BattleContext::drinkPotion(int idx, int target) {
             break;
 
         case Potion::STANCE_POTION:
-            addToBot(Actions::SetState(InputState::CHOOSE_STANCE_ACTION));
+            addToBot(Actions::ChooseOneAction(0)); // StancePotion.use: ChooseOneAction(ChooseWrath, ChooseCalm)
             break;
 
         case Potion::STRENGTH_POTION:
@@ -2832,6 +2865,7 @@ void BattleContext::restoreRetainedCards(int count) {
     for (int i = 0; i < count; ++i) {
         auto &c = cards.limbo[i];
         // check that c retained or self retained?
+        watcherOnRetained(*this, c);
         c.retain = false;
         cards.hand[cards.cardsInHand++] = c;
     }
@@ -2949,7 +2983,8 @@ int BattleContext::calculateCardDamage(const CardInstance &card, int targetIdx, 
         damage += 3;
     }
 
-    if (player.hasRelic<R::WRIST_BLADE>() && card.costForTurn == 0) {
+    // Java WristBlade.atDamageModify: costForTurn 0, or freeToPlayOnce on a non-X card.
+    if (player.hasRelic<R::WRIST_BLADE>() && (card.costForTurn == 0 || (card.freeToPlayOnce && card.cost != -1))) {
         damage += 4;
     }
 
@@ -3061,6 +3096,18 @@ void BattleContext::onManualDiscard(const CardInstance &c) {
     // GameActionManager.incrementDiscard(false): didDiscard on every hand, discard and draw card.
     // Eviscerate drops its turn cost by 1 (setCostForTurn clamps at 0).
     if (!turnHasEnded) {
+        // GameActionManager.incrementDiscard walks the relics after the card's own hook. Tingsha's
+        // random target is picked when its action runs, from cardRandomRng.
+        if (player.hasRelic<R::TINGSHA>()) {
+            addToBot(Actions::DamageRandomEnemy(3));
+        }
+        if (player.hasRelic<R::TOUGH_BANDAGES>()) {
+            addToBot(Actions::GainBlock(3));
+        }
+        if (player.hasRelic<R::HOVERING_KITE>() && !player.hoveringKiteTriggered) {
+            player.hoveringKiteTriggered = true;
+            addToBot(Actions::GainEnergy(1));
+        }
         const auto cheaper = [](CardInstance &x) {
             if (x.getId() == CardId::EVISCERATE) x.setCostForTurn(x.costForTurn - 1);
         };
@@ -3076,7 +3123,7 @@ void BattleContext::onShuffle() {
     }
 
     if (player.hasRelic<R::MELANGE>()) {
-//        addToBot(Actions::SetState(InputState::SCRY, 3) ); // TODO SCRY Action
+        addToBot(Actions::ScryAction(3));
     }
 
     if (player.hasRelic<R::SUNDIAL>()) {
@@ -3086,6 +3133,61 @@ void BattleContext::onShuffle() {
         } else {
             ++player.sundialCounter;
         }
+    }
+}
+
+void BattleContext::scry(int amount) {
+    // ScryAction.update(): nothing happens once the monsters are all (basically) dead. Golden Eye adds 2
+    // when the action is built. The onScry powers fire before the draw pile is looked at, so Nirvana pays
+    // even for an empty draw pile; then an empty pile ends the action without running the discard
+    // pile's triggerOnScry. Otherwise the grid shows the top cards (the card on top first) and the
+    // player discards any subset. The grid cannot show more than the 10 cards a pick mask can address.
+    if (monsters.areMonstersBasicallyDead()) {
+        return;
+    }
+    if (player.hasRelic<R::GOLDEN_EYE>()) {
+        amount += 2;
+    }
+    if (player.hasStatus<PS::NIRVANA>()) {
+        addToBot(Actions::GainBlock(player.getStatus<PS::NIRVANA>()));
+    }
+    if (cards.drawPile.empty()) {
+        return;
+    }
+    const int shown = std::min({amount, static_cast<int>(cards.drawPile.size()), 10});
+    openSimpleCardSelectScreen(CardSelectTask::SCRY, shown);
+    cardSelectInfo.canPickAnyNumber = true;
+    cardSelectInfo.canPickZero = true;
+}
+
+void BattleContext::chooseScryCards(const fixed_list<int,10> &idxs) {
+    // idxs count from the top of the draw pile. The game moves the picked cards to the discard pile in the
+    // order they were clicked; the canonical order here is top first. Removing from the top down never
+    // shifts a lower position, so every pick can be addressed against the original size.
+    const int size = static_cast<int>(cards.drawPile.size());
+    for (const int idx : idxs) {
+        const CardInstance c = cards.drawPile[size - 1 - idx];
+        cards.removeFromDrawPileAtIdx(size - 1 - idx);
+        cards.moveToDiscardPile(c);
+    }
+    watcherOnScryResolved(*this);
+}
+
+void BattleContext::openChooseOne(int kind) {
+    openSimpleCardSelectScreen(CardSelectTask::CHOOSE_ONE, 1);
+    cardSelectInfo.data0 = kind;
+    // Stance Potion offers ChooseWrath and ChooseCalm, which have no card ids; Wish offers its three result cards.
+    cardSelectInfo.cards = kind == 0 ? std::array<CardId, 3>{CardId::INVALID, CardId::INVALID, CardId::INVALID}
+        : std::array<CardId, 3>{CardId::BECOME_ALMIGHTY, CardId::FAME_AND_FORTUNE, CardId::LIVE_FOREVER};
+}
+
+void BattleContext::chooseOneOption(int idx) {
+    const int kind = cardSelectInfo.data0;
+    if (kind == 0) {
+        // ChooseWrath / ChooseCalm.onChoseThisOption: addToBot(ChangeStanceAction).
+        addToBot(Actions::ChangeStance(idx == 0 ? Stance::WRATH : Stance::CALM));
+    } else {
+        watcherChooseWishOption(*this, cardSelectInfo.cards[idx], kind == 2);
     }
 }
 
@@ -3227,6 +3329,8 @@ CardInstance BattleContext::createGeneratedCard(CardId id, bool upgraded) const 
 
 void BattleContext::chooseCodexCard(CardId id) {
     CardInstance c = createGeneratedCard(id);
+    // ShowCardAndAddToDrawPileEffect upgrades the card under MasterRealityPower.
+    if (player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
     c.uniqueId = static_cast<std::int16_t>(cards.nextUniqueCardId++);
     cards.notifyAddCardToCombat(c);
     cards.shuffleIntoDrawPile(cardRandomRng, c);
@@ -3303,7 +3407,13 @@ void BattleContext::chooseDiscoveryCard(CardId id) {
             generateDiscoveryCards(cardRandomRng, player.cc, cardSelectInfo.discoveryType);
     }
     CardInstance c = createGeneratedCard(id);
+    // MasterRealityPower: DiscoveryAction upgrades the pick itself; Foreign Influence's ShowCardAndAddToHand / ToDiscard
+    // effects do the same. Both go to the hand or the discard pile, so the upgrade comes first either way.
+    if (player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
     if (cardSelectInfo.discoveryZeroCost) c.setCostForTurn(0);
+    // Truth (Silent acceptance A0 n=7, Attack Potion): a Discovered Eviscerate ends the turn at its cost minus the
+    // cards discarded this turn, not at 0 -- Eviscerate.triggerWhenDrawn's setCostForTurn runs after Discovery's.
+    if (c.getId() == CardId::EVISCERATE) c.setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
 
     for (int i = 0; i < discoveryAmount; ++i) {
         if (cards.cardsInHand + 1 <= CardManager::MAX_HAND_SIZE) {
@@ -3386,6 +3496,9 @@ void BattleContext::chooseSetupCard(int handIdx) {
     }
     cards.removeFromHandAtIdx(handIdx);
     cards.moveToDrawPileTop(chosen);
+    // Truth (combined acceptance, Silent A0 n=8): CardGroup.moveToDeck does not reset costForTurn, so a Setup'd
+    // Eviscerate keeps its cost minus this turn's discards in the draw pile until the next turn start.
+    if (chosen.getId() == CardId::EVISCERATE) cards.drawPile.back().setCostForTurn(chosen.costForTurn);
 }
 
 void BattleContext::chooseDrawToHandCards(const int *idxs, int cardCount) {
@@ -3425,6 +3538,30 @@ void BattleContext::chooseDiscardOneCard(int handIdx) {
     onManualDiscard(chosen);
 }
 
+void BattleContext::applyNightmare(const CardInstance &card, int amount) {
+    // NightmareAction: addToTop(ApplyPowerAction(NightmarePower(card copy))). A second power
+    // stacks its amount onto the first and keeps the first card.
+    addToTop({[=] (BattleContext &bc) {
+        Player &p = bc.player;
+        if (!p.hasStatus<PS::NIGHTMARE>()) {
+            p.nightmareCardId = static_cast<std::uint16_t>(card.getId());
+            p.nightmareCardUpgraded = card.isUpgraded();
+            p.nightmareCardSpecialData = card.specialData;
+            p.nightmareCardCost = card.cost;
+        }
+        p.buff<PS::NIGHTMARE>(amount);
+    }});
+}
+
+void BattleContext::chooseNightmareCard(int handIdx) {
+    // The picked card leaves the hand for the select screen and NightmareAction adds it back
+    // at the end of the hand, so the hand order changes.
+    const CardInstance chosen = cards.hand[handIdx];
+    cards.removeFromHandAtIdx(handIdx);
+    cards.moveToHand(chosen);
+    applyNightmare(chosen, 3);
+}
+
 void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
     if (idxs.empty()) {
         return;
@@ -3443,6 +3580,35 @@ void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
     }
 }
 
+
+void BattleContext::chooseDiscardCards(const fixed_list<int, 10> &picked) {
+    auto idxs = picked;
+    std::sort(idxs.begin(), idxs.end());
+    // DiscardAction (manual) with a hand picker: each selected card, in click order,
+    // goes to the discard pile, then its own hook, then the per-turn discard count.
+    // Picks come in ascending hand order (the mask), so the live transport clicks that order.
+    int removedBefore = 0;
+    for (const auto handIdx : idxs) {
+        chooseDiscardOneCard(handIdx - removedBefore);
+        ++removedBefore;
+    }
+}
+
+void BattleContext::chooseRetainCards(const fixed_list<int, 10> &picked) {
+    auto idxs = picked;
+    std::sort(idxs.begin(), idxs.end());
+    // RetainCardsAction: each selected card leaves the hand when clicked and comes back on top
+    // of it (the end) when the screen closes, with retain set unless it is Ethereal.
+    // DiscardAtEndOfTurn then keeps exactly those, restored after any self-retaining cards.
+    int removedBefore = 0;
+    for (const auto handIdx : idxs) {
+        CardInstance c = cards.hand[handIdx - removedBefore];
+        cards.removeFromHandAtIdx(handIdx - removedBefore);
+        ++removedBefore;
+        if (!c.isEthereal()) c.retain = true;
+        cards.moveToHand(c);
+    }
+}
 
 namespace sts {
 

@@ -9,7 +9,9 @@ steps after it.
     python tools/check_step_replay.py [fixture ...]
 
 With no arguments, every fixture under `fixtures/native/` whose `source.upstream` is set (the
-traces of destire-mio/sts-silent-gpu, see tools/truth_calibration/upstream_traces.py) is graded.
+traces of destire-mio/sts-silent-gpu, see tools/truth_calibration/upstream_traces.py) or whose first
+checkpoint carries `rng_state` (the maintainer-truth single-card cases of Silent and Watcher) is graded;
+named fixtures are always graded.
 
 A step ends at the next checkpoint that is not a card selection: Java shows the half-resolved
 selection screen, the simulator resolves a choice in one action, so choose and proceed are graded
@@ -45,6 +47,9 @@ from sim_patch.parity.adapter import RNG_NAMES  # noqa: E402
 MATCH, DIFFERS, BLOCKED, ENV, ENDED = 'match', 'differs', 'blocked', 'env', 'ended'
 NOT_OBSERVED = ('/cards_drawn', '/energy_wasted')
 ENV_UNALIGNED = ('/end_turn_shuffle',)
+AUTOPLAYS = ('Omniscience',)
+HISTORY = ('/player/last_card_type_played', '/player/previous_card_type_played')
+BASE_COST = re.compile(r'/piles/\w+/\d+/base_cost$')
 UNKNOWN_NAME = re.compile(r'unknown enum name: (\w+)')
 UNIMPLEMENTED_CARD = re.compile(r'attempted to use unimplemented card: (.+)')
 # The importer asks for a value only the game's own state holds (a Louse's rolled bite, a Guardian's
@@ -55,6 +60,10 @@ HIDDEN_STATE = re.compile(r'^(?:The )?(.+?) snapshot (?:requires|is missing) (.+
 # the result as combat_state.energy_per_turn; an observation has no such field, so the grader derives it.
 ENERGY_RELICS = ('Busted Crown', 'Coffee Dripper', 'Cursed Key', 'Ectoplasm', 'Fusion Hammer', 'Mark of Pain',
                  "Philosopher's Stone", 'Runic Dome', 'Sozu', 'Velvet Choker')
+
+# The recorded pick actions of a multi-card screen: kind -> (the click, the confirm).
+PICKS = {'hand_select': ('hand_select', 'hand_confirm'), 'hand_confirm': ('hand_select', 'hand_confirm'),
+         'grid': ('grid', 'grid_confirm'), 'grid_confirm': ('grid', 'grid_confirm')}
 
 _state = {}
 
@@ -87,7 +96,48 @@ def step_view(case, k):
     combat.pop('end_turn_shuffle', None)
     combat['relic_combat_state'] = {}
     combat['energy_per_turn'] = 3 + sum(r['id'] in ENERGY_RELICS for r in obs['relics'])
+    if case['character'] == 'WATCHER':
+        combat.update(card_history(case, k))
+    stored = nightmare_card(case, k)
+    for power in combat['player']['powers']:
+        if power['id'] == 'Night Terror' and stored and 'card' not in power:
+            power['card'] = stored
     return view
+
+
+def card_history(case, k):
+    """The card history a Watcher observation does not carry, rebuilt from the recording before checkpoint k:
+    the types of the last two cards played (Crush Joints, Follow Up, Sash Whip, Sanctity read the one before
+    themselves) and the Mantra gained so far (Brilliance), the sum of the Mantra rises between checkpoints.
+    A Mantra payment into Divinity cannot be told from a loss, so such a rise is not counted."""
+    comparator, _ = _comparator()
+    sts, bridge = comparator.sts, comparator.bridge
+    types = []
+    for action in case['actions'][:k]:
+        if action['kind'] == 'play':
+            name = bridge.CARD_ALIASES.get(action['card'], bridge.enum_key(action['card']))
+            types.append(str(sts.Card(sts.CardId(sts.card_id_from_name(name))).type).split('.')[-1])
+    mantra = [c['observation']['player']['mantra'] for c in case['checkpoints'][:k + 1]]
+    gained = sum(max(0, b - a) for a, b in zip(mantra, mantra[1:]))
+    last, previous = (types[-1:] or ['NONE'])[0], (types[-2:-1] or ['NONE'])[0]
+    # Lesson Learned's miscRng draw: the master-deck cards that canUpgrade(), read from the recorded deck at checkpoint k.
+    upgradable = sum(
+        1 for c in case['checkpoints'][k]['observation']['deck']
+        if (sts.Card(sts.CardId(sts.card_id_from_name(bridge.CARD_ALIASES.get(c['id'], bridge.enum_key(c['id']))))).upgradable
+            and not c['upgrades']) or c['id'] == 'SearingBlow')
+    return {'last_card_type_played': last, 'previous_card_type_played': previous, 'mantra_gained_this_combat': gained,
+            'master_deck_upgradable_count': upgradable}
+
+
+def nightmare_card(case, k):
+    """Night Terror's stored card, which an observation does not carry: the card the recording picked
+    on the selection screen that opened before checkpoint k, read from the hand it was picked from."""
+    actions, cps = case['actions'], case['checkpoints']
+    for i in range(k - 1, -1, -1):
+        if actions[i]['kind'] == 'hand_select' and i > 0 and actions[i - 1].get('card') == 'Night Terror':
+            picked = cps[i]['observation']['piles']['hand'][actions[i]['index']]
+            return {**gaps.card(picked['id'], picked['upgrades'], picked['cost']), 'base_damage': -1, 'base_block': -1}
+    return None
 
 
 def sim_action(sts, action):
@@ -99,9 +149,29 @@ def sim_action(sts, action):
         return sts.SearchAction(sts.SearchActionType.END_TURN)
     if kind == 'hand_select':
         return sts.SearchAction(sts.SearchActionType.SINGLE_CARD_SELECT, action['index'])
-    if kind == 'hand_confirm':
+    if kind in ('hand_confirm', 'grid_confirm'):
         return None  # Java needs an explicit acknowledgement; the single select already resolved
+    if kind in ('grid', 'pick'):
+        return sts.SearchAction(sts.SearchActionType.SINGLE_CARD_SELECT, action['index'])
     raise NotImplementedError(f'the step grade does not drive {kind} actions')
+
+
+def omniscience_pile_index(sts, battle, grid_index):
+    """The draw pile position of the card at a grid position of Omniscience's screen. OmniscienceAction shows a
+    copy of the draw pile sorted by name (an upgraded card's ends in +, a stable sort), then by rarity from RARE
+    down to BASIC (also stable), then status cards last; the simulator addresses the pile itself."""
+    rarity_rank = {'BASIC': 0, 'SPECIAL': 1, 'COMMON': 2, 'UNCOMMON': 3, 'RARE': 4, 'CURSE': 5}
+
+    def key(position):
+        card = battle.draw_pile[position]
+        shown = sts.Card(sts.CardId(int(card.id)))
+        name = str(shown).split('Card ', 1)[1].rstrip('>').rstrip('+') + ('+' if card.upgrade_count else '')
+        return name, rarity_rank[str(shown.rarity).split('.')[-1]], str(shown.type).split('.')[-1] == 'STATUS'
+
+    order = sorted(range(len(battle.draw_pile)), key=lambda n: key(n)[0])
+    order = sorted(order, key=lambda n: -key(n)[1])
+    order = sorted(order, key=lambda n: key(n)[2])
+    return order[grid_index]
 
 
 def name_of(raw, obs):
@@ -150,7 +220,7 @@ def step_ranges(case):
             k += 1
             continue
         end = k + 1
-        while end < n and cps[end]['observation']['phase'] == 'CARD_SELECT':
+        while end < n and cps[end]['observation']['phase'] in ('CARD_SELECT', 'CARD_PICK'):
             end += 1
         out.append((k, end))
         k = end
@@ -171,6 +241,11 @@ def kept(differences):
     out, env, unobserved = [], [], 0
     for d in differences:
         if not parity_differences.kept(d) or d['path'].startswith('/legacy/monster_attack_damage_and_count'):
+            continue
+        if BASE_COST.match(d['path']):
+            # The observation's cost is the cost for the turn; the base cost is not recorded, and gaps.card
+            # assumes the two are equal. A card made free for the turn (Foreign Influence+) keeps its base cost.
+            unobserved += 1
             continue
         if d['path'].startswith(NOT_OBSERVED):
             unobserved += 1
@@ -198,8 +273,32 @@ def grade_step(case, k, end):
     try:
         view = step_view(case, k)
         battle = comparator.import_battle(view, require_search_state=True)
-        for i in range(k, end):
-            act = sim_action(sts, case['actions'][i])
+        click_order = False  # a multi pick the recording clicked out of hand order
+        i = k - 1
+        while i + 1 < end:
+            i += 1
+            picks, multi = [], False
+            if case['actions'][i]['kind'] in PICKS and battle.input_state == sts.InputState.CARD_SELECT:
+                legal = sts.get_legal_actions(battle)
+                multi = bool(legal) and all(a.action_type == sts.SearchActionType.MULTI_CARD_SELECT for a in legal)
+            if multi:
+                # A hand picker taking several cards: the recording clicks cards one by one (each click
+                # leaves the list, so later indices shift) and confirms; the simulator takes the whole set.
+                select, confirm = PICKS[case['actions'][i]['kind']]
+                order = list(range(battle.hand_size)) if hasattr(battle, 'hand_size') else list(range(len(battle.hand)))
+                while i < end and case['actions'][i]['kind'] == select:
+                    # A hand picker shifts the list on every click; a grid (scry, Meditate) keeps its places.
+                    picks.append(order.pop(case['actions'][i]['index']) if select == 'hand_select' else case['actions'][i]['index'])
+                    i += 1
+                if i >= end or case['actions'][i]['kind'] != confirm:
+                    i -= 1  # no confirm in this step: treat the clicks as the whole set
+                click_order = click_order or picks != sorted(picks)
+                act = sts.SearchAction(sts.SearchActionType.MULTI_CARD_SELECT, sum(1 << p for p in picks))
+            else:
+                act = sim_action(sts, case['actions'][i])
+                if case['actions'][i]['kind'] == 'grid' and i > 0 and case['actions'][i - 1].get('card') == 'Omniscience':
+                    act = sts.SearchAction(sts.SearchActionType.SINGLE_CARD_SELECT,
+                                           omniscience_pile_index(sts, battle, case['actions'][i]['index']))
             if act is None:
                 continue
             if not act.is_valid(battle):
@@ -211,6 +310,16 @@ def grade_step(case, k, end):
             row['status'] = ENDED
             return row
         found, env, row['unobserved'] = kept(comparator.compare_battle(step_view(case, end), battle)['differences'])
+        if any(a.get('card') in AUTOPLAYS for a in case['actions'][k:end]):
+            # The cards a card plays by itself join the played history, and the recording does not say which type
+            # they were; card_history cannot rebuild it, so the history fields are not compared after such a step.
+            found = [d for d in found if not d['path'].startswith(HISTORY)]
+        if click_order:
+            # The simulator takes a picked set and applies it in hand order (the live transport clicks
+            # that order too); the recording's click order only reorders what the pick touches: the
+            # discard pile, the retained cards in the hand and a shuffle that follows. Per-slot
+            # differences there are ignored; pile sizes and everything else still count.
+            found = [d for d in found if not re.match(r'/piles/(hand|discard_pile|draw_pile)/\d+/', d['path'])]
     except (ValueError, KeyError, RuntimeError, NotImplementedError) as error:
         cause = blocked_cause(error, obs)
         row.update(status=BLOCKED if cause else DIFFERS,
@@ -231,15 +340,18 @@ def grade_case(case):
     return [grade_step(case, k, end) for k, end in step_ranges(case)]
 
 
-def is_upstream(case):
-    return bool(case.get('source', {}).get('upstream'))
+def is_graded(case):
+    """Fixtures graded without being named: the upstream traces and the maintainer-truth fixtures that carry the
+    streams' full state (rng_state); the older Defect captures hold a placeholder fight a step cannot start from."""
+    return bool(case.get('source', {}).get('upstream')) or 'rng_state' in case['checkpoints'][0]['observation']
 
 
 def main(argv=None):
-    paths = [Path(a) for a in (argv if argv is not None else sys.argv[1:])]
+    named = argv if argv is not None else sys.argv[1:]
+    paths = [Path(a) for a in named]
     if not paths:
         paths = sorted(gaps.NATIVE_DIR.rglob('*.json.gz'))
-    cases = [c for c in (gaps.read_case(p) for p in paths) if is_upstream(c) or argv]
+    cases = [c for c in (gaps.read_case(p) for p in paths) if is_graded(c) or named]
     if not cases:
         print('FAIL: no upstream fixtures to grade')
         return 1

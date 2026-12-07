@@ -231,8 +231,10 @@ namespace sts::digest {
         LEAF(haveUsedNecronomiconThisTurn); LEAF(emotionChipPulse); LEAF(reboundJustEvoked);
         LEAF(combustHpLoss); LEAF(devaFormEnergyPerTurn); LEAF(echoFormCardsDoubled); LEAF(panacheCounter);
         LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn);
-        LEAF(powersPlayedThisCombat);
+        LEAF(powersPlayedThisCombat); LEAF(lastCardTypePlayed); LEAF(previousCardTypePlayed); LEAF(mantraGainedThisCombat); LEAF(masterDeckUpgradable);
         LEAF(orangePelletsCardTypesPlayed); LEAF(cardsDiscardedThisTurn);
+        LEAF(hoveringKiteTriggered); LEAF(nightmareCardId); LEAF(nightmareCardUpgraded);
+        LEAF(nightmareCardSpecialData); LEAF(nightmareCardCost);
         LEAF(lightningChanneledThisCombat); LEAF(frostChanneledThisCombat);
         LEAF(lastAttackUnblockedDamage); LEAF(timesDamagedThisCombat);
         {
@@ -289,7 +291,8 @@ namespace sts::digest {
         // and Discovery fill cards (every other task leaves stale or uninitialised stack bytes there).
         if (selecting) {
             LEAF(cardSelectTask);
-            if (x.cardSelectTask == CardSelectTask::CODEX || x.cardSelectTask == CardSelectTask::DISCOVERY)
+            if (x.cardSelectTask == CardSelectTask::CODEX || x.cardSelectTask == CardSelectTask::DISCOVERY ||
+                x.cardSelectTask == CardSelectTask::CHOOSE_ONE)
                 for (int i = 0; i < 3; ++i) { auto s = v.in("cards", i); v.leaf("v", x.cards[i]); }
         }
         LEAF(canPickZero); LEAF(canPickAnyNumber); LEAF(pickCount); LEAF(data0); LEAF(discoveryZeroCost);
@@ -355,6 +358,8 @@ namespace sts {
             LEAF(seed); LEAF(floorNum); LEAF(encounter); LEAF(loopCount); LEAF(energyWasted); LEAF(cardsDrawn);
             { auto s = v.in("aiRng"); visitRandom(v, x.aiRng); }
             { auto s = v.in("cardRandomRng"); visitRandom(v, x.cardRandomRng); }
+            { auto s = v.in("cardRng"); visitRandom(v, x.cardRng); }
+            LEAF(cardRngKnown);
             { auto s = v.in("miscRng"); visitRandom(v, x.miscRng); }
             { auto s = v.in("monsterHpRng"); visitRandom(v, x.monsterHpRng); }
             { auto s = v.in("potionRng"); visitRandom(v, x.potionRng); }
@@ -363,7 +368,7 @@ namespace sts {
             LEAF(ascension); LEAF(outcome); LEAF(killCurHp); LEAF(inputState);
             { auto s = v.in("cardSelectInfo"); visitCardSelectInfo(v, x.cardSelectInfo, x.inputState == InputState::CARD_SELECT); }
             LEAF(monsterTurnIdx); LEAF(isBattleOver); LEAF(endTurnQueued); LEAF(endTurnAfterVictory);
-            LEAF(turnHasEnded); LEAF(skipMonsterTurn);
+            LEAF(turnHasEnded); LEAF(skipMonsterTurn); LEAF(skippedMonsterTurns);
             { auto s = v.in("actionQueue"); DigestAccess::actionQueue(v, x.actionQueue); }
             { auto s = v.in("cardQueue"); visitCardQueue(v, x.cardQueue); }
             LEAF(potionCount); LEAF(potionCapacity);

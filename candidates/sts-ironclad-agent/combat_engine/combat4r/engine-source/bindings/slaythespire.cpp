@@ -70,6 +70,23 @@ namespace {
         throw std::invalid_argument("unknown snapshot character: " + name);
     }
 
+    // A CardType name, or NONE while fewer cards than that were played; absent reads as NONE.
+    std::int8_t snapshotCardType(const py::dict &player, const char *key) {
+        if (!player.contains(key)) return static_cast<std::int8_t>(CardType::INVALID);
+        const auto name = py::cast<std::string>(player[key]);
+        static const std::pair<const char *, CardType> types[] = {{"ATTACK", CardType::ATTACK}, {"SKILL", CardType::SKILL},
+            {"POWER", CardType::POWER}, {"CURSE", CardType::CURSE}, {"STATUS", CardType::STATUS}, {"NONE", CardType::INVALID}};
+        for (const auto &entry : types) {
+            if (name == entry.first) return static_cast<std::int8_t>(entry.second);
+        }
+        throw std::invalid_argument(std::string("unknown snapshot ") + key + ": " + name);
+    }
+
+    const char *cardTypeSnapshotName(std::int8_t type) {
+        static const char *const names[] = {"ATTACK", "SKILL", "POWER", "CURSE", "STATUS", "NONE"};
+        return names[type >= 0 && type < 5 ? type : 5];
+    }
+
     CardInstance snapshotCard(const py::dict &src, int uniqueId) {
         const auto id = static_cast<CardId>(py::cast<int>(src["id"]));
         if (id == CardId::INVALID) throw std::invalid_argument("snapshot card id is INVALID");
@@ -226,6 +243,9 @@ namespace {
             const auto rngs = py::cast<py::dict>(snapshot["rngs"]);
             bc.aiRng = randomFromSnapshot(py::cast<py::dict>(rngs["ai"]));
             bc.cardRandomRng = randomFromSnapshot(py::cast<py::dict>(rngs["card_random"]));
+            // Optional: the map-level cardRng, when the observation carries the whole stream.
+            bc.cardRngKnown = rngs.contains("card");
+            bc.cardRng = bc.cardRngKnown ? randomFromSnapshot(py::cast<py::dict>(rngs["card"])) : Random();
             bc.miscRng = randomFromSnapshot(py::cast<py::dict>(rngs["misc"]));
             bc.monsterHpRng = randomFromSnapshot(py::cast<py::dict>(rngs["monster_hp"]));
             bc.potionRng = randomFromSnapshot(py::cast<py::dict>(rngs["potion"]));
@@ -264,15 +284,41 @@ namespace {
         bc.player.cardsDiscardedThisTurn = snapshot.contains("cards_discarded_this_turn") ? py::cast<int>(snapshot["cards_discarded_this_turn"]) : 0;
         bc.player.timesDamagedThisCombat = snapshot.contains("times_damaged") ? py::cast<int>(snapshot["times_damaged"]) : 0;
         bc.player.powersPlayedThisCombat = snapshot.contains("powers_played_this_combat") ? py::cast<int>(snapshot["powers_played_this_combat"]) : 0;
+        // GameActionManager.cardsPlayedThisCombat: the type of its last and second-to-last card, and mantraGained.
+        // Absent means none yet, which is exact only before the first play of the combat.
+        bc.player.lastCardTypePlayed = snapshotCardType(player, "last_card_type_played");
+        bc.player.previousCardTypePlayed = snapshotCardType(player, "previous_card_type_played");
+        if (player.contains("mantra_gained_this_combat")) {
+            const int gained = py::cast<int>(player["mantra_gained_this_combat"]);
+            if (gained < 0) throw std::invalid_argument("snapshot mantra_gained_this_combat is negative");
+            bc.player.mantraGainedThisCombat = static_cast<int16_t>(gained);
+        }
+        // Absent: the engine assumes an upgradable master-deck card (Player::masterDeckUpgradable).
+        if (player.contains("master_deck_upgradable_count")) {
+            const int upgradable = py::cast<int>(player["master_deck_upgradable_count"]);
+            if (upgradable < 0) throw std::invalid_argument("snapshot master_deck_upgradable_count is negative");
+            bc.player.masterDeckUpgradable = static_cast<int16_t>(upgradable);
+        }
         if (player.contains("powers")) {
             std::vector<Player::PowerRef> snapshotOrder;
             for (const auto item : py::cast<py::list>(player["powers"])) {
                 const auto power = py::cast<py::dict>(item);
                 const auto status = static_cast<PlayerStatus>(py::cast<int>(power["id"]));
                 const int amount = py::cast<int>(power["amount"]);
+                if (status == PlayerStatus::NIGHTMARE && power.contains("card")) {
+                    // NightmarePower.card. An older capture has no card: the status imports with an
+                    // INVALID card, which the start of turn skips, and the comparison reports the gap.
+                    const CardInstance stored = snapshotCard(py::cast<py::dict>(power["card"]), 0);
+                    bc.player.nightmareCardId = static_cast<std::uint16_t>(stored.getId());
+                    bc.player.nightmareCardUpgraded = stored.isUpgraded();
+                    bc.player.nightmareCardSpecialData = stored.specialData;
+                    bc.player.nightmareCardCost = stored.cost;
+                }
                 if (status == PlayerStatus::PANACHE) bc.player.panacheCounter = power.contains("counter") ? py::cast<int>(power["counter"]) : 5;
                 if (status == PlayerStatus::COMBUST) bc.player.combustHpLoss = power.contains("misc") ? py::cast<int>(power["misc"]) : 1;
                 if (status == PlayerStatus::ECHO_FORM && power.contains("misc")) bc.player.echoFormCardsDoubled = py::cast<int>(power["misc"]);
+                // DevaPower.energyGainAmount is private and not exported yet; a power without it is read as a fresh one.
+                if (status == PlayerStatus::DEVA) bc.player.devaFormEnergyPerTurn = power.contains("misc") ? py::cast<int>(power["misc"]) : amount;
                 if (status == PlayerStatus::THE_BOMB) {
                     if (!power.contains("bomb_turns")) throw std::invalid_argument("Bomb snapshot requires remaining turns");
                     const int turns = py::cast<int>(power["bomb_turns"]);
@@ -493,6 +539,10 @@ namespace {
         }
         bc.player.redSkullActive = player.contains("red_skull_active") ? py::cast<bool>(player["red_skull_active"])
             : bc.player.hasRelic<RelicId::RED_SKULL>() && bc.player.isBloodied;
+        // HoveringKite.triggeredThisTurn, private relic state. An older capture has none: the flag
+        // stays clear and the comparison reports the gap.
+        if (player.contains("hovering_kite_triggered"))
+            bc.player.hoveringKiteTriggered = py::cast<bool>(player["hovering_kite_triggered"]);
         return bc;
     }
 }
@@ -1646,6 +1696,7 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("max_hp", &Player::maxHp)
         .def_readonly("is_bloodied", &Player::isBloodied)
         .def_readonly("red_skull_active", &Player::redSkullActive)
+        .def_readonly("hovering_kite_triggered", &Player::hoveringKiteTriggered)
         .def_readonly("block", &Player::block)
         .def_readonly("energy", &Player::energy)
         .def_readonly("strength", &Player::strength)
@@ -1656,7 +1707,17 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("energy_per_turn", &Player::energyPerTurn)
         .def_readonly("card_draw_per_turn", &Player::cardDrawPerTurn)
         .def_readonly("panache_counter", &Player::panacheCounter)
+        .def_property_readonly("nightmare_card", [](const Player &p) -> pybind11::object {
+            if (!p.hasStatus<PlayerStatus::NIGHTMARE>()) return pybind11::none();
+            pybind11::dict card;
+            card["id"] = static_cast<int>(p.nightmareCardId);
+            card["upgraded"] = p.nightmareCardUpgraded;
+            card["misc"] = static_cast<int>(p.nightmareCardSpecialData);
+            card["cost"] = static_cast<int>(p.nightmareCardCost);
+            return card;
+        })
         .def_readonly("combust_hp_loss", &Player::combustHpLoss)
+        .def_readonly("deva_form_energy_per_turn", &Player::devaFormEnergyPerTurn)
         .def_property_readonly("character", [](const Player &p) {
             return std::string(characterClassEnumNames[static_cast<int>(p.cc)]);
         })
@@ -1666,6 +1727,14 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("orb_slots", &Player::orbSlots)
         .def_readonly("lightning_channeled_this_combat", &Player::lightningChanneledThisCombat)
         .def_readonly("powers_played_this_combat", &Player::powersPlayedThisCombat)
+        .def_readonly("mantra_gained_this_combat", &Player::mantraGainedThisCombat)
+        .def_readonly("master_deck_upgradable", &Player::masterDeckUpgradable)
+        .def_property_readonly("last_card_type_played", [](const Player &p) {
+            return std::string(cardTypeSnapshotName(p.lastCardTypePlayed));
+        })
+        .def_property_readonly("previous_card_type_played", [](const Player &p) {
+            return std::string(cardTypeSnapshotName(p.previousCardTypePlayed));
+        })
         .def_readonly("frost_channeled_this_combat", &Player::frostChanneledThisCombat)
         .def_property_readonly("orbs", [](const Player &p) {
             static const char *const names[] = {"EMPTY", "DARK", "FROST", "FUSION", "LIGHTNING"};
@@ -1818,6 +1887,7 @@ PYBIND11_MODULE(slaythespire, m) {
             pybind11::dict values;
             values["ai"] = state(bc.aiRng);
             values["card_random"] = state(bc.cardRandomRng);
+            if (bc.cardRngKnown) values["card"] = state(bc.cardRng);
             values["misc"] = state(bc.miscRng);
             values["monster_hp"] = state(bc.monsterHpRng);
             values["potion"] = state(bc.potionRng);

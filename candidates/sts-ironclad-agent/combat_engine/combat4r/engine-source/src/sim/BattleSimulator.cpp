@@ -5,6 +5,7 @@
 #include "sim/BattleSimulator.h"
 #include "game/GameContext.h"
 #include "combat/BattleContext.h"
+#include "combat/WatcherSkillsMZ.h"
 #include "sim/ConsoleSimulator.h"
 #include "sim/PrintHelpers.h"
 #include "sim/SimHelpers.h"
@@ -337,6 +338,13 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
+        case CardSelectTask::SCRY:
+            os << "Scry: Choose any of the top cards of your draw pile to discard (0 is the top card; none keeps all).\n";
+            for (int i = 0; i < bc->cardSelectInfo.pickCount; ++i) {
+                os << i << ": " << bc->cards.drawPile[bc->cards.drawPile.size() - 1 - i] << '\n';
+            }
+            break;
+
         case CardSelectTask::HEADBUTT:
             os << "Headbutt Action: Choose a card from your discard pile to put on top of your draw pile.\n";
             printCardOptionsHelper(os, bc->cards.discardPile.begin(), bc->cards.discardPile.end());
@@ -349,7 +357,14 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
             printCardOptionsHelper(os, bc->cards.discardPile.begin(), bc->cards.discardPile.end());
             break;
 
+        case CardSelectTask::OMNISCIENCE:
+            os << "Omniscience: Choose a card from your draw pile to play twice.\n";
+            printCardOptionsHelper(os, bc->cards.drawPile.begin(), bc->cards.drawPile.end());
+            break;
+
         case CardSelectTask::NIGHTMARE:
+            os << "Night Terror: Choose a card in your hand to copy next turn.\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
         case CardSelectTask::SECRET_TECHNIQUE:
@@ -381,6 +396,16 @@ void BattleSimulator::printCardSelectActions(std::ostream &os) const {
 
         case CardSelectTask::WARCRY:
             os << "Choose a card from your hand to put on top of your draw pile.\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
+            break;
+
+        case CardSelectTask::DISCARD_MANY:
+            os << "Choose exactly " << bc->cardSelectInfo.pickCount << " cards from your hand to discard. (indices separated by spaces)\n";
+            printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
+            break;
+
+        case CardSelectTask::RETAIN_MANY:
+            os << "Choose up to " << bc->cardSelectInfo.pickCount << " cards from your hand to retain. (indices separated by spaces; none for zero)\n";
             printCardOptionsHelper(os, bc->cards.hand.begin(), bc->cards.hand.begin() + bc->cards.cardsInHand);
             break;
 
@@ -481,6 +506,13 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
             bc->chooseGambleCards(getIdxListFromString(action));
             break;
 
+        case CardSelectTask::SCRY: {
+            auto idxs = getIdxListFromString(action);
+            std::sort(idxs.begin(), idxs.end());
+            bc->chooseScryCards(idxs);
+            break;
+        }
+
         case CardSelectTask::HEADBUTT:
             bc->chooseHeadbuttCard(std::stoi(action));
             break;
@@ -493,14 +525,33 @@ void BattleSimulator::takeCardSelectAction(const std::string &action) {
             bc->chooseDiscardToHandCard(std::stoi(action), true);
             break;
 
-        case CardSelectTask::MEDITATE:  // todo
+        case CardSelectTask::MEDITATE:
+            // Console play takes one pick; a two-card Meditate asks again until the count is reached.
+            bc->cardSelectInfo.selectedIndices.push_back(std::stoi(action));
+            if (static_cast<int>(bc->cardSelectInfo.selectedIndices.size()) >= bc->cardSelectInfo.pickCount) {
+                watcherChooseMeditateCards(*bc, bc->cardSelectInfo.selectedIndices);
+                bc->cardSelectInfo.selectedIndices.clear();
+            }
             break;
 
-        case CardSelectTask::NIGHTMARE:  // todo
+        case CardSelectTask::OMNISCIENCE:
+            watcherChooseOmniscienceCard(*bc, std::stoi(action));
+            break;
+
+        case CardSelectTask::NIGHTMARE:
+            bc->chooseNightmareCard(std::stoi(action));
             break;
 
         case CardSelectTask::DISCARD_ONE:
             bc->chooseDiscardOneCard(std::stoi(action));
+            break;
+
+        case CardSelectTask::DISCARD_MANY:
+            bc->chooseDiscardCards(getIdxListFromString(action));
+            break;
+
+        case CardSelectTask::RETAIN_MANY:
+            bc->chooseRetainCards(getIdxListFromString(action));
             break;
 
         case CardSelectTask::RECYCLE: // todo

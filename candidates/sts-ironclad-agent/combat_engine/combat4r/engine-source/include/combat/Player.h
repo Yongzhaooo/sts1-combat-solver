@@ -22,7 +22,9 @@
 
 #include <constants/CharacterClasses.h>
 #include <constants/Relics.h>
+#include <constants/Cards.h>
 #include <constants/PlayerStatusEffects.h>
+#include <constants/Cards.h>
 #include <data_structure/fixed_list.h>
 
 // powers that use justApplied:
@@ -131,8 +133,32 @@ namespace sts {
         int16_t attacksPlayedThisTurn = 0;
         int16_t skillsPlayedThisTurn = 0;
         int powersPlayedThisCombat = 0;
+        // The types of the last two entries of GameActionManager.cardsPlayedThisCombat, which lasts the whole
+        // combat. A card's use() sees itself last, so Crush Joints, Follow Up and Sash Whip read the second one.
+        // A CardType value, or CardType::INVALID while fewer cards than that were played.
+        std::int8_t lastCardTypePlayed = static_cast<std::int8_t>(CardType::INVALID);
+        std::int8_t previousCardTypePlayed = static_cast<std::int8_t>(CardType::INVALID);
+        // GameActionManager.mantraGained: every Mantra the combat has given, which Brilliance adds to its damage.
+        int16_t mantraGainedThisCombat = 0;
+        // Cards of the master deck that canUpgrade(): Lesson Learned's kill draws one miscRng number over them (LessonLearnedAction),
+        // none when the list is empty. -1 means the snapshot did not carry it.
+        // shortcut: -1 is read as "at least one" (a master deck almost always holds an upgradable card), so the counter advances
+        // but the drawn index, which nothing in combat reads, is arbitrary.
+        int16_t masterDeckUpgradable = -1;
+        void notePlayedCardType(CardType type) {
+            previousCardTypePlayed = lastCardTypePlayed;
+            lastCardTypePlayed = static_cast<std::int8_t>(type);
+        }
         std::bitset<3> orangePelletsCardTypesPlayed;
         int16_t cardsDiscardedThisTurn = 0;
+        // HoveringKite.triggeredThisTurn: cleared by atTurnStart, set by the first manual discard.
+        bool hoveringKiteTriggered = false;
+        // NightmarePower.card: the stat-equivalent copy made when the power was first applied
+        // (later stacks keep it). Kept as plain fields so Player stays free of CardInstance.
+        std::uint16_t nightmareCardId = 0;
+        bool nightmareCardUpgraded = false;
+        std::int16_t nightmareCardSpecialData = 0;
+        std::int8_t nightmareCardCost = 0;
         // GameActionManager.orbsChanneledThisCombat, split by orb type. Blizzard and
         // Thunder Strike scale with these counters; Recursion's rechannel counts too
         // because the game re-channels the evoked orb object.
@@ -418,12 +444,19 @@ namespace sts {
             return;
         }
 
-        if constexpr (s == PS::DOUBLE_DAMAGE || s == PS::INTANGIBLE) { // todo this is definitely wrong
+        // DoubleDamagePower is justApplied only for a monster source (isSourceMonster); Phantasmal Killer's
+        // player copy is not, so its first end of round already reduces it.
+        if constexpr (s == PS::INTANGIBLE) { // todo this is definitely wrong
             setJustApplied<s>(true);
         }
 
         if (s == PS::COMBUST) {
             ++combustHpLoss;
+        }
+
+        // DevaPower: the first copy pays 1 energy; each further copy raises the next payment by 1.
+        if (s == PS::DEVA) {
+            devaFormEnergyPerTurn = hasStatus<s>() ? devaFormEnergyPerTurn + 1 : 1;
         }
 
         if (hasStatus<s>()) {

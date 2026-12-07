@@ -611,6 +611,38 @@ namespace sts {
                 }});
                 return true;
 
+            // M1c: multi-card hand selection (DISCARD_MANY / RETAIN_MANY)
+            case CardId::CONCENTRATE:
+                // Concentrate.java: DiscardAction(p, p, magic, false), then GainEnergyAction(2).
+                bc.addToBot(Actions::DiscardCards(up ? 2 : 3));
+                bc.addToBot(Actions::GainEnergy(2));
+                return true;
+
+            case CardId::PREPARED:
+                // Prepared.java: DrawCardAction(magic), then DiscardAction(p, p, magic, false).
+                bc.addToBot(Actions::DrawCards(up ? 2 : 1));
+                bc.addToBot(Actions::DiscardCards(up ? 2 : 1));
+                return true;
+
+            case CardId::STORM_OF_STEEL:
+                // StormOfSteel.java: BladeFuryAction. It reads the hand size when it runs, then puts
+                // MakeTempCardInHand(Shiv, size) on top and DiscardAction(size) on top of that, so the
+                // whole hand goes first (no screen, each card's discard hook) and the Shivs follow.
+                bc.addToBot({[=] (BattleContext &bc) {
+                    const int size = bc.cards.cardsInHand;
+                    bc.addToTop(Actions::MakeTempCardInHand(CardId::SHIV, up, size));
+                    bc.addToTop(Actions::DiscardCards(size));
+                }});
+                return true;
+
+            case CardId::TOOLS_OF_THE_TRADE:
+                bc.addToBot(Actions::BuffPlayer<PS::TOOLS_OF_THE_TRADE>(1));
+                return true;
+
+            case CardId::WELL_LAID_PLANS:
+                bc.addToBot(Actions::BuffPlayer<PS::RETAIN_CARDS>(up ? 2 : 1));
+                return true;
+
             case CardId::CALCULATED_GAMBLE:
                 // CalculatedGambleAction(false): discard the hand, then draw that many. Both go
                 // on top (the discard first); an empty hand queues nothing.
@@ -635,6 +667,21 @@ namespace sts {
                 bc.addToBot({[=] (BattleContext &bc) { bc.obtainPotion(potion); }});
                 return true;
             }
+
+            case CardId::NIGHTMARE:
+                // Nightmare.java: NightmareAction(p, p, 3). An empty hand does nothing; a one-card
+                // hand copies it without a screen (getBottomCard is hand[0]).
+                bc.addToBot({[] (BattleContext &bc) {
+                    if (bc.cards.cardsInHand == 0) {
+                        return;
+                    }
+                    if (bc.cards.cardsInHand == 1) {
+                        bc.applyNightmare(bc.cards.hand[0], 3);
+                    } else {
+                        bc.openSimpleCardSelectScreen(CardSelectTask::NIGHTMARE, 1);
+                    }
+                }});
+                return true;
 
             case CardId::TACTICIAN:
             case CardId::REFLEX:

@@ -311,8 +311,14 @@ void Monster::die(BattleContext &bc) {
         bc.addToBot( Actions::DrawCards(1) );
     }
 
-    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>()) {
-        bc.addToBot( Actions::SetState(InputState::SELECT_ENEMY_THE_SPECIMEN_APPLY_POISON) );
+    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>() && hasStatus<MS::POISON>()) {
+        // Java TheSpecimen.onMonsterDeath: the dead monster's poison moves to a random living enemy (cardRandomRng).
+        // The all-dead case already returned above.
+        const int amount = getStatus<MS::POISON>();
+        bc.addToBot(Action{[amount](BattleContext &next) {
+            const int target = next.monsters.getRandomMonsterIdx(next.cardRandomRng, true);
+            if (target >= 0) next.addToTop(Actions::DebuffEnemy<MS::POISON>(target, amount, false));
+        }, false});
     }
     if (id == MonsterId::REPTOMANCER || id == MonsterId::THE_COLLECTOR || id == MonsterId::BRONZE_AUTOMATON) {
         // Reptomancer, TheCollector and BronzeAutomaton.die queue SuicideAction at the TOP, before card exhaust.
@@ -484,6 +490,11 @@ void Monster::attacked(BattleContext &bc, int damage, DamageType type) {
     // THORNS and HP_LOSS: an orb attack does not set the monster's thorns off.
     if (type == DamageType::NORMAL && hasStatus<MS::THORNS>()) {
         bc.addToTop(Actions::DamagePlayer(getStatus<MS::THORNS>()));
+    }
+    // BlockReturnPower.onAttacked (Talk to the Hand): like Thorns it fires for a zero or fully blocked hit, skips
+    // THORNS and HP_LOSS, and tops a GainBlockAction onto the queue for the player.
+    if (type == DamageType::NORMAL && hasStatus<MS::BLOCK_RETURN>()) {
+        bc.addToTop(Actions::GainBlock(getStatus<MS::BLOCK_RETURN>()));
     }
     if (damage > 0) {
         attackedUnblockedHelper(bc, damage, type);

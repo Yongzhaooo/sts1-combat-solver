@@ -25,10 +25,11 @@ class HandPlayRules {
                     default: break;
                 }
                 if (id == CardId::CLASH || id == CardId::SECRET_TECHNIQUE || id == CardId::SECRET_WEAPON ||
-                    id == CardId::GRAND_FINALE)
+                    id == CardId::GRAND_FINALE || id == CardId::SIGNATURE_MOVE)
                     flags |= checkPiles;
-                // Tactician and Reflex.canUse() is false: they only act when discarded.
-                if (id == CardId::TACTICIAN || id == CardId::REFLEX) flags |= invalid;
+                // Tactician and Reflex.canUse() is false: they only act when discarded. Deus Ex Machina's is false
+                // too: it only acts when drawn.
+                if (id == CardId::TACTICIAN || id == CardId::REFLEX || id == CardId::DEUS_EX_MACHINA) flags |= invalid;
                 if (cardTargetsEnemy(id, upgraded != 0)) flags |= targeted;
             }
         }
@@ -37,7 +38,7 @@ class HandPlayRules {
 
     unsigned blocked = invalid;
     bool freeAttacks;
-    static bool passesPileCheck(CardId id, const BattleContext &bc);
+    static bool passesPileCheck(const CardInstance &card, const BattleContext &bc);
 
 public:
     explicit HandPlayRules(const Player &player, bool hasLegalTarget = true)
@@ -57,7 +58,7 @@ public:
         if (flags & blocked) return false;
         if (!autoplay && bc.player.energy < card.costForTurn && !card.freeToPlayOnce &&
             !(freeAttacks && (flags & attack))) return false;
-        return !(flags & checkPiles) || passesPileCheck(card.id, bc);
+        return !(flags & checkPiles) || passesPileCheck(card, bc);
     }
 };
 

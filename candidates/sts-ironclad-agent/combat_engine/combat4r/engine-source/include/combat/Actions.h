@@ -89,6 +89,15 @@ namespace sts {
         static Action NoOpRollMove();
 
         static Action ChangeStance(Stance stance);
+        // ScryAction(amount): Golden Eye adds 2, onScry powers fire, then the top cards of the draw pile open
+        // CardSelectTask::SCRY. An empty draw pile only fires the powers.
+        static Action ScryAction(int amount);
+        // ChooseOneAction: the card-reward choose-one screen. kind 0 is Stance Potion (Wrath, Calm), kind 1 and 2
+        // are Wish (Become Almighty, Fame and Fortune, Live Forever; 2 with upgraded options).
+        static Action ChooseOneAction(int kind);
+        // DiscardToHandAction(card): moves that instance from the discard pile to the hand if it is still
+        // there and the hand has room when the action resolves.
+        static Action DiscardToHand(std::int16_t uniqueId);
         // ApplyPowerAction(MantraPower), whose threshold lives in MantraPower.stackPower.
         static Action GainMantra(int amount);
         static Action GainEnergy(int amount);
@@ -151,6 +160,11 @@ namespace sts {
         static Action CodexAction(); // Nilrys Codex onPlayerEndTurn
         static Action ExhaustMany(int limit);
         static Action GambleAction();
+        // DiscardAction(amount, not random): a hand of at most `amount` goes without a screen
+        // (top card first), otherwise the player picks exactly `amount` (DISCARD_ONE / DISCARD_MANY).
+        static Action DiscardCards(int amount);
+        // RetainCardsAction: pick up to `amount` hand cards to retain (RETAIN_MANY), queued at end of turn.
+        static Action RetainCards(int amount);
         static Action ToolboxAction();
         static Action FiendFireAction(int targetIdx, int calculatedDamage); // Fiend Fire Card
         static Action SwordBoomerangAction(int baseDamage); // Sword Boomerang
@@ -196,6 +210,7 @@ namespace sts {
         static Action EntrenchAction();
         static Action FeedAction(int idx, int damage, bool upgraded);
         static Action HandOfGreedAction(int idx, int damage, bool upgraded);
+        static Action LessonLearnedAction(int idx, int damage);
         static Action LimitBreakAction();
         static Action ReaperAction(DamageMatrix damageMatrix);
         static Action RitualDaggerAction(int idx, int damage);

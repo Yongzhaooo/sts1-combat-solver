@@ -15,7 +15,7 @@ sys.path.insert(0, str(SIM))
 
 import slaythespire as sts  # noqa: E402
 
-CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "APPARITION",
+CARD_ALIASES = {"Judgement": "JUDGMENT", "Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "APPARITION",
                 "J.A.X.": "JAX",
                 # Defect cards whose game cardID differs from the engine enum name.
                 "Strike_B": "STRIKE_BLUE", "Defend_B": "DEFEND_BLUE",
@@ -28,7 +28,11 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 # Silent cards whose game cardID is the card's old working name.
                 "Crippling Poison": "CRIPPLING_CLOUD", "Night Terror": "NIGHTMARE",
                 "Underhanded Strike": "SNEAKY_STRIKE", "Venomology": "ALCHEMIZE",
-                "Wraith Form v2": "WRAITH_FORM"}
+                "Wraith Form v2": "WRAITH_FORM",
+                # Watcher cards whose game cardID differs from the engine enum name.
+                "Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE", "ClearTheMind": "TRANQUILITY",
+                "Adaptation": "RUSHDOWN", "Fasting2": "FASTING", "Wireheading": "FORESIGHT",
+                "PathToVictory": "PRESSURE_POINTS", "Vengeance": "SIMMERING_FURY"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",
@@ -67,9 +71,13 @@ PLAYER_POWER_ALIASES = {
     "EstablishmentPower": "ESTABLISHMENT",
     "WireheadingPower": "FORESIGHT",
     "LikeWaterPower": "LIKE_WATER",
+    "Controlled": "MENTAL_FORTRESS",
+    "Adaptation": "RUSHDOWN",
+    "CannotChangeStancePower": "CANNOT_CHANGE_STANCE",
     "OmegaPower": "OMEGA",
     "WaveOfTheHandPower": "WAVE_OF_THE_HAND",
     "EnergizedBlue": "ENERGIZED",
+    "EnergyDownPower": "FASTING",
     "Hello": "HELLO_WORLD",
     # Two Defect powers whose game ids differ from the engine's names.
     "Heatsink": "HEATSINKS",
@@ -323,8 +331,8 @@ def card_snapshot(card):
         if field in card:
             result[field] = card[field]
     if "retain" in card:
-        # Only when the capture recorded it; the importer defaults to not retained, which is
-        # the same value the game showed while the Mod does not export the keyword.
+        # Only when the capture recorded it (the Mod exports the one-shot bit); the importer
+        # defaults to not retained.
         result["retain"] = bool(card["retain"])
     if key == "RAMPAGE" and "base_damage" in card:
         result["misc"] = int(card["base_damage"]) - 8
@@ -336,6 +344,20 @@ def card_snapshot(card):
     if key == "GLASS_KNIFE" and "base_damage" in card:
         # ModifyDamageAction lowers baseDamage by 2 per play; the engine keeps the total in misc.
         result["misc"] = (12 if int(card.get("upgrades") or 0) else 8) - int(card["base_damage"])
+    # A negative base value is the sentinel for a card whose values were never recorded (Night Terror's stored
+    # card in a recording): there is no growth to derive from it.
+    if key == "WINDMILL_STRIKE" and int(card.get("base_damage", -1)) >= 0:
+        # WindmillStrike.onRetained calls upgradeDamage(magicNumber) on the card itself; the engine keeps
+        # the sum of those raises in misc/specialData.
+        result["misc"] = int(card["base_damage"]) - (10 if int(card.get("upgrades") or 0) else 7)
+    if key == "EXPUNGER":
+        # Expunger.setX stored the number of hits in magicNumber (the Mod exports it); without it every hit is lost.
+        if "magic_number" not in card:
+            raise ValueError("Expunger snapshot requires magic_number, its X")
+        result["misc"] = int(card["magic_number"])
+    if key == "PERSEVERANCE" and int(card.get("base_block", -1)) >= 0:
+        # Perseverance.onRetained raises its own baseBlock; the engine carries that growth in misc/specialData.
+        result["misc"] = int(card["base_block"]) - (7 if int(card.get("upgrades") or 0) else 5)
     if key == "STEAM_BARRIER" and "base_block" in card:
         # SteamBarrier.java drops its own baseBlock by 1 on every play
         # (ModifyBlockAction) and leaves misc at 0; the engine carries that count in
@@ -383,6 +405,49 @@ CHARACTER_FIELDS = (
        "snapshot": "player." + kind + _CHANNELED, "compare": ("/player/" + kind + _CHANNELED,),
        "snap": lambda s, k=kind + _CHANNELED: s["player"].get(k, 0),
        "read": lambda p, k=kind + _CHANNELED: getattr(p, k)} for kind in ("lightning", "frost")),
+    {"name": "nightmare_card", "characters": ("THE_SILENT",),
+     "export": "combat_state.player.powers[id=Night Terror].card", "snapshot": "player.powers",
+     "compare": ("/player/nightmare_card",),
+     "snap": lambda s: next((nightmare_card_view(x["card"]) for x in s["player"]["powers"]
+                             if x["id"] == int(sts.PlayerStatus.NIGHTMARE) and "card" in x), None),
+     "read": lambda p: p.nightmare_card},
+    {"name": "hovering_kite_triggered", "characters": ("THE_SILENT",),
+     "export": "combat_state.relic_combat_state.hovering_kite_triggered",
+     "snapshot": "player.hovering_kite_triggered", "compare": ("/player/hovering_kite_triggered",),
+     "snap": lambda s: s["player"].get("hovering_kite_triggered", False),
+     "read": lambda p: p.hovering_kite_triggered},
+    # Deva Form's energy for the next turn: a private field, exported as the power's misc, read by the importer
+    # like the power amount when absent.
+    {"name": "deva_form_energy", "characters": ("WATCHER",), "export": "combat_state.player.powers[id=DevaForm].misc",
+     "snapshot": "player.powers", "compare": ("/player/deva_energy",),
+     "snap": lambda s: next(x.get("misc", x["amount"]) for x in s["player"]["powers"] if x["id"] == int(sts.PlayerStatus.DEVA)),
+     "read": lambda p: p.deva_form_energy_per_turn},
+    # The stance id is the game's own spelling; the engine's stanceNames[] is the only table of them.
+    {"name": "stance", "characters": ("WATCHER",), "export": "combat_state.player.stance",
+     "snapshot": "player.stance", "compare": ("/player/stance",),
+     "snap": lambda s: s["player"].get("stance", sts.STANCE_NAMES[0]), "read": lambda p: p.stance},
+    {"name": "mantra", "characters": ("WATCHER",), "export": "combat_state.player.mantra",
+     "snapshot": "player.mantra", "compare": ("/player/mantra",),
+     "snap": lambda s: s["player"].get("mantra", 0),
+     "read": lambda p: int(p.get_status(sts.PlayerStatus.MANTRA))},
+    # GameActionManager.cardsPlayedThisCombat (last two types: Crush Joints, Follow Up, Sash Whip, Sanctity)
+    # and mantraGained (Brilliance). Windmill Strike's retained growth is a card field (card_snapshot).
+    *({"name": name, "characters": ("WATCHER",), "export": "combat_state." + name,
+       "snapshot": "player." + name, "compare": ("/player/" + name,),
+       "snap": lambda s, k=name: s["player"].get(k, "NONE"),
+       "read": lambda p, k=name: getattr(p, k)} for name in ("last_card_type_played", "previous_card_type_played")),
+    {"name": "mantra_gained_this_combat", "characters": ("WATCHER",),
+     "export": "combat_state.mantra_gained_this_combat", "snapshot": "player.mantra_gained_this_combat",
+     "compare": ("/player/mantra_gained_this_combat",),
+     "snap": lambda s: s["player"].get("mantra_gained_this_combat", 0),
+     "read": lambda p: p.mantra_gained_this_combat},
+    # Lesson Learned (LessonLearnedAction): one miscRng draw over the master-deck cards that canUpgrade(). Optional: an export
+    # without it leaves the engine assuming at least one such card.
+    {"name": "master_deck_upgradable_count", "characters": ("WATCHER",),
+     "export": "combat_state.master_deck_upgradable_count", "snapshot": "player.master_deck_upgradable_count",
+     "compare": ("/player/master_deck_upgradable_count",),
+     "snap": lambda s: s["player"].get("master_deck_upgradable_count", -1),
+     "read": lambda p: p.master_deck_upgradable},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -455,12 +520,27 @@ def power_snapshot(power, owner):
         power_id = helper(identifier)
     amount = power.get("amount")
     signed_amount = identifier in {"Strength", "Dexterity", "Focus", "STRENGTH", "DEXTERITY", "FOCUS"}
+    if identifier == "WRAITH_FORM" and amount:
+        # Java stacks Wraith Form v2 as -1 per play; the engine counts the plays (the Dexterity lost per turn).
+        amount = abs(amount)
     result = {"id": power_id,
             "amount": int(amount if amount is not None and (amount >= 0 or signed_amount) else 1),
             "just_applied": bool(power.get("just_applied", False))}
     if "misc" in power:
         result["misc"] = int(power["misc"])
+    if owner == "player" and identifier == "Night Terror" and power.get("card"):
+        # NightmarePower.card, a stat-equivalent copy. An older capture has none; the importer
+        # then imports the power without a card and the comparison reports the gap.
+        result["card"] = card_snapshot(power["card"])
     return result
+
+
+def nightmare_card_view(card):
+    """The stored Night Terror card as the importer keeps it, from a card_snapshot entry."""
+    searing = card["id"] == int(sts.card_id_from_name("SEARING_BLOW"))
+    return {"id": card["id"], "upgraded": card["upgrades"] > 0,
+            "misc": card["upgrades"] if searing else card["misc"],
+            "cost": card.get("base_cost", card["cost"])}
 
 
 def monster_key(monster):
@@ -678,9 +758,9 @@ def build_snapshot(game_state, counters=None):
                        "counter": int(counter if counter is not None else -1)})
     snapshot = {
         # Optional: the importer reads Ironclad when absent. Character fields are listed in
-        # CHARACTER_FIELDS; stance, mantra and retain join it once the Mod exports them, so
-        # here they pass through only when the capture carries them: an unrecorded value must
-        # not be invented by the exporter.
+        # CHARACTER_FIELDS; stance and mantra pass through only when the capture carries them
+        # (the Mod exports both; an older capture has neither), and the card-level retain bit follows
+        # the same rule: an unrecorded value must not be invented by the exporter.
         **({"character": game_state["class"]} if game_state.get("class") else {}),
         "seed": int(game_state.get("seed") or 0),
         "floor": int(game_state.get("floor") or 0),
@@ -706,6 +786,12 @@ def build_snapshot(game_state, counters=None):
             # which is what a game that never reported the field actually held.
             **({"stance": player["stance"]} if "stance" in player else {}),
             **({"mantra": int(player["mantra"])} if "mantra" in player else {}),
+            # Watcher history, in the Mod's export; an older export has none and the importer starts from nothing played.
+            **{key: combat[key] for key in ("last_card_type_played", "previous_card_type_played") if key in combat},
+            **({"mantra_gained_this_combat": int(combat["mantra_gained_this_combat"])}
+               if "mantra_gained_this_combat" in combat else {}),
+            **({"master_deck_upgradable_count": int(combat["master_deck_upgradable_count"])}
+               if "master_deck_upgradable_count" in combat else {}),
             "energy_per_turn": int(combat.get("energy_per_turn") or 3) + berserk_energy,
             "card_draw_per_turn": int(combat.get("card_draw_per_turn", 5 - int(any(p.get("id")=="Draw Reduction" for p in player_powers)))) ,
             # The engine folds two game powers into dedicated fields rather than
@@ -744,6 +830,8 @@ def build_snapshot(game_state, counters=None):
         snapshot["player"]["is_bloodied"] = bool(combat["is_bloodied"])
     if "red_skull_active" in relic_state:
         snapshot["player"]["red_skull_active"] = bool(relic_state["red_skull_active"])
+    if "hovering_kite_triggered" in relic_state:
+        snapshot["player"]["hovering_kite_triggered"] = bool(relic_state["hovering_kite_triggered"])
     for identifier, field in [("Necronomicon", "necronomicon_used"), ("OrangePellets", "orange_pellets_mask")]:
         if any(r.get("id")==identifier for r in game_state.get("relics") or []):
             if field not in relic_state and combat.get("cards_played_this_turn", 0):

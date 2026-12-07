@@ -86,6 +86,7 @@ public class CombatStatePatch {
             if (card.type == AbstractCard.CardType.POWER) powersPlayed++;
         }
         result.put("powers_played_this_combat", powersPlayed);
+        CardHistoryExport.put(result, AbstractDungeon.actionManager);
         int attacks = 0, skills = 0;
         for (AbstractCard card : AbstractDungeon.actionManager.cardsPlayedThisTurn) {
             if (card.type == AbstractCard.CardType.ATTACK) attacks++;
@@ -100,6 +101,7 @@ public class CombatStatePatch {
             if (!monster.isDeadOrEscaped() && (monster.drawX < AbstractDungeon.player.drawX) == AbstractDungeon.player.flipHorizontal) facing = i;
         }
         result.put("facing_monster_index", facing);
+        WatcherPowerExport.putPowerState((List<?>) ((Map<String, Object>) result.get("player")).get("powers"), AbstractDungeon.player);
         Map<String, Object> relicState = new HashMap<>();
         for (com.megacrit.cardcrawl.relics.AbstractRelic relic : AbstractDungeon.player.relics) {
             if (relic.relicId.equals("Centennial Puzzle")) {
@@ -116,6 +118,13 @@ public class CombatStatePatch {
                     relicState.put("red_skull_active", field.getBoolean(relic));
                 } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
             }
+            if (relic.relicId.equals("HoveringKite")) {
+                try {
+                    Field field = relic.getClass().getDeclaredField("triggeredThisTurn");
+                    field.setAccessible(true);
+                    relicState.put("hovering_kite_triggered", field.getBoolean(relic));
+                } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
+            }
             if (relic.relicId.equals("Necronomicon")) relicState.put("necronomicon_used", !relic.checkTrigger());
             if (relic.relicId.equals("OrangePellets")) {
                 int mask = 0;
@@ -127,6 +136,7 @@ public class CombatStatePatch {
                 relicState.put("orange_pellets_mask", mask);
             }
         }
+        WatcherExport.putPlayerState((Map<String, Object>) result.get("player"), AbstractDungeon.player);
         result.put("cards_drawn", SearchCounters.cardsDrawn);
         result.put("energy_wasted", SearchCounters.energyWasted);
         result.put("relic_combat_state", relicState);

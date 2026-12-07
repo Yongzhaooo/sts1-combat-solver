@@ -27,11 +27,11 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 职业 | 奖励牌池 | 已实现 | 缺失 | 起始牌 |
 | --- | --- | --- | --- | --- |
 | 铁甲战士 | 72 | 72 | 0 | 全部可用 |
-| 静默猎手 | 71 | 65 | 6：Concentrate、Night Terror、Prepared、Storm of Steel、Tools of the Trade、Well-Laid Plans | 全部可用 |
+| 静默猎手 | 71 | 71 | 0 | 全部可用 |
 | 故障机器人 | 71 | 71 | 0 | 全部可用 |
 | 观者 | 71 | 1 | 70 | Eruption、Vigilance 缺 |
 
-- 静默猎手已实现 65 张：Wraith Form（`BattleContext.cpp:1538` 段）、Piercing Wail 和 Neutralize 之外，M1a、M1b 的牌都在 `SilentCards.cpp`（M1b 共 25 张攻击、26 张技能和 11 张能力牌）。Piercing Wail 不在基础 switch 里，是 `overlay/build_native.py:89` 在构建时注入的。缺的 6 张见上表：Concentrate、Storm of Steel、Tools of the Trade 要多张弃牌选择（M1c）；Prepared 和 Well-Laid Plans 也留给 M1c；Night Terror（Java 的 Nightmare）需要一个新的状态，暂无排期。观者已有的是 Vault。
+- 静默猎手已实现 71 张（奖励牌池全部）：Wraith Form（`BattleContext.cpp:1538` 段）、Piercing Wail 和 Neutralize 之外，M1a、M1b、M1c、M1d 的牌都在 `SilentCards.cpp`（M1b 共 25 张攻击、26 张技能和 11 张能力牌；M1c 的 Concentrate、Prepared、Storm of Steel、Tools of the Trade、Well-Laid Plans 走 `CARD_SELECT` 多选路径；M1d 的 Night Terror 用 `CardSelectTask::NIGHTMARE`）。Piercing Wail 不在基础 switch 里，是 `overlay/build_native.py:89` 在构建时注入的。观者已有的是 Vault。
 - 四个职业的基础 Strike 和 Defend 都已实现。静默猎手的起始牌 Survivor（M1a）和衍生牌 Shiv 不在奖励牌池里，已实现，不计入上表。
 - 衍生牌尚不可打出共 8 张：Miracle、Smite、Safety、Insight、Beta、Omega、Expunger、Through Violence。Wish 的三个结果牌 Become Almighty、Fame and Fortune、Live Forever 也缺。
 - 状态牌和诅咒牌（Burn、Decay、Doubt、Regret、Shame 在 `useNoTriggerCard`，`BattleContext.cpp:932`；Void 在 `ES/src/combat/CardManager.cpp:403`）与职业无关，已可用。
@@ -45,7 +45,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 中毒（静默） | 已有：敌人 `POISON` 状态、结算动作、Noxious Fumes、Envenom、Specimen 转移 | `ES/src/combat/Actions.cpp:944-961`，`Player.cpp:800`，`Monster.cpp:349`、`376` |
 | 小刀 Shiv（静默） | 能生成（Infinite Blades、Ninja Scroll），M1a 起可打出，M1b 起 Accuracy 的加成也已实现 | `Player.cpp:705`，`BattleContext.cpp:396`；`Cards.h` 有 `SHIV` |
 | 弃牌钩子（静默） | 只有手动弃牌时 Tactician、Reflex 的触发和本回合弃牌计数 | `BattleContext.cpp:2861`，`Player.h:102` |
-| 弃牌选择（静默） | 单张已有：Survivor 用 `CardSelectTask::DISCARD_ONE`；多张的 `CHOOSE_DISCARD_CARDS` 在枚举里但无处理；Tools of the Trade 的弃牌被注释掉 | `ES/include/combat/InputState.h:21`，`Player.cpp:804-806` |
+| 弃牌选择（静默） | 单张已有：Survivor 用 `CardSelectTask::DISCARD_ONE`；多张已在 M1c 加入：`CardSelectTask::DISCARD_MANY`（恰好 N 张）和 `RETAIN_MANY`（至多 N 张，可为零），与 Gamble、Exhaust 同走 `MULTI_CARD_SELECT` 的下标集合；Tools of the Trade 在回合开始弃牌，Well-Laid Plans 在回合结束保留（`PS::RETAIN_CARDS`） | `ES/include/combat/InputState.h:21`，`Player.cpp:804-806` |
 | Accuracy | 状态在枚举里，注释 `todo implement` | `PlayerStatusEffects.h:58` |
 | 宝珠（机器人） | 已有：`OrbState` 数组（类型、黑暗累计）、channel（满栏先激发最旧）、栏位增减、四种宝珠的被动与激发、集中可正可负 | `Player.h`、`Player.cpp` |
 | 宝珠相关动作 | `ChannelOrb`、`EvokeOrbAction`、`IncreaseOrbSlots`、`EssenceOfDarkness`、`TriggerStartOfTurnOrbsAction`、`TriggerEndOfTurnOrbsAction`、`ImpulseAction`、`DarkImpulseAction` 均已实现 | `Actions.cpp` |
@@ -53,15 +53,15 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 | 集中 Focus | 已有字段和状态，可加减 | `Player.h:59`、`217`、`353` |
 | 姿态（观者） | `stance` 字段和 `changeStance<S>()` 只赋值；`Actions::ChangeStance` 返回空 `Action`，所有经动作切换姿态的路径都是空操作 | `Player.h:49`、`521-523`，`Actions.cpp:134-136` |
 | 姿态的伤害效果 | 已有：怒（Wrath）出伤乘 2、受伤乘 2，神（Divinity）出伤乘 3 且回合开始退出 | `BattleContext.cpp:2784-2790`、`2179-2182`，`Monster.cpp:636` |
-| 姿态的其余效果 | 缺：平静（Calm）退出给能量、回合末姿态钩子、Mental Fortress、Rushdown、Nirvana 等 | `BattleContext.cpp:2121`（`todo`） |
+| 姿态的其余效果 | 已有：`Actions::ChangeStance` 按 `ChangeStanceAction` 的顺序执行（先 Mental Fortress、Rushdown，再紫莲花，再平静退出 +2、神圣进入 +3，最后弃牌堆的 Flurry of Blows 触发）；回合末姿态钩子在 Java 中为空；Stance Potion 的选择仍未做 | `Actions.cpp`，`WatcherCards.cpp`（`watcherOnStanceChanged`） |
 | 真言 Mantra | 能累加，未到 10 转神；Devotion 同 | `Player.cpp:602-603`、`792`，`BattleContext.cpp:283` |
-| 预见 Scry | `InputState::SCRY` 在枚举里，没有任何实现；Foresight、Melange 都是注释 | `InputState.h:23`，`Player.cpp:690-694`，`BattleContext.cpp:2874-2876` |
+| 预见 Scry | 已有：`CardSelectTask::SCRY` 走多选路径，选择掩码的第 i 位是抽牌堆从顶数第 i 张；金色之眼 +2、Melange、Foresight、Nirvana 和 Weave 的触发钩子都已接入；搜索枚举每个子集；实机经 GRID 界面的 choose/confirm 执行，从预见界面中途重新开始求解不支持 | `BattleContext::scry`，`Action.cpp`，`live_search.py` |
 | 保留 | 已有：自带保留、单次保留位、回合末保留流程 | `Cards.h:633`，`BattleContext.cpp:2489-2515`；Establishment 缺（`Player.cpp:478-479`） |
 | 姿态药水 | `CHOOSE_STANCE_ACTION` 状态无处理，搜索也不枚举它 | `BattleContext.cpp:2430-2431` |
 
-缺少状态定义的 power 至少有 9 个：Storm、Heatsinks、Self Repair、Machine Learning、Mental Fortress、Rushdown、Study、Nirvana、Nightmare。玩家状态位掩码已扩到 128 位，`Player.h` 的 `static_assert` 在枚举超出容量时编译失败；新状态只追加在 `STATUS_COUNT` 之前，不重排。`PlayerStatusAmounts` 本身有 256 个槽，不是瓶颈。
+缺少状态定义的 power 至少有 8 个：Storm、Heatsinks、Self Repair、Machine Learning、Mental Fortress、Rushdown、Study、Nirvana（Nightmare 已在 M1d 追加为 `PS::NIGHTMARE`，所选牌存在 `Player::nightmareCard*`）。玩家状态位掩码已扩到 128 位，`Player.h` 的 `static_assert` 在枚举超出容量时编译失败；新状态只追加在 `STATUS_COUNT` 之前，不重排。`PlayerStatusAmounts` 本身有 256 个槽，不是瓶颈。
 
-搜索层只枚举 `PLAYER_NORMAL` 和 `CARD_SELECT` 两种输入状态，其余走 "invalid input state"（`ES/src/sim/search/BattleScumSearcher2.cpp:384-399`）。新增的姿态选择、预见、弃牌选择都要加进枚举和 `Action.cpp`。已有的 `CardSelectTask`（`ES/include/combat/CardSelectInfo.h:14-35`）里有 Hologram、Seek、Recycle、Meditate、Setup、Secret Technique 等名字，但对应牌没有实现，选择处理函数只有部分存在（`BattleContext.cpp:2985-3190`）。
+搜索层只枚举 `PLAYER_NORMAL` 和 `CARD_SELECT` 两种输入状态，其余走 "invalid input state"（`ES/src/sim/search/BattleScumSearcher2.cpp:384-399`）。新增的姿态选择、预见都要加进枚举和 `Action.cpp`；多张弃牌与保留（M1c）已作为 `CardSelectTask` 走这条路径。已有的 `CardSelectTask`（`ES/include/combat/CardSelectInfo.h:14-35`）里有 Hologram、Seek、Recycle、Meditate、Setup、Secret Technique 等名字，但对应牌没有实现，选择处理函数只有部分存在（`BattleContext.cpp:2985-3190`）。
 
 ### 1.4 遗物
 
@@ -69,9 +69,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 | 职业 | 专属遗物（含起始） | 已有钩子 | 无钩子或依赖空实现 |
 | --- | --- | --- | --- |
-| 静默猎手 | 11 | Ring of the Snake、Ring of the Serpent、Ninja Scroll、Twisted Funnel、Wrist Blade、Paper Krane、The Specimen、Snecko Skull | Tingsha、Tough Bandages、Hovering Kite |
+| 静默猎手 | 11 | Ring of the Snake、Ring of the Serpent、Ninja Scroll、Twisted Funnel、Wrist Blade、Paper Krane、The Specimen、Snecko Skull、Tingsha、Tough Bandages、Hovering Kite（M1d，钩子在 `BattleContext::onManualDiscard`） | 无 |
 | 故障机器人 | 9 | Cracked Core、Frozen Core、Data Disk、Runic Capacitor、Symbiotic Virus、Nuclear Battery、Inserter、Gold-Plated Cables、Emotion Chip | 无 |
-| 观者 | 9 | Pure Water、Holy Water（依赖不可打出的 Miracle）、Damaru、Teardrop Locket（依赖空的姿态切换）、Cloak Clasp、Duality | Golden Eye、Violet Lotus 无钩子；Melange 的预见为 `todo` |
+| 观者 | 9 | Pure Water、Holy Water（依赖不可打出的 Miracle）、Damaru、Teardrop Locket（依赖空的姿态切换）、Cloak Clasp、Duality | Golden Eye、Violet Lotus、Melange 已有钩子和测试（`watcher_relics_test`） |
 
 钩子位置：`BattleContext.cpp:81-83`、`116-132`、`190-193`、`274-367`、`392-454`、`1881`、`2053-2060`、`2759`，`Monster.cpp:349`、`621`，`Player.cpp:369`、`601-634`。
 
@@ -83,7 +83,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 三个职业的缺牌数相当（69、71、70），差别在共享机制的欠债：
 
-- 静默猎手：几乎不需要新子系统。中毒已有，Shiv 打出和 Accuracy 已有，缺多张弃牌选择状态。
+- 静默猎手：几乎不需要新子系统。中毒已有，Shiv 打出和 Accuracy 已有，多张弃牌与保留选择在 M1c 复用 `CARD_SELECT` 多选路径。
 - 观者：需要姿态状态机（补齐 `ChangeStance`、平静退出、真言转神）、预见（新输入状态加搜索枚举）、Wish 和 Alpha 链，约是中等规模。
 - 故障机器人：宝珠系统（数组、channel 与 evoke、被动、集中、回合触发、闪电随机目标与 Java 的随机数消耗次序一致）、全部机器人牌与职业遗物已在 M3 落地，剩余的是真值校准与职业开关。
 
@@ -91,14 +91,14 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ### 2.1 开关：三处列表加一致性检查
 
-- 战斗支持：`overlay/backend.py` 的 `SUPPORTED_CLASSES` 与 `SolverMod.java` 的 `SUPPORTED`，现为战士和机器人。`tools/check_character_registry.py`（CI 运行）断言两者相等。面板文案 `SolverMod.supportedNames()` 是手写的，不在检查里，开开关时一并改。
+- 战斗支持：`overlay/backend.py` 的 `SUPPORTED_CLASSES` 与 `SolverMod.java` 的 `SUPPORTED`，现为战士、机器人、静默猎手和观者（局外 `OutsidePacket` 仍只支持战士）。`tools/check_character_registry.py`（CI 运行）断言两者相等。面板文案 `SolverMod.supportedNames()` 是手写的，不在检查里，开开关时一并改。
 - 局外全自动：`OutsidePacket.java` 的 `build` 与 `plannedRoute` 只接受战士，机器人走战斗全自动。检查只要求它是战斗支持的子集。局外网络、路线偏好和删牌顺序按战士数据训练和书写（`Distill2.java` 的别名表、`OutsidePacket.java` 的 Strike/Defend/Bash 删牌顺序），新职业没有现成模型，所以战斗支持和局外全自动分开开放。
 
 ### 2.2 状态捕获、导入与核对
 
 - 导入器读快照里的 `character`（`ES/bindings/slaythespire.cpp` 的职业映射），缺省时按战士处理，以兼容旧导出。
 - 机器人的宝珠、栏位和 Focus 已进入导出、快照、导入和逐步核对，但这些字段是分散加在约 8 个文件里的，没有共用的字段表。新职业的状态字段按[架构](architecture.md)的角色状态字段契约加入：Mod 导出、快照导入和逐步核对在同一个 PR 里改，由检查保证三处都到位。
-- 观者的姿态、真言和保留位已进快照与核对：导入器能读可选的 `stance`/`mantra`，牌条目可带 `retain`；`build_snapshot` 在捕捉有这三项时原样写进快照（没有就不写，导入器缺省中立、无真言、不保留，导出端不编值），`compare_battle` 逐项比对，观测没记录的字段记 `missing_observation` 而不是算作一致。代码里的姿态拼写只有引擎的 `stanceNames[]` 一张表（暴露为 `sts.STANCE_NAMES`），检查脚本从它解包，不另写一份。Mod 侧仍未导出这三项：姿态与真言挂在字段表的 `PENDING_EXPORT` 里，等 Mod 导出时移进 `CHARACTER_FIELDS`；保留位是卡级字段，那张表只扫玩家级键，所以它不在 `PENDING_EXPORT` 里，导出时和姿态、真言一起处理。
+- 观者的姿态、真言和保留位已进快照与核对：导入器能读可选的 `stance`/`mantra`，牌条目可带 `retain`；`build_snapshot` 在捕捉有这三项时原样写进快照（没有就不写，导入器缺省中立、无真言、不保留，导出端不编值），`compare_battle` 逐项比对，观测没记录的字段记 `missing_observation` 而不是算作一致。代码里的姿态拼写只有引擎的 `stanceNames[]` 一张表（暴露为 `sts.STANCE_NAMES`），检查脚本从它解包，不另写一份。Mod 侧现在导出这三项：`CombatStatePatch` 在玩家条目里写 `stance`（游戏的姿态 id）和 `mantra`（Mantra 能力的层数，没有则为 0），`CardExportPatch` 在每张牌上写 `retain`（一次性保留位，来自 Well-Laid Plans、Meditate、Equilibrium；自带保留的牌由引擎按牌本身判断，不进这一位）。读取逻辑在 `steamstateexport/WatcherExport.java`，只依赖游戏类，所以无头 Java 真值也能直接调用。姿态与真言已是 `CHARACTER_FIELDS` 的两行（角色 WATCHER）；保留位是卡级字段，那张表只扫玩家级键，所以 `tools/check_character_fields.py` 在表之外单独验证它的导出、导入和逐步比对。真实导出记录是 `overlay/test/watcher-state-export.json`，由无头 Java 真值跑一局观者战斗取得（打出 Defend、Prostrate、Eruption，再执行 Meditate 的选牌动作而不触发其回合结束），记录里姿态为 Wrath、真言为 2、被 Meditate 取回的牌带保留位。它是 `CombatStatePatch` 与 `CardExportPatch` 输出的投影，还没有从在线 Steam 游戏里录过一份。
 - 牌池导出与职业无关，换职业不用改；Java 卡牌 ID 与引擎名不一致的牌由覆盖清单的映射表处理。
 
 ### 2.3 搜索评估与启发式
@@ -135,17 +135,17 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 - 扩容玩家状态位掩码，给"状态数不得超过容量"加编译期断言（`Player.h:279` 有被注释掉的 `static_assert`）。
 - 把导入处的 `cc = IRONCLAD` 改为读快照里的职业。
 
-**M1 静默猎手（进行中，自 2026-11-24 起与观者并行；M1a 已完成，M1b 除 Night Terror 外已完成）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手现在并行推进。M1a、M1b 只改静默猎手的牌分发，现在就做；M1c 要给搜索枚举加弃牌选择输入状态，等观者的预见状态进入枚举之后再开始，两者复用同一套机制。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和一个弃牌选择状态。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
+**M1 静默猎手（M1a 到 M1d 已完成，自 2026-11-24 起与观者并行）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手并行推进。M1c 不新增输入状态，复用已有的 `CARD_SELECT` 多选路径（`MULTI_CARD_SELECT` 的下标集合），不再等观者的预见；预见走同一条路径。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和选择任务（`DISCARD_MANY`、`RETAIN_MANY`、`NIGHTMARE`）。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
 - M1a（已完成）：起始牌（Survivor、Neutralize）、Shiv、不引入新机制的牌。
-- M1b（已完成，除 Night Terror）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等，共 62 张；Snecko Skull 唯一的效果（玩家施加的每次中毒加 1）已在共用的中毒施加路径里实现。Night Terror 需要一个新的状态，尚无排期。
-- M1c：弃牌与保留的多张选择（含搜索枚举）与依赖它的牌，Concentrate、Storm of Steel、Tools of the Trade、Prepared、Well-Laid Plans 等。
-- M1d：专属遗物（Tingsha、Tough Bandages、Hovering Kite）和药水。
+- M1b（已完成）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等；Snecko Skull 唯一的效果（玩家施加的每次中毒加 1）已在共用的中毒施加路径里实现。
+- M1c（已完成）：弃牌与保留的多张选择（含搜索枚举，复用 `CARD_SELECT` 多选路径）与依赖它的牌：Concentrate、Prepared、Storm of Steel、Tools of the Trade、Well-Laid Plans。
+- M1d（遗物与 Night Terror 已完成）：专属遗物 Tingsha、Tough Bandages、Hovering Kite 和 Night Terror（`PS::NIGHTMARE`，所选牌存在 `Player::nightmareCard*`）；药水待办。
 - M1e：验收集通过后，开静默猎手的支持开关，同步 README 和文案。
 
 **M2 观者（进行中，协作者）。** 姿态状态机（ChangeStance、平静退出、真言转神；M2a 已合入）、预见、Miracle 与 Smite 等衍生牌、Wish、Alpha 链、Establishment、Rushdown 和 Mental Fortress。开开关前，姿态、真言和保留按角色状态字段契约进入导出、快照和核对（快照与核对已完成，Mod 导出待做）；预见作为新输入状态加进搜索枚举。
 **M3 故障机器人（已完成）。** 宝珠子系统、Focus 联动、全部机器人牌与遗物已实现，v0.9.8 起开放战斗支持；局外全自动仍只支持战士。
 
-带新输入状态的牌和遗物（预见：Melange、Foresight 等；弃牌选择：Tools of the Trade 等），在对应输入状态实现并进入搜索枚举之前，一律留在覆盖清单的缺失里，由求解前拒绝兜底。实现了牌、却跳过其中的预见或弃牌选择，覆盖清单发现不了，会在实机里给出错误路线。
+带新输入状态的牌和遗物（预见：Melange、Foresight 等），在对应输入状态实现并进入搜索枚举之前，一律留在覆盖清单的缺失里，由求解前拒绝兜底。实现了牌、却跳过其中的预见或弃牌选择，覆盖清单发现不了，会在实机里给出错误路线。
 
 M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模小于机器人。每个里程碑的职业开关，都只在该职业的验收集通过后才打开。
 
@@ -193,10 +193,10 @@ M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模�
 | 三个 `use*Card` switch | 同一函数里多人加 `case` | M0 把每个职业的 `case` 拆到各自的函数或文件，如 `useSilentCard`，再由主 switch 分发 |
 | `PlayerStatusEffects.h` 的状态枚举与位掩码 | 追加会改变数值，且有 96 位上限 | 由维护者或 M0 统一追加，协作者不自行插入 |
 | `Player.cpp` 的回合钩子 | 多个职业改同一个 switch | 每次小改动前先同步基线 |
-| 搜索枚举 `BattleScumSearcher2.cpp`、`Action.cpp` | 新输入状态（弃牌选择、预见、姿态选择） | 状态由先到的职业添加，后来者复用 |
+| 搜索枚举 `BattleScumSearcher2.cpp`、`Action.cpp` | 新输入状态（预见、姿态选择；弃牌选择已在 M1c 加入） | 状态由先到的职业添加，后来者复用 |
 | `backend.py`、`SolverMod.java`、`OutsidePacket.java` 的开关 | 三处同步 | 只在打开开关的 PR 里改，由维护者合并 |
 
-一人一职业最稳妥；预见、弃牌选择这类跨职业复用的基础件，放在首个用到它的职业的 PR 里，其他职业等它合并后再用。`Player.cpp`、`Actions.cpp` 暂不拆分，冲突靠认领和小 PR 控制。
+一人一职业最稳妥；预见这类跨职业复用的基础件（弃牌选择已由 M1c 加入），放在首个用到它的职业的 PR 里，其他职业等它合并后再用。`Player.cpp`、`Actions.cpp` 暂不拆分，冲突靠认领和小 PR 控制。
 
 **协作者需要在本地准备。**
 - 自己的《杀戮尖塔》正版副本（仓库不含游戏 JAR、字体、资源或 Java 源码，见 `THIRD_PARTY_NOTICES.md`）。

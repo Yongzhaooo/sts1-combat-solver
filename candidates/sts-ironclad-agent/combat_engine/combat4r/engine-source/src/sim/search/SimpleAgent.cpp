@@ -463,6 +463,12 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
             }
             break;
 
+        case CardSelectTask::CHOOSE_ONE:
+            for (int i = 0; i < BattleContext::chooseOneCount(bc.cardSelectInfo.data0); ++i) {
+                actions.emplace_back(search::Action(search::ActionType::SINGLE_CARD_SELECT, i), bc.cardSelectInfo.cards[i]);
+            }
+            break;
+
         case CardSelectTask::DUAL_WIELD:
             setupCardOptionsHelper( actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand,
                                     [] (const CardInstance &c) {
@@ -475,6 +481,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
                                    [](const auto &c) { return c.getId() != CardId::EXHUME; });
             break;
 
+        case CardSelectTask::NIGHTMARE:
         case CardSelectTask::DISCARD_ONE:
         case CardSelectTask::EXHAUST_ONE:
             setupCardOptionsHelper(actions, bc.cards.hand.begin(), bc.cards.hand.begin() + bc.cards.cardsInHand);
@@ -488,7 +495,12 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
 
         case CardSelectTask::HEADBUTT:
         case CardSelectTask::LIQUID_MEMORIES_POTION:
+        case CardSelectTask::MEDITATE:
             setupCardOptionsHelper(actions, bc.cards.discardPile.begin(), bc.cards.discardPile.end());
+            break;
+
+        case CardSelectTask::OMNISCIENCE:
+            setupCardOptionsHelper(actions, bc.cards.drawPile.begin(), bc.cards.drawPile.end());
             break;
 
         case CardSelectTask::SECRET_TECHNIQUE:
@@ -507,8 +519,28 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
 
         case CardSelectTask::EXHAUST_MANY:
         case CardSelectTask::GAMBLE: // just select none
+        case CardSelectTask::SCRY: // keep the whole draw pile order
             takeAction(bc, search::Action(search::ActionType::MULTI_CARD_SELECT, 0));
             return;
+
+        case CardSelectTask::RETAIN_MANY: // retain none
+            takeAction(bc, search::Action(search::ActionType::MULTI_CARD_SELECT, 0));
+            return;
+
+        case CardSelectTask::DISCARD_MANY: { // the pickCount cards with the highest priority number, as DISCARD_ONE takes the last
+            std::vector<std::pair<int,int>> ranked; // (priority, hand index)
+            for (int i = 0; i < bc.cards.cardsInHand; ++i) {
+                const auto &c = bc.cards.hand[i];
+                ranked.emplace_back(2 * cardPriorityMap[static_cast<int>(c.id)] + (c.isUpgraded() ? -1 : 0), i);
+            }
+            std::sort(ranked.begin(), ranked.end());
+            int mask = 0;
+            for (int k = 0; k < bc.cardSelectInfo.pickCount && k < static_cast<int>(ranked.size()); ++k) {
+                mask |= 1 << ranked[ranked.size() - 1 - k].second;
+            }
+            takeAction(bc, search::Action(search::ActionType::MULTI_CARD_SELECT, mask));
+            return;
+        }
 
         default:
 #ifdef sts_asserts
@@ -528,6 +560,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
         case CardSelectTask::DUAL_WIELD:
         case CardSelectTask::CODEX:
         case CardSelectTask::DISCOVERY:
+        case CardSelectTask::CHOOSE_ONE:
         case CardSelectTask::EXHUME:
         case CardSelectTask::FORETHOUGHT:
         case CardSelectTask::HEADBUTT:
@@ -535,6 +568,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
         case CardSelectTask::LIQUID_MEMORIES_POTION:
         case CardSelectTask::NIGHTMARE:
         case CardSelectTask::MEDITATE:
+        case CardSelectTask::OMNISCIENCE:
         case CardSelectTask::SECRET_TECHNIQUE:
         case CardSelectTask::SECRET_WEAPON:
         case CardSelectTask::SETUP:
@@ -550,6 +584,8 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
             break;
 
         case CardSelectTask::EXHAUST_MANY:
+        case CardSelectTask::DISCARD_MANY:
+        case CardSelectTask::RETAIN_MANY:
         case CardSelectTask::INVALID:
         case CardSelectTask::GAMBLE:
         default:
