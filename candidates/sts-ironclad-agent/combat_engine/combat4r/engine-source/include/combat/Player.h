@@ -426,7 +426,9 @@ namespace sts {
             return;
         }
 
-        if constexpr (s == PS::DOUBLE_DAMAGE || s == PS::INTANGIBLE) { // todo this is definitely wrong
+        // DoubleDamagePower is justApplied only for a monster source (isSourceMonster); Phantasmal Killer's
+        // player copy is not, so its first end of round already reduces it.
+        if constexpr (s == PS::INTANGIBLE) { // todo this is definitely wrong
             setJustApplied<s>(true);
         }
 

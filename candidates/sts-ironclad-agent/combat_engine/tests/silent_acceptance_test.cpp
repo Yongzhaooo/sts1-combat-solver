@@ -1,0 +1,68 @@
+// Divergences the Silent whole-run acceptance found against the Java truth (A0 attempt 2, 2026-12-07).
+#include "combat/BattleContext.h"
+#include "game/GameContext.h"
+#include "sim/search/Action.h"
+#include <iostream>
+#include <stdexcept>
+
+using namespace sts;
+static void check(bool value, const char *why) {
+    if (!value) throw std::runtime_error(why);
+}
+
+namespace {
+    BattleContext freshBattle(MonsterEncounter encounter) {
+        GameContext game(CharacterClass::SILENT, 123, 0);
+        game.relics = RelicContainer{};
+        game.regainControlAction = [](GameContext&) {};
+        BattleContext battle;
+        battle.init(game, encounter);
+        battle.cards = CardManager{};
+        battle.player.energy = 3;
+        battle.setState(InputState::PLAYER_NORMAL);
+        return battle;
+    }
+}
+
+int main() try {
+    {
+        // A Discovered Eviscerate ends the turn at its cost minus this turn's discards, not at 0.
+        for (int discards : {0, 2}) {
+            BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+            bc.player.cardsDiscardedThisTurn = discards;
+            bc.openDiscoveryScreen(std::array<CardId, 3>{CardId::EVISCERATE, CardId::SLICE, CardId::NEUTRALIZE}, 1);
+            search::Action::enumerateCardSelectActions(bc).front().execute(bc);
+            check(bc.cards.cardsInHand == 1 && bc.cards.hand[0].getId() == CardId::EVISCERATE, "Eviscerate discovered");
+            check(bc.cards.hand[0].costForTurn == 3 - discards, "Discovered Eviscerate costs its cost minus discards");
+            BattleContext other = freshBattle(MonsterEncounter::CULTIST);
+            other.openDiscoveryScreen(std::array<CardId, 3>{CardId::SLICE, CardId::EVISCERATE, CardId::NEUTRALIZE}, 1);
+            search::Action::enumerateCardSelectActions(other).front().execute(other);
+            check(other.cards.hand[0].costForTurn == 0, "any other Discovered card is free this turn");
+        }
+    }
+    {
+        // Poison finishes the last live Darkling at the start of the monsters' turn: the Darkling already
+        // waiting to reincarnate takes its turn and rolls (one aiRng draw); the one half dead from this tick
+        // does not.
+        BattleContext bc = freshBattle(MonsterEncounter::THREE_DARKLINGS);
+        auto &m = bc.monsters.arr;
+        for (int i = 0; i < 2; ++i) {
+            m[i].curHp = i == 0 ? 4 : 5;
+            m[i].addDebuff<MS::POISON>(i == 0 ? 5 : 8, false);
+            m[i].setMove(MonsterMoveId::DARKLING_NIP);
+        }
+        m[2].curHp = 0;
+        m[2].halfDead = true;
+        --bc.monsters.monstersAlive;
+        m[2].setMove(MonsterMoveId::DARKLING_REINCARNATE);
+        const auto before = bc.aiRng.counter;
+        search::Action(search::ActionType::END_TURN).execute(bc);
+        check(bc.outcome == Outcome::PLAYER_VICTORY, "poison finished the Darklings");
+        check(bc.aiRng.counter == before + 1, "only the Darkling waiting to reincarnate rolled");
+        check(!m[2].halfDead, "it revived before rolling");
+    }
+    std::cout << "Silent acceptance cases passed\n";
+} catch (const std::exception &error) {
+    std::cerr << "FAILED: " << error.what() << std::endl;
+    return 1;
+}
