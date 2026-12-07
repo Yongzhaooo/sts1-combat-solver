@@ -787,17 +787,19 @@ void BattleContext::executeActions() {
             continue;
         }
 
-        // Poison at the start of the monsters' turn can end the fight with Darklings left half dead. Java queues the
-        // monsters after that tick, and a Darkling already waiting to reincarnate takes its turn: REVIVE, then
-        // RollMove draws aiRng (truth, Silent acceptance A0 n=3: aiRng +1 after the Darklings died to poison).
-        // The one that went half dead from this very tick (move regrow) draws nothing.
+        // Poison at the start of the monsters' turn can end the fight with Darklings left half dead. Java queues
+        // those monsters after the tick; the battle-end clear of the action queue lands after the first queued
+        // monster's turn actions were added and before the next one's, so only the later half-dead Darklings
+        // play out: a waiting reincarnation REVIVEs, and every one ends its turn with RollMove (an aiRng draw).
+        // Truth, Silent acceptance A0 n=3 and n=1: exactly one draw, from the last of two half-dead Darklings.
         if (outcome == Outcome::PLAYER_VICTORY && turnHasEnded && monsterTurnIdx == 0) {
+            bool first = true;
             for (int i = 0; i < monsters.monsterCount; ++i) {
                 auto &m = monsters.arr[i];
-                if (m.id == MonsterId::DARKLING && m.isHalfDead() && m.moveHistory[0] == MonsterMoveId::DARKLING_REINCARNATE) {
-                    m.halfDead = false;
-                    m.rollMove(*this);
-                }
+                if (m.id != MonsterId::DARKLING || !m.isHalfDead()) continue;
+                if (first) { first = false; continue; }
+                if (m.moveHistory[0] == MonsterMoveId::DARKLING_REINCARNATE) m.halfDead = false;
+                m.rollMove(*this);
             }
             monsterTurnIdx = monsters.monsterCount;
         }
