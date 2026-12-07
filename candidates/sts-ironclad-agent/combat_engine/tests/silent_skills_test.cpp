@@ -305,6 +305,18 @@ int main() try {
         check(seen == 0 && bc.cards.cardsInHand == 3, "Reflex+ draws after queued actions");
     }
 
+    {
+        // Phantasmal Killer: Double Damage is applied at the next turn start and, with justApplied false
+        // (isSourceMonster false), ReducePowerAction takes it off at the end of that same round.
+        BattleContext bc = freshBattle();
+        play(bc, CardId::PHANTASMAL_KILLER, false);
+        search::Action(search::ActionType::END_TURN).execute(bc);
+        check(bc.player.getStatus<PS::DOUBLE_DAMAGE>() == 1, "Double Damage applies at the next turn start");
+        check(bc.player.getStatus<PS::PHANTASMAL>() == 0, "Phantasmal spent at that turn start");
+        search::Action(search::ActionType::END_TURN).execute(bc);
+        check(bc.player.getStatus<PS::DOUBLE_DAMAGE>() == 0, "Double Damage ends with the round it was applied");
+    }
+
     std::cout << "Silent skills cases passed\n";
 } catch (const std::exception &error) {
     std::cerr << "FAILED: " << error.what() << std::endl;

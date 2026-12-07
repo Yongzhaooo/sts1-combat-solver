@@ -787,6 +787,21 @@ void BattleContext::executeActions() {
             continue;
         }
 
+        // Poison at the start of the monsters' turn can end the fight with Darklings left half dead. Java queues the
+        // monsters after that tick, and a Darkling already waiting to reincarnate takes its turn: REVIVE, then
+        // RollMove draws aiRng (truth, Silent acceptance A0 n=3: aiRng +1 after the Darklings died to poison).
+        // The one that went half dead from this very tick (move regrow) draws nothing.
+        if (outcome == Outcome::PLAYER_VICTORY && turnHasEnded && monsterTurnIdx == 0) {
+            for (int i = 0; i < monsters.monsterCount; ++i) {
+                auto &m = monsters.arr[i];
+                if (m.id == MonsterId::DARKLING && m.isHalfDead() && m.moveHistory[0] == MonsterMoveId::DARKLING_REINCARNATE) {
+                    m.halfDead = false;
+                    m.rollMove(*this);
+                }
+            }
+            monsterTurnIdx = monsters.monsterCount;
+        }
+
         // Java keeps playing the card queue after the kill; only the end-turn card Time Warp queued on the killing card is modelled.
         if (outcome != Outcome::UNDECIDED && !(endTurnAfterVictory && outcome == Outcome::PLAYER_VICTORY && !cardQueue.isEmpty())) {
             break;
@@ -3316,6 +3331,9 @@ void BattleContext::chooseDiscoveryCard(CardId id) {
     }
     CardInstance c = createGeneratedCard(id);
     if (cardSelectInfo.discoveryZeroCost) c.setCostForTurn(0);
+    // Truth (Silent acceptance A0 n=7, Attack Potion): a Discovered Eviscerate ends the turn at its cost minus the
+    // cards discarded this turn, not at 0 -- Eviscerate.triggerWhenDrawn's setCostForTurn runs after Discovery's.
+    if (c.getId() == CardId::EVISCERATE) c.setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
 
     for (int i = 0; i < discoveryAmount; ++i) {
         if (cards.cardsInHand + 1 <= CardManager::MAX_HAND_SIZE) {

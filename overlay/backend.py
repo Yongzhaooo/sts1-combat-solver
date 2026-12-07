@@ -791,7 +791,7 @@ class Advisor:
             raise ValueError('没有可继续执行的路线')
         if action is None:
             if s.pending_multi is not None:
-                if view['game']['screen_type'] != 'NONE':
+                if s.multi_picker_open(view):
                     return
                 if s.pending_multi['remaining']:
                     raise ValueError('战斗选牌提前关闭')
