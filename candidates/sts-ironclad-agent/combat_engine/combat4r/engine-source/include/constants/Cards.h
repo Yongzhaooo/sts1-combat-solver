@@ -811,7 +811,7 @@ namespace sts {
                 return upgraded ? 1 : 2;
 
             case CardId::VAULT:
-                return 3;
+                return upgraded ? 2 : 3; // Vault.upgrade(): upgradeBaseCost(2)
 
             case CardId::HAVOC:
             case CardId::INFERNAL_BLADE:

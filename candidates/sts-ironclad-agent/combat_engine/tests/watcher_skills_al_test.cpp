@@ -55,6 +55,7 @@ int run() {
         check(getEnergyCost(CardId::ALPHA, false) == 1 && getEnergyCost(CardId::BLASPHEMY, false) == 1, "Alpha and Blasphemy cost 1");
         check(getEnergyCost(CardId::COLLECT, false) == -1 && getEnergyCost(CardId::CONJURE_BLADE, true) == -1, "Collect and Conjure Blade cost X");
         check(isXCost(CardId::COLLECT) && isXCost(CardId::CONJURE_BLADE), "Collect and Conjure Blade are X-cost");
+        check(getEnergyCost(CardId::VAULT, false) == 3 && getEnergyCost(CardId::VAULT, true) == 2, "Vault costs 3, 2 upgraded");
         check(getEnergyCost(CardId::CRESCENDO, false) == 1 && getEnergyCost(CardId::CRESCENDO, true) == 0, "Crescendo costs 1, 0 upgraded");
         check(getEnergyCost(CardId::DEUS_EX_MACHINA, false) == -2, "Deus Ex Machina is unplayable");
         check(getEnergyCost(CardId::FOREIGN_INFLUENCE, false) == 0 && getEnergyCost(CardId::HALT, true) == 0, "Foreign Influence and Halt cost 0");
