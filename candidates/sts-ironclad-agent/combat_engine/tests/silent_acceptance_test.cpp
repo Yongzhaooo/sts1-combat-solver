@@ -83,6 +83,15 @@ int main() try {
         check(bc.aiRng.counter == before + 1, "only the Darkling waiting to reincarnate rolled");
         check(!m[2].halfDead, "it revived before rolling");
     }
+    {
+        // Wrist Blade also adds 4 to a card played free through freeToPlayOnce (Setup), not only to cost 0.
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        bc.cards.hand[0].freeToPlayOnce = true;
+        const int before = bc.calculateCardDamage(bc.cards.hand[0], 0, 6);
+        bc.player.setHasRelic<RelicId::WRIST_BLADE>(true);
+        check(bc.calculateCardDamage(bc.cards.hand[0], 0, 6) == before + 4, "Wrist Blade adds 4 to a free-to-play-once card");
+    }
     std::cout << "Silent acceptance cases passed\n";
 } catch (const std::exception &error) {
     std::cerr << "FAILED: " << error.what() << std::endl;
