@@ -344,7 +344,9 @@ def card_snapshot(card):
     if key == "GLASS_KNIFE" and "base_damage" in card:
         # ModifyDamageAction lowers baseDamage by 2 per play; the engine keeps the total in misc.
         result["misc"] = (12 if int(card.get("upgrades") or 0) else 8) - int(card["base_damage"])
-    if key == "WINDMILL_STRIKE" and "base_damage" in card:
+    # A negative base value is the sentinel for a card whose values were never recorded (Night Terror's stored
+    # card in a recording): there is no growth to derive from it.
+    if key == "WINDMILL_STRIKE" and int(card.get("base_damage", -1)) >= 0:
         # WindmillStrike.onRetained calls upgradeDamage(magicNumber) on the card itself; the engine keeps
         # the sum of those raises in misc/specialData.
         result["misc"] = int(card["base_damage"]) - (10 if int(card.get("upgrades") or 0) else 7)
@@ -353,7 +355,7 @@ def card_snapshot(card):
         if "magic_number" not in card:
             raise ValueError("Expunger snapshot requires magic_number, its X")
         result["misc"] = int(card["magic_number"])
-    if key == "PERSEVERANCE" and "base_block" in card:
+    if key == "PERSEVERANCE" and int(card.get("base_block", -1)) >= 0:
         # Perseverance.onRetained raises its own baseBlock; the engine carries that growth in misc/specialData.
         result["misc"] = int(card["base_block"]) - (7 if int(card.get("upgrades") or 0) else 5)
     if key == "STEAM_BARRIER" and "base_block" in card:
