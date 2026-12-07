@@ -441,6 +441,13 @@ CHARACTER_FIELDS = (
      "compare": ("/player/mantra_gained_this_combat",),
      "snap": lambda s: s["player"].get("mantra_gained_this_combat", 0),
      "read": lambda p: p.mantra_gained_this_combat},
+    # Lesson Learned (LessonLearnedAction): one miscRng draw over the master-deck cards that canUpgrade(). Optional: an export
+    # without it leaves the engine assuming at least one such card.
+    {"name": "master_deck_upgradable_count", "characters": ("WATCHER",),
+     "export": "combat_state.master_deck_upgradable_count", "snapshot": "player.master_deck_upgradable_count",
+     "compare": ("/player/master_deck_upgradable_count",),
+     "snap": lambda s: s["player"].get("master_deck_upgradable_count", -1),
+     "read": lambda p: p.master_deck_upgradable},
     {"name": "powers_played_this_combat", "characters": ("DEFECT",),
      "export": "combat_state.powers_played_this_combat", "snapshot": "powers_played_this_combat",
      "compare": ("/player/powers_played_this_combat",),
@@ -780,6 +787,8 @@ def build_snapshot(game_state, counters=None):
             **{key: combat[key] for key in ("last_card_type_played", "previous_card_type_played") if key in combat},
             **({"mantra_gained_this_combat": int(combat["mantra_gained_this_combat"])}
                if "mantra_gained_this_combat" in combat else {}),
+            **({"master_deck_upgradable_count": int(combat["master_deck_upgradable_count"])}
+               if "master_deck_upgradable_count" in combat else {}),
             "energy_per_turn": int(combat.get("energy_per_turn") or 3) + berserk_energy,
             "card_draw_per_turn": int(combat.get("card_draw_per_turn", 5 - int(any(p.get("id")=="Draw Reduction" for p in player_powers)))) ,
             # The engine folds two game powers into dedicated fields rather than

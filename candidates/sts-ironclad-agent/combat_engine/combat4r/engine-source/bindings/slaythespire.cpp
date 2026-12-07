@@ -293,6 +293,12 @@ namespace {
             if (gained < 0) throw std::invalid_argument("snapshot mantra_gained_this_combat is negative");
             bc.player.mantraGainedThisCombat = static_cast<int16_t>(gained);
         }
+        // Absent: the engine assumes an upgradable master-deck card (Player::masterDeckUpgradable).
+        if (player.contains("master_deck_upgradable_count")) {
+            const int upgradable = py::cast<int>(player["master_deck_upgradable_count"]);
+            if (upgradable < 0) throw std::invalid_argument("snapshot master_deck_upgradable_count is negative");
+            bc.player.masterDeckUpgradable = static_cast<int16_t>(upgradable);
+        }
         if (player.contains("powers")) {
             std::vector<Player::PowerRef> snapshotOrder;
             for (const auto item : py::cast<py::list>(player["powers"])) {
@@ -1722,6 +1728,7 @@ PYBIND11_MODULE(slaythespire, m) {
         .def_readonly("lightning_channeled_this_combat", &Player::lightningChanneledThisCombat)
         .def_readonly("powers_played_this_combat", &Player::powersPlayedThisCombat)
         .def_readonly("mantra_gained_this_combat", &Player::mantraGainedThisCombat)
+        .def_readonly("master_deck_upgradable", &Player::masterDeckUpgradable)
         .def_property_readonly("last_card_type_played", [](const Player &p) {
             return std::string(cardTypeSnapshotName(p.lastCardTypePlayed));
         })

@@ -9,6 +9,7 @@
       }
     ],
     "last_card_type_played": "SKILL",
+    "master_deck_upgradable_count": 10,
     "mantra_gained_this_combat": 2,
     "previous_card_type_played": "ATTACK",
     "turn": 2

@@ -210,6 +210,7 @@ namespace sts {
         static Action EntrenchAction();
         static Action FeedAction(int idx, int damage, bool upgraded);
         static Action HandOfGreedAction(int idx, int damage, bool upgraded);
+        static Action LessonLearnedAction(int idx, int damage);
         static Action LimitBreakAction();
         static Action ReaperAction(DamageMatrix damageMatrix);
         static Action RitualDaggerAction(int idx, int damage);

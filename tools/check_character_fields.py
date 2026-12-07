@@ -95,6 +95,7 @@ def states():
     combat = history['combat_state']
     assert (combat['last_card_type_played'], combat['previous_card_type_played']) == ('SKILL', 'ATTACK'), combat
     assert combat['mantra_gained_this_combat'] == 2, combat
+    assert combat['master_deck_upgradable_count'] == 10, combat   # the starter deck, nothing upgraded
     assert combat['hand'][0]['id'] == 'WindmillStrike' and combat['hand'][0]['base_damage'] == 11, combat['hand']
     yield WATCHER_HISTORY_EXPORT, history
 
@@ -165,6 +166,7 @@ PROBES = {
     'last_card_type_played': (lambda c, g: c.update(last_card_type_played='SKILL'), 'SKILL'),
     'previous_card_type_played': (lambda c, g: c.update(previous_card_type_played='ATTACK'), 'ATTACK'),
     'mantra_gained_this_combat': (lambda c, g: c.update(mantra_gained_this_combat=3), 3),
+    'master_deck_upgradable_count': (lambda c, g: c.update(master_deck_upgradable_count=4), 4),
 }
 assert set(PROBES) == {f['name'] for f in FIELDS}, \
     f"table rows without a probe, or probes without a row: {set(PROBES) ^ {f['name'] for f in FIELDS}}"

@@ -344,6 +344,11 @@ class Comparator:
                 actual["player"][field] = getattr(battle.player, field)
             elif game.get("class") == "WATCHER":
                 gaps.append({"kind": "missing_observation", "path": "/game/combat_state/" + field})
+        # Lesson Learned's miscRng draw count: compared only where the capture carries it (an older export has none and the
+        # engine assumes an upgradable card, which a gap entry would only repeat for every Watcher capture).
+        if "master_deck_upgradable_count" in combat:
+            expected["player"]["master_deck_upgradable_count"] = observation.consume("/game/combat_state/master_deck_upgradable_count")
+            actual["player"]["master_deck_upgradable_count"] = battle.player.master_deck_upgradable
         expected["turn"] = observation.consume("/game/combat_state/turn")
         if "orbs" in combat["player"]:
             # The game exports one entry per orb slot, null for an empty one; the

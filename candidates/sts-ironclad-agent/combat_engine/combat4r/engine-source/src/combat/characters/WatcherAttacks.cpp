@@ -130,8 +130,8 @@ namespace sts {
             case CardId::LESSON_LEARNED:
                 // LessonLearned.java: LessonLearnedAction deals baseDamage 10 (upgradeDamage(3)) with target.damage, and
                 // on a kill upgrades a random upgradable card of the master deck. The master deck is outside the
-                // battle, so only the damage is modelled; Exhaust is in the card tables.
-                bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, up ? 13 : 10)));
+                // battle: only the miscRng draw is modelled (the snapshot's master_deck_upgradable_count); Exhaust is in the card tables.
+                bc.addToBot(Actions::LessonLearnedAction(t, bc.calculateCardDamage(c, t, up ? 13 : 10)));
                 return true;
 
             case CardId::RAGNAROK: {

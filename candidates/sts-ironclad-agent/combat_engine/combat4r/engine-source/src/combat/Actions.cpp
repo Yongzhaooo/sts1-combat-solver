@@ -1786,6 +1786,24 @@ Action Actions::HandOfGreedAction(int idx, int damage, bool upgraded) {
     }};
 }
 
+// LessonLearnedAction: damage the target; when it dies for good (not a Minion, not half dead) and the master deck holds a card that
+// canUpgrade(), one miscRng.random(0, size - 1) picks it. The pick upgrades the master deck only: no card of this combat changes.
+Action Actions::LessonLearnedAction(int idx, int damage) {
+    return {[=] (BattleContext &bc) {
+        auto &m = bc.monsters.arr[idx];
+        if (m.isDeadOrEscaped()) {
+            return;
+        }
+        m.attacked(bc, damage);
+        const bool killed = !m.hasStatus<MS::MINION>() && !m.isAlive() && !m.isHalfDead();
+        const int upgradable = bc.player.masterDeckUpgradable;
+        if (killed && upgradable != 0) {
+            bc.miscRng.random(upgradable < 0 ? 0 : upgradable - 1);
+        }
+        bc.checkCombat();
+    }};
+}
+
 Action Actions::LimitBreakAction() {
     return {[] (BattleContext &bc) {
         const int amount = bc.player.getStatus<PS::STRENGTH>();

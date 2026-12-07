@@ -115,6 +115,21 @@ int run() {
             check(b.battle.player.getStatus<PS::COLLECT>() == (up ? 2 : 1) && inHand(b, CardId::MIRACLE) == 2,
                   "the unused Miracle is retained and a second one arrives");
         }
+        {   // Lesson Learned draws one miscRng number over the upgradable master-deck cards when it kills, and none when the
+            // list is empty or the target lives (LessonLearnedAction; found by the Watcher acceptance, truth counter 1 against 0)
+            for (const int upgradable : {-1, 0, 1, 7}) {
+                for (const bool kills : {true, false}) {
+                    WatcherBattle b;
+                    b.battle.player.energy = 3;
+                    b.battle.player.masterDeckUpgradable = static_cast<std::int16_t>(upgradable);
+                    b.battle.monsters.arr[0].curHp = kills ? 5 : 3000;
+                    const int before = b.battle.miscRng.counter;
+                    play(b, CardId::LESSON_LEARNED, up);
+                    const int expected = kills && upgradable != 0 ? 1 : 0;
+                    check(b.battle.miscRng.counter - before == expected, "Lesson Learned advances miscRng once per upgradable kill");
+                }
+            }
+        }
         {   // Vault with an autoplay Power still queued (Mayhem): Vault is filed first, the queued card after it (found by the Watcher
             // acceptance: the engine filed Vault's UseCardAction as the emptied Power and aborted)
             WatcherBattle b;

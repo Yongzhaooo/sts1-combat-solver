@@ -120,7 +120,13 @@ def card_history(case, k):
     mantra = [c['observation']['player']['mantra'] for c in case['checkpoints'][:k + 1]]
     gained = sum(max(0, b - a) for a, b in zip(mantra, mantra[1:]))
     last, previous = (types[-1:] or ['NONE'])[0], (types[-2:-1] or ['NONE'])[0]
-    return {'last_card_type_played': last, 'previous_card_type_played': previous, 'mantra_gained_this_combat': gained}
+    # Lesson Learned's miscRng draw: the master-deck cards that canUpgrade(), read from the recorded deck at checkpoint k.
+    upgradable = sum(
+        1 for c in case['checkpoints'][k]['observation']['deck']
+        if (sts.Card(sts.CardId(sts.card_id_from_name(bridge.CARD_ALIASES.get(c['id'], bridge.enum_key(c['id']))))).upgradable
+            and not c['upgrades']) or c['id'] == 'SearingBlow')
+    return {'last_card_type_played': last, 'previous_card_type_played': previous, 'mantra_gained_this_combat': gained,
+            'master_deck_upgradable_count': upgradable}
 
 
 def nightmare_card(case, k):

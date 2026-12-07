@@ -231,7 +231,7 @@ namespace sts::digest {
         LEAF(haveUsedNecronomiconThisTurn); LEAF(emotionChipPulse); LEAF(reboundJustEvoked);
         LEAF(combustHpLoss); LEAF(devaFormEnergyPerTurn); LEAF(echoFormCardsDoubled); LEAF(panacheCounter);
         LEAF(cardsPlayedThisTurn); LEAF(attacksPlayedThisTurn); LEAF(skillsPlayedThisTurn);
-        LEAF(powersPlayedThisCombat); LEAF(lastCardTypePlayed); LEAF(previousCardTypePlayed); LEAF(mantraGainedThisCombat);
+        LEAF(powersPlayedThisCombat); LEAF(lastCardTypePlayed); LEAF(previousCardTypePlayed); LEAF(mantraGainedThisCombat); LEAF(masterDeckUpgradable);
         LEAF(orangePelletsCardTypesPlayed); LEAF(cardsDiscardedThisTurn);
         LEAF(hoveringKiteTriggered); LEAF(nightmareCardId); LEAF(nightmareCardUpgraded);
         LEAF(nightmareCardSpecialData); LEAF(nightmareCardCost);

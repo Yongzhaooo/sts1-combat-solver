@@ -140,6 +140,12 @@ namespace sts {
         std::int8_t previousCardTypePlayed = static_cast<std::int8_t>(CardType::INVALID);
         // GameActionManager.mantraGained: every Mantra the combat has given, which Brilliance adds to its damage.
         int16_t mantraGainedThisCombat = 0;
+        // Cards of the master deck that canUpgrade(): Lesson Learned's kill draws one miscRng number over them (LessonLearnedAction),
+        // none when the list is empty. -1 means the snapshot did not carry it.
+        // shortcut: -1 is read as "at least one" (a master deck almost always holds an upgradable card), so the counter advances
+        // but the drawn index, which nothing in combat reads, is arbitrary; a second Lesson Learned kill in one search keeps the
+        // imported count although the first one may have used up an upgradable card.
+        int16_t masterDeckUpgradable = -1;
         void notePlayedCardType(CardType type) {
             previousCardTypePlayed = lastCardTypePlayed;
             lastCardTypePlayed = static_cast<std::int8_t>(type);
