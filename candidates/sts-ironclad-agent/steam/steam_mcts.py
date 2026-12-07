@@ -31,6 +31,7 @@ CARD_ALIASES = {"Judgement": "JUDGMENT", "Strike_R": "STRIKE_RED", "Defend_R": "
                 "Wraith Form v2": "WRAITH_FORM",
                 # Watcher cards whose game cardID differs from the engine enum name.
                 "Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE", "ClearTheMind": "TRANQUILITY",
+                "Adaptation": "RUSHDOWN", "Fasting2": "FASTING", "Wireheading": "FORESIGHT",
                 "PathToVictory": "PRESSURE_POINTS", "Vengeance": "SIMMERING_FURY"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
