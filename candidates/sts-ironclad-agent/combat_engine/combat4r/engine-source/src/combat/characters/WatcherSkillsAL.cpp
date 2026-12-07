@@ -40,9 +40,9 @@ namespace sts {
         // ForeignInfluenceAction.generateCardChoices: three distinct attacks, rolled once when the screen opens.
         // Each try rolls the rarity (cardRandomRng.random(99): 55 common, 30 uncommon, 15 rare), and
         // getAnyColorCard shuffles with a seed drawn from cardRandomRng before picking with cardRng.
-        // shortcut: cardRng is not part of the battle state, so the pick uses a copy of cardRandomRng that is
-        // discarded. cardRandomRng itself advances exactly as the game's does, but the three cards offered can
-        // differ from the game's; the live import compares them with the screen. Upgrade when the battle owns cardRng.
+        // The pick uses the battle's cardRng when the snapshot carried that stream, so the three cards are the
+        // game's. shortcut: without it the pick uses a copy of cardRandomRng that is discarded; cardRandomRng
+        // still advances exactly as the game's does, but the options can differ.
         Action foreignInfluenceAction(bool upgraded) {
             return {[=] (BattleContext &bc) {
                 std::array<CardId, 3> options{};
@@ -51,7 +51,9 @@ namespace sts {
                     const int roll = bc.cardRandomRng.random(99);
                     const auto rarity = roll < 55 ? CardRarity::COMMON : (roll < 85 ? CardRarity::UNCOMMON : CardRarity::RARE);
                     bc.cardRandomRng.randomLong();
-                    Random pickRng = bc.cardRandomRng;
+                    // The pick is cardRng's when the snapshot carried it, else a throwaway copy of cardRandomRng.
+                    Random approximate = bc.cardRandomRng;
+                    Random &pickRng = bc.cardRngKnown ? bc.cardRng : approximate;
                     const auto &pool = anyColorAttacks(rarity);
                     const CardId id = pool[pickRng.random(static_cast<int>(pool.size()) - 1)];
                     if (std::find(options.begin(), options.begin() + count, id) == options.begin() + count) {

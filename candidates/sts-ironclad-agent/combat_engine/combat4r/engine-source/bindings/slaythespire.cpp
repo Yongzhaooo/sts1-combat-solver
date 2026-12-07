@@ -243,6 +243,9 @@ namespace {
             const auto rngs = py::cast<py::dict>(snapshot["rngs"]);
             bc.aiRng = randomFromSnapshot(py::cast<py::dict>(rngs["ai"]));
             bc.cardRandomRng = randomFromSnapshot(py::cast<py::dict>(rngs["card_random"]));
+            // Optional: the map-level cardRng, when the observation carries the whole stream.
+            bc.cardRngKnown = rngs.contains("card");
+            bc.cardRng = bc.cardRngKnown ? randomFromSnapshot(py::cast<py::dict>(rngs["card"])) : Random();
             bc.miscRng = randomFromSnapshot(py::cast<py::dict>(rngs["misc"]));
             bc.monsterHpRng = randomFromSnapshot(py::cast<py::dict>(rngs["monster_hp"]));
             bc.potionRng = randomFromSnapshot(py::cast<py::dict>(rngs["potion"]));
@@ -1877,6 +1880,7 @@ PYBIND11_MODULE(slaythespire, m) {
             pybind11::dict values;
             values["ai"] = state(bc.aiRng);
             values["card_random"] = state(bc.cardRandomRng);
+            if (bc.cardRngKnown) values["card"] = state(bc.cardRng);
             values["misc"] = state(bc.miscRng);
             values["monster_hp"] = state(bc.monsterHpRng);
             values["potion"] = state(bc.potionRng);

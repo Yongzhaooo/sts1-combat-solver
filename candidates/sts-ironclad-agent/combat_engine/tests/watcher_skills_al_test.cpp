@@ -2,6 +2,7 @@
 // card, action and power classes (cards/purple, actions/watcher, powers/CollectPower), not off the engine's output.
 #include "combat/CharacterCards.h"
 #include "watcher_battle.h"
+#include <array>
 #include <iostream>
 
 using namespace sts;
@@ -262,6 +263,29 @@ int run() {
             check(up ? b.battle.cards.hand[0].costForTurn == 0 : b.battle.cards.hand[0].costForTurn == b.battle.cards.hand[0].cost,
                   "only the upgraded card makes the pick free");
             check(exhausted(b, CardId::FOREIGN_INFLUENCE), "Foreign Influence exhausts");
+
+            {   // With the map-level cardRng known the pick draws from it (CardGroup.getRandomCard(true, rarity)):
+                // the stream advances once per try, the same seed gives the same options, another seed another ones.
+                auto offered = [] (std::uint64_t seed, bool known, int &advanced) {
+                    WatcherBattle w;
+                    w.battle.cardRngKnown = known;
+                    w.battle.cardRng = Random(seed);
+                    const auto before = w.battle.cardRng.counter;
+                    play(w, CardId::FOREIGN_INFLUENCE, false);
+                    advanced = w.battle.cardRng.counter - before;
+                    const auto &o = w.battle.cardSelectInfo.cards;
+                    return std::array<CardId, 3>{o[0], o[1], o[2]};
+                };
+                int advanced = 0, none = 0, other = 0;
+                const auto first = offered(1234, true, advanced);
+                check(advanced >= 3, "every try draws its pick from cardRng");
+                check(offered(1234, true, other) == first, "the same cardRng gives the same options");
+                bool differs = false;
+                for (std::uint64_t seed = 1; seed <= 20 && !differs; ++seed) differs = offered(seed, true, other) != first;
+                check(differs, "a different cardRng gives other options");
+                offered(1234, false, none);
+                check(none == 0, "an unknown cardRng is left alone");
+            }
 
             WatcherBattle full;   // a hand that is full when the pick resolves sends the card to the discard pile
             for (int i = 0; i < 8; ++i) full.battle.cards.createTempCardInHand(CardInstance(CardId::DEFEND_PURPLE));

@@ -358,6 +358,8 @@ namespace sts {
             LEAF(seed); LEAF(floorNum); LEAF(encounter); LEAF(loopCount); LEAF(energyWasted); LEAF(cardsDrawn);
             { auto s = v.in("aiRng"); visitRandom(v, x.aiRng); }
             { auto s = v.in("cardRandomRng"); visitRandom(v, x.cardRandomRng); }
+            { auto s = v.in("cardRng"); visitRandom(v, x.cardRng); }
+            LEAF(cardRngKnown);
             { auto s = v.in("miscRng"); visitRandom(v, x.miscRng); }
             { auto s = v.in("monsterHpRng"); visitRandom(v, x.monsterHpRng); }
             { auto s = v.in("potionRng"); visitRandom(v, x.potionRng); }

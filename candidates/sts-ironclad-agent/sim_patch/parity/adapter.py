@@ -19,6 +19,8 @@ from .core import Observation, differences, digest, field_family, leaves, sha256
 
 RNG_NAMES = {"ai": "aiRng", "card_random": "cardRandomRng", "misc": "miscRng",
              "monster_hp": "monsterHpRng", "potion": "potionRng", "shuffle": "shuffleRng"}
+# The map-level card stream: imported and compared only when the view carries it (Foreign Influence picks with it).
+CARD_RNG = ("card", "cardRng")
 PILES = ("hand", "draw_pile", "discard_pile", "exhaust_pile")
 # The game's orb id -> engine name, and the amounts each orb shows at Focus 0.
 # Plasma ignores Focus in the game, so it must ignore it in the projection too.
@@ -149,6 +151,8 @@ class Comparator:
     def import_battle(self, view: dict, *, require_search_state=False):
         game = copy.deepcopy(view["game"])
         game["combat_state"]["rngs"] = {k: view["rng"][name] for k, name in RNG_NAMES.items()}
+        if CARD_RNG[1] in view["rng"]:
+            game["combat_state"]["rngs"][CARD_RNG[0]] = view["rng"][CARD_RNG[1]]
         snapshot = self.bridge.build_snapshot(game)
         # Historical captures already contain the original private flags in the
         # audit record. Use them only at the initial import, never during replay.
@@ -432,6 +436,8 @@ class Comparator:
                 if "sacred_bark_doubled" in potion:
                     observation.consume(f"/game/potions/{index}/sacred_bark_doubled")
         expected["rng"] = {name: rng_bits(observation.consume("/rng/" + raw)) for name, raw in RNG_NAMES.items()}
+        if CARD_RNG[1] in view["rng"]:
+            expected["rng"][CARD_RNG[0]] = rng_bits(observation.consume("/rng/" + CARD_RNG[1]))
         counters = ("cards_drawn", "energy_wasted")
         if all(key in combat for key in counters):
             native = importlib.import_module("live_combat_search")

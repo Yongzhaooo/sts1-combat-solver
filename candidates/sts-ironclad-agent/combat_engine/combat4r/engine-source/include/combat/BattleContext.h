@@ -68,6 +68,10 @@ namespace sts {
 
         Random aiRng;
         Random cardRandomRng;
+        // AbstractDungeon.cardRng, the map-level card stream. Only the snapshot's "card" stream sets it; Foreign
+        // Influence is the one combat card that draws from it (CardGroup.getRandomCard(true, rarity)).
+        Random cardRng;
+        bool cardRngKnown = false;
         Random miscRng;
         Random monsterHpRng;
         Random potionRng;

@@ -146,6 +146,8 @@ def to_view(observation, root, rng_names, character):
     state = observation.get('rng_state')
     view['rng'] = {name: dict(state[key]) if state else _rng(observation['rng'][key])
                    for key, name in rng_names.items()}
+    if state and 'card' in state:
+        view['rng']['cardRng'] = dict(state['card'])  # the map-level stream: Foreign Influence picks with it
     return view
 
 

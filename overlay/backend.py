@@ -227,6 +227,9 @@ def view_from_state(state):
     streams = game['full_rng_state']['streams']
     view['rng'] = {name: {k: int(streams[name][k]) for k in ('seed0', 'seed1', 'counter')}
                    for name in COMBAT_STREAMS.values()}
+    # The map-level card stream, when the export has it; Foreign Influence picks with it.
+    if streams['cardRng'].get('initialized'):
+        view['rng']['cardRng'] = {k: int(streams['cardRng'][k]) for k in ('seed0', 'seed1', 'counter')}
     return view
 
 
