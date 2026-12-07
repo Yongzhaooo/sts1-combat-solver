@@ -315,6 +315,12 @@ int run() {
                 check(!lesson, "Lesson Learned is never offered");
             }
 
+            {   // Nilry's Codex's pick is shuffled into the draw pile, also upgraded by Master Reality
+                WatcherBattle c;
+                c.battle.player.buff<PS::MASTER_REALITY>(1);
+                c.battle.chooseCodexCard(CardId::EMPTY_BODY);
+                check(c.battle.cards.drawPile.size() == 1 && c.battle.cards.drawPile[0].isUpgraded(), "Master Reality upgrades the Codex card");
+            }
             {   // Master Reality upgrades the picked card, in hand or in the discard pile (found by the Watcher acceptance)
                 WatcherBattle m;
                 m.battle.player.buff<PS::MASTER_REALITY>(1);

@@ -3305,6 +3305,8 @@ CardInstance BattleContext::createGeneratedCard(CardId id, bool upgraded) const 
 
 void BattleContext::chooseCodexCard(CardId id) {
     CardInstance c = createGeneratedCard(id);
+    // ShowCardAndAddToDrawPileEffect upgrades the card under MasterRealityPower.
+    if (player.hasStatus<PS::MASTER_REALITY>() && !c.isUpgraded()) c.upgrade();
     c.uniqueId = static_cast<std::int16_t>(cards.nextUniqueCardId++);
     cards.notifyAddCardToCombat(c);
     cards.shuffleIntoDrawPile(cardRandomRng, c);
