@@ -114,6 +114,16 @@ int run() {
             check(b.battle.player.getStatus<PS::COLLECT>() == (up ? 2 : 1) && inHand(b, CardId::MIRACLE) == 2,
                   "the unused Miracle is retained and a second one arrives");
         }
+        {   // Vault: the extra turn is a turn the monsters sit out, so their own turn counters (Collector's turnsTaken, Hexaghost's)
+            // stay where they were (found by the Watcher acceptance: the engine called the Collector's mega debuff a turn early).
+            WatcherBattle b;
+            b.battle.player.energy = 3;
+            const int monsterTurn = b.battle.getMonsterTurnNumber();
+            play(b, CardId::VAULT, up);
+            check(b.battle.turn == 1 && b.battle.getMonsterTurnNumber() == monsterTurn, "a Vault turn is not a monster turn");
+            endTurn(b);
+            check(b.battle.turn == 2 && b.battle.getMonsterTurnNumber() == monsterTurn + 1, "the next turn the monsters take counts once");
+        }
         {   // The recharge runs while DrawCardAction is built, so the Miracle reaches the hand before the drawn cards
             // (found by the Watcher acceptance: truth had it ahead of the draw, the engine behind it).
             WatcherBattle b;

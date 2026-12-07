@@ -93,6 +93,7 @@ namespace sts {
         bool endTurnAfterVictory = false; // Time Warp ended the turn on the killing card; Java still plays the queued end-turn card
         bool turnHasEnded = false;
         bool skipMonsterTurn = false;
+        int skippedMonsterTurns = 0; // Vault turns the monsters sat out; their own turn counters did not advance
 
         ActionQueue<16> actionQueue;
         CardQueue cardQueue;

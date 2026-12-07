@@ -368,7 +368,7 @@ namespace sts {
             LEAF(ascension); LEAF(outcome); LEAF(killCurHp); LEAF(inputState);
             { auto s = v.in("cardSelectInfo"); visitCardSelectInfo(v, x.cardSelectInfo, x.inputState == InputState::CARD_SELECT); }
             LEAF(monsterTurnIdx); LEAF(isBattleOver); LEAF(endTurnQueued); LEAF(endTurnAfterVictory);
-            LEAF(turnHasEnded); LEAF(skipMonsterTurn);
+            LEAF(turnHasEnded); LEAF(skipMonsterTurn); LEAF(skippedMonsterTurns);
             { auto s = v.in("actionQueue"); DigestAccess::actionQueue(v, x.actionQueue); }
             { auto s = v.in("cardQueue"); visitCardQueue(v, x.cardQueue); }
             LEAF(potionCount); LEAF(potionCapacity);

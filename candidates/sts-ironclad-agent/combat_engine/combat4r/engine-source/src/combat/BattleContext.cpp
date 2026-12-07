@@ -691,7 +691,8 @@ bool BattleContext::requiresStolenGoldCheck() const {
 }
 
 int BattleContext::getMonsterTurnNumber() const {
-    return turn+1; // todo;
+    // The turns the monsters took: Java's per-monster counters (Collector's turnsTaken, Hexaghost's) skip a Vault turn.
+    return turn + 1 - skippedMonsterTurns;
 }
 
 void BattleContext::setState(InputState s) {
@@ -2363,6 +2364,7 @@ void BattleContext::afterMonsterTurns() {
     }
 
     ++turn;
+    if (skipMonsterTurn) ++skippedMonsterTurns;
     skipMonsterTurn = false;
     turnHasEnded = false;
 
