@@ -931,6 +931,27 @@ namespace sts {
 
             case CardId::SANDS_OF_TIME:
                 return 4;
+            // Watcher skills A-L: constructor costs and the upgradeBaseCost calls of their upgrade().
+            case CardId::COLLECT:
+            case CardId::CONJURE_BLADE:
+                return -1; // X cost
+            case CardId::DEUS_EX_MACHINA:
+                return -2; // unplayable, acts when drawn
+            case CardId::CRESCENDO:
+                return upgraded ? 0 : 1; // upgradeBaseCost(0)
+            case CardId::HALT:
+            case CardId::FOREIGN_INFLUENCE:
+                return 0;
+            case CardId::ALPHA:
+            case CardId::BLASPHEMY:
+            case CardId::DECEIVE_REALITY:
+            case CardId::EMPTY_BODY:
+            case CardId::EMPTY_MIND:
+            case CardId::EVALUATE:
+            case CardId::INDIGNATION:
+            case CardId::INNER_PEACE:
+            case CardId::JUDGMENT:
+                return 1;
 
             case CardId::BETA:
                 return upgraded ? 1 : 2; // upgradeBaseCost(1)

@@ -36,7 +36,6 @@ GENERATED = {
 }
 # The shared switch for each card type; a case in the wrong one would never run for that card.
 TYPE_FUNCTIONS = {'ATTACK': 'useAttackCard', 'SKILL': 'useSkillCard', 'POWER': 'usePowerCard'}
-CHARACTER_FUNCTIONS = ['useSilentCard', 'useDefectCard', 'useWatcherCard', 'useWatcherSkillsMZCard']
 
 
 def strip_comments(text):
@@ -139,9 +138,9 @@ def derive():
     anywhere = set()
     for directory in sorted((ROOT / ENGINE / 'src/combat/characters').glob('*.cpp')):
         text = strip_comments(directory.read_text(encoding='utf-8'))
-        for function in CHARACTER_FUNCTIONS:
-            if re.search(r'\b' + function + r'\s*\([^)]*\)\s*\{', text):  # a definition, not a call
-                anywhere |= switch_cases(text, function)
+        # A definition, not a call. A character file may hold one function per card group, e.g. useWatcherSkillsALCard.
+        for function in re.findall(r'\bbool\s+(use(?:Silent|Defect|Watcher)\w*Card)\s*\([^)]*\)\s*\{', text):
+            anywhere |= switch_cases(text, function)
 
     def implemented(name):
         return name in anywhere or name in by_type.get(types[index[name]], ())

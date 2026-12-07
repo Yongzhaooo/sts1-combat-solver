@@ -12,6 +12,7 @@ namespace sts {
         const auto t = bc.curCardQueueItem.target;
         const bool up = c.isUpgraded();
         if (useWatcherAttackCard(bc)) return true;
+        if (useWatcherSkillsALCard(bc)) return true;
         switch (c.getId()) {
             case CardId::ERUPTION:
                 // Eruption.java: the attack is queued before the stance change, so its own damage is
