@@ -92,6 +92,20 @@ int main() try {
         bc.player.setHasRelic<RelicId::WRIST_BLADE>(true);
         check(bc.calculateCardDamage(bc.cards.hand[0], 0, 6) == before + 4, "Wrist Blade adds 4 to a free-to-play-once card");
     }
+    {
+        // The Specimen moves a dying monster's poison to a random living enemy, once.
+        BattleContext bc = freshBattle(MonsterEncounter::TWO_LOUSE);
+        bc.player.setHasRelic<RelicId::THE_SPECIMEN>(true);
+        auto &m = bc.monsters.arr;
+        m[0].curHp = 5;
+        m[0].addDebuff<MS::POISON>(7, false);
+        m[1].curHp = m[1].maxHp = 40;
+        m[0].curHp = 0;
+        m[0].die(bc);
+        bc.inputState = InputState::EXECUTING_ACTIONS;
+        bc.executeActions();
+        check(m[1].hasStatus<MS::POISON>() && m[1].getStatus<MS::POISON>() == 7, "the Specimen passed 7 poison on");
+    }
     std::cout << "Silent acceptance cases passed\n";
 } catch (const std::exception &error) {
     std::cerr << "FAILED: " << error.what() << std::endl;
