@@ -1629,7 +1629,10 @@ void BattleContext::useSkillCard() {
 
         case CardId::VAULT:
             skipMonsterTurn = true;
-            callEndTurnEarlySequence();
+            // Vault.use queues SkipEnemiesTurnAction and PressEndTurnButtonAction; the latter calls callEndTurnEarlySequence, whose
+            // UseCardActions for the queued autoplay cards go to the bottom, behind Vault's own UseCardAction. Doing it inline queued them
+            // ahead of OnAfterCardUsed, which then filed the last of them (a Power, already emptied) as Vault.
+            addToBot({[](BattleContext &bc) { bc.callEndTurnEarlySequence(); }});
             break;
 
         default:

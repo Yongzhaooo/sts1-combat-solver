@@ -115,6 +115,18 @@ int run() {
             check(b.battle.player.getStatus<PS::COLLECT>() == (up ? 2 : 1) && inHand(b, CardId::MIRACLE) == 2,
                   "the unused Miracle is retained and a second one arrives");
         }
+        {   // Vault with an autoplay Power still queued (Mayhem): Vault is filed first, the queued card after it (found by the Watcher
+            // acceptance: the engine filed Vault's UseCardAction as the emptied Power and aborted)
+            WatcherBattle b;
+            b.battle.player.energy = 3;
+            CardQueueItem item(CardInstance(CardId::STUDY, false), 0, 3);
+            item.autoplay = true;
+            item.freeToPlay = true;
+            b.battle.addToBotCard(item);
+            play(b, CardId::VAULT, up);
+            check(b.battle.cards.discardPile.size() >= 1 && b.battle.cards.discardPile[0].getId() == CardId::VAULT,
+                  "Vault is filed before the queued autoplay card");
+        }
         {   // Vault: the extra turn is a turn the monsters sit out, so their own turn counters (Collector's turnsTaken, Hexaghost's)
             // stay where they were (found by the Watcher acceptance: the engine called the Collector's mega debuff a turn early).
             WatcherBattle b;
