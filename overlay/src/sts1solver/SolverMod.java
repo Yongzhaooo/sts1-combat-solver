@@ -116,8 +116,10 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
     // Classes the combat engine imports exactly; keep in sync with backend.SUPPORTED_CLASSES.
     // Out-of-combat foresight works for every class.
     static final EnumSet<AbstractPlayer.PlayerClass> SUPPORTED =
-            EnumSet.of(AbstractPlayer.PlayerClass.IRONCLAD, AbstractPlayer.PlayerClass.DEFECT);
-    static String supportedNames() { return I18n.t("战士") + I18n.t("、") + I18n.t("机器人"); }
+            EnumSet.of(AbstractPlayer.PlayerClass.IRONCLAD, AbstractPlayer.PlayerClass.DEFECT,
+                    AbstractPlayer.PlayerClass.WATCHER);
+    static String supportedNames() { return I18n.t("战士") + I18n.t("、") + I18n.t("机器人")
+            + I18n.t("、") + I18n.t("观者"); }
 
     static boolean supported() {
         return AbstractDungeon.player != null && SUPPORTED.contains(AbstractDungeon.player.chosenClass);
