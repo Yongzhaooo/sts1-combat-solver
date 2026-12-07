@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / 'overlay'))
+import backend  # noqa: F401  puts the native module on the path
 sys.path.insert(0, str(root / 'candidates/sts-ironclad-agent'))
 from steam.steam_mcts import power_snapshot
 
