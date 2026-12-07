@@ -2969,7 +2969,8 @@ int BattleContext::calculateCardDamage(const CardInstance &card, int targetIdx, 
         damage += 3;
     }
 
-    if (player.hasRelic<R::WRIST_BLADE>() && card.costForTurn == 0) {
+    // Java WristBlade.atDamageModify: costForTurn 0, or freeToPlayOnce on a non-X card.
+    if (player.hasRelic<R::WRIST_BLADE>() && (card.costForTurn == 0 || (card.freeToPlayOnce && card.cost != -1))) {
         damage += 4;
     }
 
