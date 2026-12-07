@@ -311,8 +311,14 @@ void Monster::die(BattleContext &bc) {
         bc.addToBot( Actions::DrawCards(1) );
     }
 
-    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>()) {
-        bc.addToBot( Actions::SetState(InputState::SELECT_ENEMY_THE_SPECIMEN_APPLY_POISON) );
+    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>() && hasStatus<MS::POISON>()) {
+        // Java TheSpecimen.onMonsterDeath: the dead monster's poison moves to a random living enemy (cardRandomRng).
+        // The all-dead case already returned above.
+        const int amount = getStatus<MS::POISON>();
+        bc.addToBot(Action{[amount](BattleContext &next) {
+            const int target = next.monsters.getRandomMonsterIdx(next.cardRandomRng, true);
+            if (target >= 0) next.addToTop(Actions::DebuffEnemy<MS::POISON>(target, amount, false));
+        }, false});
     }
     if (id == MonsterId::REPTOMANCER || id == MonsterId::THE_COLLECTOR || id == MonsterId::BRONZE_AUTOMATON) {
         // Reptomancer, TheCollector and BronzeAutomaton.die queue SuicideAction at the TOP, before card exhaust.
