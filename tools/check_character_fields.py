@@ -260,7 +260,7 @@ print('  hovering_kite_triggered: a capture without the flag is a missing_observ
 # Retain is a card-level field: the recording has it on cards, build_snapshot writes it, the importer
 # keeps it, and a simulator holding a retained card makes the comparison fail.
 assert any('retain' in c for p, g in all_states if g.get('class') == 'WATCHER'
-           for c in g['combat_state']['hand']), 'no recorded Watcher export carries retain on a card'
+           for c in g['combat_state'].get('hand', [])), 'no recorded Watcher export carries retain on a card'
 retained = copy.deepcopy(base['game'])
 retained['combat_state']['hand'][0]['retain'] = True
 view = {**base, 'game': retained}
@@ -292,6 +292,44 @@ del old['combat_state']['hand'][0]['base_damage']
 gaps_seen = s.comparator.compare_battle({**base, 'game': old}, plain)['gaps']
 assert any(g['path'].endswith('/hand/0/base_damage') and g['kind'] == 'missing_observation' for g in gaps_seen), gaps_seen
 print('  windmill strike growth: exported as the card baseDamage, imported as misc, compared as special_data')
+
+# Perseverance's retained growth is a card field like Windmill Strike's, read from baseBlock.
+persevere = copy.deepcopy(base['game'])
+persevere['combat_state']['hand'][0].update(id='Perseverance', name='Perseverance', upgrades=0, cost=1, base_cost=1, base_block=9, misc=0)
+snapshot_card = imported({**base, 'game': persevere})[1]['hand'][0]
+assert snapshot_card['misc'] == 4 and imported({**base, 'game': persevere})[0].hand[0].special_data == 4, 'Perseverance growth did not survive the import'
+assert imported({**base, 'game': persevere})[1]['hand'][0]['misc'] == 4
+old = copy.deepcopy(persevere)
+del old['combat_state']['hand'][0]['base_block']
+plain = s.comparator.import_battle({**base, 'game': persevere}, require_search_state=True)
+gaps_seen = s.comparator.compare_battle({**base, 'game': old}, plain)['gaps']
+assert any(g['path'].endswith('/hand/0/base_block') and g['kind'] == 'missing_observation' for g in gaps_seen), gaps_seen
+print('  perseverance growth: exported as the card baseBlock, imported as misc, a capture without it is a gap')
+
+# Expunger's X (the number of hits Conjure Blade stored through setX) is the card's magicNumber: the Mod exports
+# it, the importer keeps it as specialData and the comparison checks it. A capture without it (the truth
+# fixtures' cards carry no magic number) is a gap, and the importer refuses to guess a number of hits.
+expunger = copy.deepcopy(base['game'])
+expunger['combat_state']['hand'][0].update(id='Expunger', name='Expunger', upgrades=0, cost=1, base_cost=1,
+                                           base_damage=9, magic_number=3, base_magic_number=3, misc=0)
+view = {**base, 'game': expunger}
+battle, snapshot = imported(view)
+assert snapshot['hand'][0]['misc'] == 3 and battle.hand[0].special_data == 3, 'Expunger X did not survive the import'
+fewer = copy.deepcopy(expunger)
+fewer['combat_state']['hand'][0]['magic_number'] = 2
+paths = [d['path'] for d in s.comparator.compare_battle({**base, 'game': fewer}, s.comparator.import_battle(view, require_search_state=True))['differences']]
+assert any(p.endswith('/special_data') for p in paths), ('expunger X', paths)
+old = copy.deepcopy(expunger)
+del old['combat_state']['hand'][0]['magic_number']
+report = s.comparator.compare_battle({**base, 'game': old}, s.comparator.import_battle(view, require_search_state=True))
+assert not [d for d in report['differences'] if d['path'].endswith('/special_data')], report['differences']
+assert any(g['path'].endswith('/hand/0/magic_number') and g['kind'] == 'missing_observation' for g in report['gaps']), report['gaps']
+try:
+    imported({**base, 'game': old})
+    raise AssertionError('an Expunger without its X imported')
+except ValueError as error:
+    assert 'magic_number' in str(error), error
+print('  expunger X: exported as magic_number, imported as special_data, compared; a capture without it is a gap')
 
 # Every Java starter id of the four characters resolves to an engine card through CARD_ALIASES.
 STARTERS = {'Strike_R', 'Defend_R', 'Bash', 'Strike_G', 'Defend_G', 'Neutralize', 'Survivor',

@@ -99,6 +99,9 @@ class Comparator:
         elif name == "WINDMILL_STRIKE" and "base_damage" in raw:
             # onRetained raises the card's own baseDamage; the engine keeps the total raise in specialData.
             misc = raw["base_damage"] - (10 if raw["upgrades"] else 7)
+        elif name == "EXPUNGER" and "magic_number" in raw:
+            # Expunger.setX stored X (the number of hits) in magicNumber; the engine keeps it in specialData.
+            misc = raw["magic_number"]
         elif name == "PERSEVERANCE":
             # Perseverance.onRetained raises its own baseBlock and leaves misc at 0; the engine keeps
             # the growth in specialData. build_snapshot derives the same value.
@@ -392,10 +395,11 @@ class Comparator:
                 for field in ("id", "upgrades", "cost", "base_cost", "free_to_play_once"):
                     observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
                 for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife", "WindmillStrike")
-                              else ("base_block",) if card["id"] == "Perseverance" else ("misc",)):
+                              else ("base_block",) if card["id"] == "Perseverance"
+                              else ("magic_number",) if card["id"] == "Expunger" else ("misc",)):
                     if field in card:
                         observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                grown = {"WindmillStrike": "base_damage", "Perseverance": "base_block"}.get(card["id"])
+                grown = {"WindmillStrike": "base_damage", "Perseverance": "base_block", "Expunger": "magic_number"}.get(card["id"])
                 if grown and grown not in card:
                     # Without the card's own base value the retained growth was never observed.
                     gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/{pile}/{index}/{grown}"})

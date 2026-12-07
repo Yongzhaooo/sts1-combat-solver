@@ -347,6 +347,11 @@ def card_snapshot(card):
         # WindmillStrike.onRetained calls upgradeDamage(magicNumber) on the card itself; the engine keeps
         # the sum of those raises in misc/specialData.
         result["misc"] = int(card["base_damage"]) - (10 if int(card.get("upgrades") or 0) else 7)
+    if key == "EXPUNGER":
+        # Expunger.setX stored the number of hits in magicNumber (the Mod exports it); without it every hit is lost.
+        if "magic_number" not in card:
+            raise ValueError("Expunger snapshot requires magic_number, its X")
+        result["misc"] = int(card["magic_number"])
     if key == "PERSEVERANCE" and "base_block" in card:
         # Perseverance.onRetained raises its own baseBlock; the engine carries that growth in misc/specialData.
         result["misc"] = int(card["base_block"]) - (7 if int(card.get("upgrades") or 0) else 5)
