@@ -122,7 +122,7 @@ namespace sts {
                 // Sanctity.java: baseBlock 6, upgradeBlock(3), then SanctityAction(magicNumber 2), which draws when the
                 // card played before this one (cardsPlayedThisCombat.get(size - 2)) was a Skill. Nothing can be played
                 // between this use and that action, so the type is read now.
-                const bool afterSkill = bc.player.prevCardTypePlayed == static_cast<int8_t>(CardType::SKILL);
+                const bool afterSkill = bc.player.previousCardTypePlayed == static_cast<int8_t>(CardType::SKILL);
                 bc.addToBot(Actions::GainBlock(bc.calculateCardBlock(up ? 9 : 6)));
                 bc.addToBot({[=] (BattleContext &next) {
                     if (afterSkill) next.addToTop(Actions::DrawCards(2));
