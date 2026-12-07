@@ -108,6 +108,7 @@ jobs:
       - run: python tools/check_headbutt.py
       - run: python tools/check_mid_turn_picker.py
       - run: python tools/check_multi_picker_open.py
+      - run: python tools/check_wraith_form_snapshot.py
       - run: python tools/check_gambling_chip.py
       - run: python tools/check_selection_screen_guard.py
       - run: python tools/check_genetic_growth.py
