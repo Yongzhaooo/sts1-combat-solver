@@ -3496,6 +3496,9 @@ void BattleContext::chooseSetupCard(int handIdx) {
     }
     cards.removeFromHandAtIdx(handIdx);
     cards.moveToDrawPileTop(chosen);
+    // Truth (combined acceptance, Silent A0 n=8): CardGroup.moveToDeck does not reset costForTurn, so a Setup'd
+    // Eviscerate keeps its cost minus this turn's discards in the draw pile until the next turn start.
+    if (chosen.getId() == CardId::EVISCERATE) cards.drawPile.back().setCostForTurn(chosen.costForTurn);
 }
 
 void BattleContext::chooseDrawToHandCards(const int *idxs, int cardCount) {

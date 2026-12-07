@@ -57,6 +57,19 @@ int main() try {
         check(other.cards.discardPile[0].costForTurn == 1, "any other played card resets to its cost");
     }
     {
+        // Setup keeps the Eviscerate's discounted cost on top of the draw pile (CardGroup.moveToDeck does not reset it).
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        bc.cards.hand[0].setCostForTurn(1);
+        bc.chooseSetupCard(0);
+        check(bc.cards.drawPile.back().getId() == CardId::EVISCERATE && bc.cards.drawPile.back().costForTurn == 1, "Setup keeps the Eviscerate's discount in the draw pile");
+        BattleContext other = freshBattle(MonsterEncounter::CULTIST);
+        other.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        other.cards.hand[0].setCostForTurn(0);
+        other.chooseSetupCard(0);
+        check(other.cards.drawPile.back().costForTurn == 1, "any other Setup card resets to its cost");
+    }
+    {
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
         bc.player.cardsDiscardedThisTurn = 1;
         Actions::MakeTempCardInHand(CardId::EVISCERATE, false, 1).actFunc(bc);
