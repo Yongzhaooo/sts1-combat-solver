@@ -19,9 +19,6 @@ namespace sts {
     // OmniscienceAction's pick: the draw pile card at that position is queued twice (the card, then one copy).
     void watcherChooseOmniscienceCard(BattleContext &bc, int drawIdx);
 
-    // AbstractCard.onRetained, called for a card RestoreRetainedCardsAction puts back in the hand (Perseverance).
-    void watcherSkillsMZOnRetained(BattleContext &bc, CardInstance &card);
-
 }
 
 #endif //STS_COMBAT_WATCHER_SKILLS_MZ_H

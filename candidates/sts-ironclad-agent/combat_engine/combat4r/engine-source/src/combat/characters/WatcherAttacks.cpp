@@ -160,7 +160,7 @@ namespace sts {
 
             case CardId::SANDS_OF_TIME:
                 // SandsOfTime.java: baseDamage 20, upgradeDamage(6). Retain is in the card tables and the cost cut
-                // is watcherAttackOnRetained.
+                // is watcherOnRetained.
                 bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, up ? 26 : 20)));
                 return true;
 
@@ -226,7 +226,7 @@ namespace sts {
 
             case CardId::WINDMILL_STRIKE:
                 // WindmillStrike.java: baseDamage 7, upgradeDamage(3). Every retain has added magicNumber to
-                // baseDamage; that sum lives in specialData (watcherAttackOnRetained).
+                // baseDamage; that sum lives in specialData (watcherOnRetained).
                 bc.addToBot(Actions::AttackEnemy(t, bc.calculateCardDamage(c, t, (up ? 10 : 7) + c.specialData)));
                 return true;
 
@@ -235,7 +235,7 @@ namespace sts {
         }
     }
 
-    void watcherAttackOnRetained(BattleContext &bc, CardInstance &c) {
+    void watcherOnRetained(BattleContext &bc, CardInstance &c) {
         switch (c.getId()) {
             case CardId::SANDS_OF_TIME: {
                 // SandsOfTime.onRetained: addToBot(ReduceCostAction(this)), one point off the cost for the rest of combat.
@@ -253,6 +253,10 @@ namespace sts {
             case CardId::WINDMILL_STRIKE:
                 // WindmillStrike.onRetained: upgradeDamage(magicNumber 4, 5 upgraded), at once.
                 c.specialData = static_cast<std::int16_t>(c.specialData + (c.isUpgraded() ? 5 : 4));
+                break;
+            case CardId::PERSEVERANCE:
+                // Perseverance.onRetained: upgradeBlock(magicNumber 2, 3 upgraded), at once; the sum lives in specialData.
+                c.specialData = static_cast<std::int16_t>(c.specialData + (c.isUpgraded() ? 3 : 2));
                 break;
             default:
                 break;

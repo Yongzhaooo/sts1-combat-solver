@@ -2839,8 +2839,7 @@ void BattleContext::restoreRetainedCards(int count) {
     for (int i = 0; i < count; ++i) {
         auto &c = cards.limbo[i];
         // check that c retained or self retained?
-        watcherAttackOnRetained(*this, c);
-        watcherSkillsMZOnRetained(*this, c); // AbstractCard.onRetained (Perseverance)
+        watcherOnRetained(*this, c);
         c.retain = false;
         cards.hand[cards.cardsInHand++] = c;
     }

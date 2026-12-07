@@ -217,11 +217,4 @@ namespace sts {
         bc.addToBot(queueAutoplayCard(copy, true));
     }
 
-    void watcherSkillsMZOnRetained(BattleContext &, CardInstance &card) {
-        // Perseverance.onRetained: upgradeBlock(magicNumber) on this card, 2 or 3 upgraded.
-        if (card.getId() == CardId::PERSEVERANCE) {
-            card.specialData = static_cast<std::int16_t>(card.specialData + (card.isUpgraded() ? 3 : 2));
-        }
-    }
-
 }

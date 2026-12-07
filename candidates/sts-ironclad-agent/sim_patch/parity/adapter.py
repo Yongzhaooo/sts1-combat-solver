@@ -387,12 +387,14 @@ class Comparator:
             for index, card in enumerate(cards):
                 for field in ("id", "upgrades", "cost", "base_cost", "free_to_play_once"):
                     observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife", "WindmillStrike") else ("misc",)):
+                for field in (("base_damage",) if card["id"] in ("Rampage", "RitualDagger", "Gash", "Glass Knife", "WindmillStrike")
+                              else ("base_block",) if card["id"] == "Perseverance" else ("misc",)):
                     if field in card:
                         observation.consume(f"/game/combat_state/{pile}/{index}/{field}")
-                if card["id"] == "WindmillStrike" and "base_damage" not in card:
-                    # Without the card's baseDamage the retained growth was never observed.
-                    gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/{pile}/{index}/base_damage"})
+                grown = {"WindmillStrike": "base_damage", "Perseverance": "base_block"}.get(card["id"])
+                if grown and grown not in card:
+                    # Without the card's own base value the retained growth was never observed.
+                    gaps.append({"kind": "missing_observation", "path": f"/game/combat_state/{pile}/{index}/{grown}"})
                     expected["piles"][pile][index].pop("special_data", None)
                     if index < len(actual["piles"][pile]):
                         actual["piles"][pile][index].pop("special_data", None)

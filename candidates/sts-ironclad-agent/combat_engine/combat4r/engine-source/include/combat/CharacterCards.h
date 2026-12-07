@@ -28,9 +28,9 @@ namespace sts {
 
     // The Watcher attack cards, in WatcherAttacks.cpp. useWatcherCard hands every card it does not know to it.
     bool useWatcherAttackCard(BattleContext &bc);
-    // AbstractCard.onRetained for the retained attacks (Sands of Time, Windmill Strike), run by
-    // RestoreRetainedCardsAction on each retained card before it returns to the hand.
-    void watcherAttackOnRetained(BattleContext &bc, CardInstance &c);
+    // AbstractCard.onRetained for every Watcher card that has one (Sands of Time, Windmill Strike, Perseverance),
+    // run by RestoreRetainedCardsAction on each retained card before it returns to the hand.
+    void watcherOnRetained(BattleContext &bc, CardInstance &c);
 
     // Reached from the default branch of useAttackCard, useSkillCard and usePowerCard.
     bool useCharacterCard(BattleContext &bc);
