@@ -4,6 +4,7 @@
 
 #include "combat/BattleContext.h"
 #include "combat/CharacterCards.h"
+#include "combat/WatcherSkillsMZ.h"
 #include "game/GameContext.h"
 #include "game/Game.h"
 #include <sstream>
@@ -2839,6 +2840,7 @@ void BattleContext::restoreRetainedCards(int count) {
         auto &c = cards.limbo[i];
         // check that c retained or self retained?
         watcherAttackOnRetained(*this, c);
+        watcherSkillsMZOnRetained(*this, c); // AbstractCard.onRetained (Perseverance)
         c.retain = false;
         cards.hand[cards.cardsInHand++] = c;
     }

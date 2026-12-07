@@ -78,6 +78,7 @@ bool CardInstance::usesSpecialData() const {
         case CardId::GLASS_KNIFE: // accumulated ModifyDamageAction total (negative)
         case CardId::EXPUNGER: // Expunger.setX: the number of hits
         case CardId::WINDMILL_STRIKE: // the damage added by every retain (upgradeDamage(magicNumber))
+        case CardId::PERSEVERANCE: // block gained by onRetained
             return true;
 
         default:

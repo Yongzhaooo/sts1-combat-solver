@@ -28,9 +28,10 @@ CARD_ALIASES = {"Strike_R": "STRIKE_RED", "Defend_R": "DEFEND_RED", "Ghostly": "
                 # Silent cards whose game cardID is the card's old working name.
                 "Crippling Poison": "CRIPPLING_CLOUD", "Night Terror": "NIGHTMARE",
                 "Underhanded Strike": "SNEAKY_STRIKE", "Venomology": "ALCHEMIZE",
-                "Wraith Form v2": "WRAITH_FORM"}
-# The Watcher's basics carry the colour as a suffix too.
-CARD_ALIASES.update({"Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE"})
+                "Wraith Form v2": "WRAITH_FORM",
+                # Watcher cards whose game cardID differs from the engine enum name.
+                "Strike_P": "STRIKE_PURPLE", "Defend_P": "DEFEND_PURPLE", "ClearTheMind": "TRANQUILITY",
+                "PathToVictory": "PRESSURE_POINTS", "Vengeance": "SIMMERING_FURY"}
 MONSTER_ALIASES = {
     "FuzzyLouseNormal": "RED_LOUSE",
     "FuzzyLouseDefensive": "GREEN_LOUSE",
@@ -346,6 +347,9 @@ def card_snapshot(card):
         # WindmillStrike.onRetained calls upgradeDamage(magicNumber) on the card itself; the engine keeps
         # the sum of those raises in misc/specialData.
         result["misc"] = int(card["base_damage"]) - (10 if int(card.get("upgrades") or 0) else 7)
+    if key == "PERSEVERANCE" and "base_block" in card:
+        # Perseverance.onRetained raises its own baseBlock; the engine carries that growth in misc/specialData.
+        result["misc"] = int(card["base_block"]) - (7 if int(card.get("upgrades") or 0) else 5)
     if key == "STEAM_BARRIER" and "base_block" in card:
         # SteamBarrier.java drops its own baseBlock by 1 on every play
         # (ModifyBlockAction) and leaves misc at 0; the engine carries that count in

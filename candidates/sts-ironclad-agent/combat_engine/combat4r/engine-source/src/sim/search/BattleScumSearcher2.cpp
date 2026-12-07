@@ -663,6 +663,8 @@ void enumerateCardSelectActionsImpl(NodeLike &node,
 
         case CardSelectTask::FORETHOUGHT:
         case CardSelectTask::LIQUID_MEMORIES_POTION:
+        case CardSelectTask::MEDITATE:
+        case CardSelectTask::OMNISCIENCE:
             for (const auto &action : Action::enumerateCardSelectActions(bc)) node.edges.push_back({action});
             break;
 

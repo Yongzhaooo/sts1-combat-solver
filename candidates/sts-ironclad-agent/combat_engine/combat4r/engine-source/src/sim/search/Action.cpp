@@ -6,6 +6,8 @@
 
 #include <functional>
 
+#include "combat/WatcherSkillsMZ.h"
+
 using namespace sts;
 
 fixed_list<int, 10> search::Action::getSelectedIdxs() const {
@@ -101,8 +103,15 @@ bool isValidSingleCardSelectAction(const BattleContext &bc, const search::Action
 
         case CardSelectTask::HOLOGRAM:
         case CardSelectTask::HEADBUTT:
-        case CardSelectTask::MEDITATE:
             return a.getSelectIdx() >= 0 && a.getSelectIdx() < bc.cards.discardPile.size();
+
+        case CardSelectTask::OMNISCIENCE:
+            return a.getSelectIdx() >= 0 && a.getSelectIdx() < bc.cards.drawPile.size();
+
+        case CardSelectTask::MEDITATE:
+            // A two-card pick adds one card per action; the grid will not offer the first one again.
+            return a.getSelectIdx() >= 0 && a.getSelectIdx() < bc.cards.discardPile.size() &&
+                std::find(bc.cardSelectInfo.selectedIndices.begin(), bc.cardSelectInfo.selectedIndices.end(), a.getSelectIdx()) == bc.cardSelectInfo.selectedIndices.end();
 
         case CardSelectTask::LIQUID_MEMORIES_POTION:
             return a.getSelectIdx() < bc.cards.discardPile.size() &&
@@ -391,6 +400,14 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
             bc.chooseDiscardToHandCard(idx, true);
             break;
 
+        case CardSelectTask::MEDITATE:
+            watcherChooseMeditateCards(bc, {idx});
+            break;
+
+        case CardSelectTask::OMNISCIENCE:
+            watcherChooseOmniscienceCard(bc, idx);
+            break;
+
         case CardSelectTask::SECRET_TECHNIQUE:
             bc.chooseDrawToHandCards(&idx, 1);
             break;
@@ -450,7 +467,6 @@ void executeSingleCardSelectActionHelper(BattleContext &bc, search::Action a) {
             break;
         }
 
-        case CardSelectTask::MEDITATE:
             // not implemented
         case CardSelectTask::INVALID:
         default:
@@ -532,11 +548,13 @@ void search::Action::executeEnumerated(BattleContext &bc) const {
 void search::Action::applyToBattle(BattleContext &bc) const {
     if (getActionType() == ActionType::SINGLE_CARD_SELECT &&
         ((bc.cardSelectInfo.cardSelectTask == CardSelectTask::FORETHOUGHT && bc.cardSelectInfo.canPickAnyNumber) ||
-         (bc.cardSelectInfo.cardSelectTask == CardSelectTask::LIQUID_MEMORIES_POTION && bc.cardSelectInfo.pickCount > 1))) {
+         ((bc.cardSelectInfo.cardSelectTask == CardSelectTask::LIQUID_MEMORIES_POTION ||
+           bc.cardSelectInfo.cardSelectTask == CardSelectTask::MEDITATE) && bc.cardSelectInfo.pickCount > 1))) {
         auto &selected = bc.cardSelectInfo.selectedIndices;
         selected.push_back(getSelectIdx());
         if (bc.cardSelectInfo.cardSelectTask == CardSelectTask::FORETHOUGHT || selected.size() < bc.cardSelectInfo.pickCount) return;
-        chooseOrderedCards(bc, selected, false);
+        if (bc.cardSelectInfo.cardSelectTask == CardSelectTask::MEDITATE) watcherChooseMeditateCards(bc, selected);
+        else chooseOrderedCards(bc, selected, false);
         selected.clear();
         bc.inputState = InputState::EXECUTING_ACTIONS;
         bc.executeActions();
@@ -659,9 +677,17 @@ std::vector<search::Action> search::Action::enumerateCardSelectActions(const Bat
             break;
 
         case CardSelectTask::LIQUID_MEMORIES_POTION:
+        case CardSelectTask::MEDITATE:
             for (int i = 0; i < bc.cards.discardPile.size(); ++i) {
                 Action a(ActionType::SINGLE_CARD_SELECT, i);
                 if (a.isValidAction(bc)) actions.push_back(a);
+            }
+            break;
+
+        case CardSelectTask::OMNISCIENCE:
+            // The grid shows the whole draw pile; each position is its own pick, as for Seek.
+            for (int i = 0; i < static_cast<int>(bc.cards.drawPile.size()); ++i) {
+                actions.emplace_back(ActionType::SINGLE_CARD_SELECT, i);
             }
             break;
 

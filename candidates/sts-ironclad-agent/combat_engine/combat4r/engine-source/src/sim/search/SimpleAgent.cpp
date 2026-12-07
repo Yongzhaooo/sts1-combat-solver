@@ -495,7 +495,12 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
 
         case CardSelectTask::HEADBUTT:
         case CardSelectTask::LIQUID_MEMORIES_POTION:
+        case CardSelectTask::MEDITATE:
             setupCardOptionsHelper(actions, bc.cards.discardPile.begin(), bc.cards.discardPile.end());
+            break;
+
+        case CardSelectTask::OMNISCIENCE:
+            setupCardOptionsHelper(actions, bc.cards.drawPile.begin(), bc.cards.drawPile.end());
             break;
 
         case CardSelectTask::SECRET_TECHNIQUE:
@@ -563,6 +568,7 @@ void search::SimpleAgent::stepBattleCardSelect(BattleContext &bc) {
         case CardSelectTask::LIQUID_MEMORIES_POTION:
         case CardSelectTask::NIGHTMARE:
         case CardSelectTask::MEDITATE:
+        case CardSelectTask::OMNISCIENCE:
         case CardSelectTask::SECRET_TECHNIQUE:
         case CardSelectTask::SECRET_WEAPON:
         case CardSelectTask::SETUP:

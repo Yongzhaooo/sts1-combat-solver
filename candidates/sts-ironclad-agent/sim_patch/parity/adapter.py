@@ -97,6 +97,12 @@ class Comparator:
         elif name == "WINDMILL_STRIKE" and "base_damage" in raw:
             # onRetained raises the card's own baseDamage; the engine keeps the total raise in specialData.
             misc = raw["base_damage"] - (10 if raw["upgrades"] else 7)
+        elif name == "PERSEVERANCE":
+            # Perseverance.onRetained raises its own baseBlock and leaves misc at 0; the engine keeps
+            # the growth in specialData. build_snapshot derives the same value.
+            # A capture that never recorded base_block cannot show the growth.
+            if "base_block" in raw:
+                misc = raw["base_block"] - (7 if raw["upgrades"] else 5)
         elif name == "STEAM_BARRIER":
             # SteamBarrier.java drops its own baseBlock by 1 on every play and leaves
             # misc at 0; the engine keeps that count in specialData. build_snapshot

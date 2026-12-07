@@ -1035,8 +1035,25 @@ namespace sts {
             case CardId::STUDY:
                 return upgraded ? 1 : 2;
 
+
+            // Watcher skills M-Z: the class's own baseCost, or the argument of upgradeBaseCost.
+            case CardId::PROSTRATE:
+                return 0;
+
+            case CardId::PROTECT:
+            case CardId::SPIRIT_SHIELD:
+            case CardId::SWIVEL:
+            case CardId::WORSHIP:
+                return 2;
+
+            case CardId::OMNISCIENCE:
+                return upgraded ? 3 : 4;
+
+
             case CardId::MASTER_REALITY:
             case CardId::RUSHDOWN:
+            case CardId::SCRAWL:
+            case CardId::TRANQUILITY:
                 return upgraded ? 0 : 1;
 
             default:

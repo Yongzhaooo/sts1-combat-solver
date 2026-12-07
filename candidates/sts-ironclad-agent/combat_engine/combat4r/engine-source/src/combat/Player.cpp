@@ -171,11 +171,19 @@ void Player::gainBlock(BattleContext &bc, int amount) {
 
     block = std::min(999, block + amount);
 
-    if (hasStatus<PS::JUGGERNAUT>()) {
-        bc.addToBot(Actions::DamageRandomEnemy(getStatus<PS::JUGGERNAUT>()));
+    // AbstractCreature.addBlock calls onGainedBlock on the powers in list order.
+    const PowerSnapshot ordered(powerOrder);
+    for (const auto &power : ordered) {
+        if (power.status == PS::JUGGERNAUT) {
+            bc.addToBot(Actions::DamageRandomEnemy(getStatus<PS::JUGGERNAUT>()));
+        } else if (power.status == PS::WAVE_OF_THE_HAND) {
+            // WaveOfTheHandPower.onGainedBlock: one ApplyPowerAction(Weak, not from a monster) per monster, in list order.
+            const int weak = getStatus<PS::WAVE_OF_THE_HAND>();
+            for (int i = 0; i < bc.monsters.monsterCount; ++i) {
+                bc.addToBot(Actions::DebuffEnemy<MS::WEAK>(i, weak, false));
+            }
+        }
     }
-
-    // todo watcher weak power
 }
 
 void Player::gainGold(BattleContext &bc, int amount) {
@@ -686,7 +694,8 @@ void Player::applyAtEndOfRoundPowers() {
     }
 
     if (hasStatus<PS::WAVE_OF_THE_HAND>()) {
-        decrementStatus<PS::WAVE_OF_THE_HAND>();
+        // WaveOfTheHandPower.atEndOfRound: RemoveSpecificPowerAction, the whole stack.
+        removeStatus<PS::WAVE_OF_THE_HAND>();
     }
 }
 
