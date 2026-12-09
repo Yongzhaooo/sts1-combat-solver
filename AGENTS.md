@@ -1,5 +1,7 @@
 # For coding agents
 
+- Read `CONTRIBUTING.md` before the first change; it holds the branch, check, merge and authorization rules.
+
 - Panel, play modes, keys, panel text: read `docs/ui-development.md` first, then `CONTRIBUTING.md`.
 - Combat simulator and other characters: read `CONTRIBUTING.md` and the documents it lists.
 - One feature per pull request against `main`. Run the checks the guide lists and report in the PR which ones ran, which passed and what was tested in the game.
