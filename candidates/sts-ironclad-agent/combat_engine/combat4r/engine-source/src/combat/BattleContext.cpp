@@ -2233,9 +2233,6 @@ void BattleContext::onAfterUseCard() {
 
         } else {
             cards.moveToDiscardPile(c);
-            // Truth (Silent acceptance A0 n=8): a played Eviscerate sits in the discard pile at its cost minus this
-            // turn's discards, not at its printed cost (the other cards reset to theirs).
-            if (c.getId() == CardId::EVISCERATE) cards.discardPile.back().setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
             onCardDrawOrDiscard(); // Java CardGroup.moveToDiscardPile, after moving the used card
         }
     }
@@ -3112,7 +3109,11 @@ void BattleContext::onManualDiscard(const CardInstance &c) {
             if (x.getId() == CardId::EVISCERATE) x.setCostForTurn(x.costForTurn - 1);
         };
         for (int i = 0; i < cards.cardsInHand; ++i) cheaper(cards.hand[i]);
-        for (auto &x : cards.discardPile) cheaper(x);
+        // The just-discarded card is already in the discard pile when didDiscard runs, but Java's
+        // Soul.update (DISCARD_PILE landing) clearPowers resets its costForTurn to cost afterwards.
+        for (auto &x : cards.discardPile) {
+            if (x.uniqueId != c.uniqueId) cheaper(x);
+        }
         for (auto &x : cards.drawPile) cheaper(x);
     }
 }
