@@ -41,20 +41,48 @@ int main() try {
         }
     }
     {
-        // A played Eviscerate keeps its discounted cost in the discard pile until the end of the turn.
-        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
-        bc.monsters.arr[0].curHp = bc.monsters.arr[0].maxHp = 3000;
+        // Issue #187: three discards made Eviscerate free before it was played against Snake Plant.
+        BattleContext bc = freshBattle(MonsterEncounter::SNAKE_PLANT);
+        bc.player.energy = 0;
+        bc.player.cardsDiscardedThisTurn = 3;
         bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
-        bc.player.cardsDiscardedThisTurn = 4;
         bc.cards.hand[0].setCostForTurn(0);
         search::Action(search::ActionType::CARD, 0, 0).execute(bc);
-        check(bc.cards.discardPile.size() == 1 && bc.cards.discardPile[0].costForTurn == 0, "played Eviscerate sits at cost minus discards in the discard pile");
+        check(bc.cards.discardPile.size() == 1 && bc.cards.discardPile[0].getId() == CardId::EVISCERATE,
+              "played Eviscerate entered the discard pile");
+        const int playedCost = bc.cards.discardPile[0].costForTurn;
+        std::cout << "Played Eviscerate after three discards: costForTurn=" << playedCost << '\n';
+        check(playedCost == 3, "played Eviscerate resets to cost 3 in the discard pile");
         BattleContext other = freshBattle(MonsterEncounter::CULTIST);
         other.monsters.arr[0].curHp = other.monsters.arr[0].maxHp = 3000;
         other.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
         other.cards.hand[0].setCostForTurn(0);
         search::Action(search::ActionType::CARD, 0, 0).execute(other);
         check(other.cards.discardPile[0].costForTurn == 1, "any other played card resets to its cost");
+    }
+    {
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.cards.createTempCardInHand(CardInstance(CardId::SURVIVOR));
+        bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        const int beforeDiscard = bc.cards.hand[1].costForTurn;
+        search::Action(search::ActionType::CARD, 0).execute(bc);
+        check(bc.player.cardsDiscardedThisTurn == 1, "Survivor discarded one card");
+        check(bc.cards.discardPile.size() == 2 && bc.cards.discardPile[0].getId() == CardId::EVISCERATE,
+              "Survivor discarded Eviscerate");
+        const int discardedCost = bc.cards.discardPile[0].costForTurn;
+        std::cout << "Discarded Eviscerate: costForTurn=" << beforeDiscard << " -> " << discardedCost << '\n';
+        check(discardedCost == beforeDiscard - 1, "discarding Eviscerate reduces its cost by 1");
+    }
+    {
+        BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
+        bc.player.cardsDiscardedThisTurn = 2;
+        bc.cards.createTempCardInDrawPile(0, CardInstance(CardId::EVISCERATE));
+        bc.drawCards(1);
+        check(bc.cards.cardsInHand == 1 && bc.cards.hand[0].getId() == CardId::EVISCERATE, "Eviscerate drawn");
+        const CardInstance &drawn = bc.cards.hand[0];
+        std::cout << "Drew Eviscerate after two discards: costForTurn=" << static_cast<int>(drawn.costForTurn) << '\n';
+        check(drawn.costForTurn == drawn.cost - bc.player.cardsDiscardedThisTurn,
+              "drawing Eviscerate applies the current turn's discard count");
     }
     {
         // Setup keeps the Eviscerate's discounted cost on top of the draw pile (CardGroup.moveToDeck does not reset it).

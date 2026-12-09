@@ -2233,9 +2233,6 @@ void BattleContext::onAfterUseCard() {
 
         } else {
             cards.moveToDiscardPile(c);
-            // Truth (Silent acceptance A0 n=8): a played Eviscerate sits in the discard pile at its cost minus this
-            // turn's discards, not at its printed cost (the other cards reset to theirs).
-            if (c.getId() == CardId::EVISCERATE) cards.discardPile.back().setCostForTurn(c.cost - player.cardsDiscardedThisTurn);
             onCardDrawOrDiscard(); // Java CardGroup.moveToDiscardPile, after moving the used card
         }
     }
