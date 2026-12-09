@@ -1,7 +1,7 @@
 # Combat Solver architecture
 
 Last confirmed: 2026-11-07 (four-character components and route, against `main` 60f0943)
-Product spec: [Four-character product spec](product.md); released coverage and player-facing behavior remain in the [README](../README.md#what-it-does).
+Product spec: [Four-character product spec](product.md); released coverage and player-facing behavior remain in the [README](../README.md).
 
 This document describes the target component boundary, including four-character support, and the route to it. The current simulator inventory, with file and line pointers, is in [Multi-character scope](multi-character.md).
 
