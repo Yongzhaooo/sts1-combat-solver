@@ -226,6 +226,7 @@ namespace sts::digest {
         relicList("cardUseRelics", x.cardUseRelics);
         relicList("hpLossDrawRelics", x.hpLossDrawRelics);
         relicList("endTurnBotRelics", x.endTurnBotRelics);
+        relicList("postDrawRelics", x.postDrawRelics);
         LEAF(happyFlowerCounter); LEAF(incenseBurnerCounter); LEAF(inkBottleCounter); LEAF(inserterCounter);
         LEAF(nunchakuCounter); LEAF(penNibCounter); LEAF(sundialCounter);
         LEAF(haveUsedNecronomiconThisTurn); LEAF(emotionChipPulse); LEAF(reboundJustEvoked);

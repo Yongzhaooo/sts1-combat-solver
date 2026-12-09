@@ -111,6 +111,13 @@ void Player::updateEndTurnBotRelic(RelicId relic, bool present) {
     else if (!present && found != endTurnBotRelics.end()) endTurnBotRelics.erase(found);
 }
 
+void Player::updatePostDrawRelic(RelicId relic, bool present) {
+    if (relic != RelicId::POCKETWATCH && relic != RelicId::WARPED_TONGS) return;
+    const auto found = std::find(postDrawRelics.begin(), postDrawRelics.end(), relic);
+    if (present && found == postDrawRelics.end()) postDrawRelics.push_back(relic);
+    else if (!present && found != postDrawRelics.end()) postDrawRelics.erase(found);
+}
+
 bool Player::hasRelicRuntime(RelicId r) const {
     if ((int) r < 64) {
         return relicBits0 & (1ULL << (int)r);
@@ -929,14 +936,14 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
 
 void Player::applyStartOfTurnPostDrawRelics(BattleContext &bc) {
     // ****** Player Relics AtTurnStartPostDraw ******
-    if (hasRelic<R::POCKETWATCH>()) {
-        if (cardsPlayedThisTurn <= 3) {
+    // AbstractPlayer.applyStartOfTurnPostDrawRelics walks the relic list: Warped Tongs picks among fewer cards
+    // when it was obtained before Pocketwatch.
+    for (const auto relic : postDrawRelics) {
+        if (relic == R::POCKETWATCH && cardsPlayedThisTurn <= 3) {
             bc.addToBot(Actions::DrawCards(3));
+        } else if (relic == R::WARPED_TONGS) {
+            bc.addToBot(Actions::UpgradeRandomCardAction());
         }
-    }
-
-    if (hasRelic<R::WARPED_TONGS>()) {
-        bc.addToBot(Actions::UpgradeRandomCardAction());
     }
 }
 
