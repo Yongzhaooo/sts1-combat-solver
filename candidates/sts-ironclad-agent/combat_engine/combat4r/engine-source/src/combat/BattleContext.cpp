@@ -104,6 +104,7 @@ void BattleContext::initRelics(const GameContext &gc, int extraOpeningDraw) {
     player.cardUseRelics.clear();
     player.hpLossDrawRelics.clear();
     player.endTurnBotRelics.clear();
+    player.postDrawRelics.clear();
 
     fixed_list<RelicId, 4> atBattleStartPreDraw;
     fixed_list<RelicId, 8> atBattleStart;
@@ -119,6 +120,7 @@ void BattleContext::initRelics(const GameContext &gc, int extraOpeningDraw) {
         player.updateCardUseRelic(r.id, true);
         player.updateHpLossDrawRelic(r.id, true);
         player.updateEndTurnBotRelic(r.id, true);
+        player.updatePostDrawRelic(r.id, true);
         switch (r.id) {
 
             case R::HOLY_WATER:

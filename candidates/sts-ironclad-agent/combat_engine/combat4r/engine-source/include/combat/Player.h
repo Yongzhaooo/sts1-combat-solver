@@ -109,6 +109,9 @@ namespace sts {
         // onPlayerEndTurn relics that queue to the bottom, in acquisition order (Java relic list order).
         fixed_list<RelicId, 3> endTurnBotRelics;
         void updateEndTurnBotRelic(RelicId relic, bool present);
+        // atTurnStartPostDraw relics after the first turn, in acquisition order.
+        fixed_list<RelicId, 2> postDrawRelics;
+        void updatePostDrawRelic(RelicId relic, bool present);
 
         // special info
         int8_t  happyFlowerCounter = 0;
@@ -570,6 +573,7 @@ namespace sts {
         updateCardUseRelic(r, value);
         updateHpLossDrawRelic(r, value);
         updateEndTurnBotRelic(r, value);
+        updatePostDrawRelic(r, value);
         if (value) {
             if ((int) r < 64) {
                 relicBits0 |= 1ULL << (int)r;
