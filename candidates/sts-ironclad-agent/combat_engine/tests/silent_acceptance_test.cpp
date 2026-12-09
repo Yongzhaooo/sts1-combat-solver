@@ -61,6 +61,7 @@ int main() try {
         check(other.cards.discardPile[0].costForTurn == 1, "any other played card resets to its cost");
     }
     {
+        // Issue #189: a discarded Eviscerate also resets when its discard-pile Soul lands.
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);
         bc.cards.createTempCardInHand(CardInstance(CardId::SURVIVOR));
         bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
@@ -71,7 +72,7 @@ int main() try {
               "Survivor discarded Eviscerate");
         const int discardedCost = bc.cards.discardPile[0].costForTurn;
         std::cout << "Discarded Eviscerate: costForTurn=" << beforeDiscard << " -> " << discardedCost << '\n';
-        check(discardedCost == beforeDiscard - 1, "discarding Eviscerate reduces its cost by 1");
+        check(discardedCost == beforeDiscard, "discarding Eviscerate resets it to its printed cost");
     }
     {
         BattleContext bc = freshBattle(MonsterEncounter::CULTIST);

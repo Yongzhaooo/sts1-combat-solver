@@ -130,6 +130,57 @@ static int run() {
     {   BattleContext bc = freshBattle(); play(bc, CardId::EVISCERATE);
         check(dealt(bc) == 21 && bc.player.energy == 0, "Eviscerate 3x7 for 3");
     }
+    // Eviscerate in the discard pile follows the Java discard-pile Soul landing: the card that
+    // just moved there resets to its printed cost, while one already there still drops per discard.
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        bc.chooseDiscardOneCard(0); // discard the Strike; the hand Eviscerate drops to 2
+        check(bc.cards.hand[0].getId() == CardId::EVISCERATE && bc.cards.hand[0].costForTurn == 2,
+              "one discard lowers the hand Eviscerate");
+        search::Action playEvis(search::ActionType::CARD, 0, 0);
+        check(playEvis.isValidAction(bc), "Eviscerate playable");
+        playEvis.execute(bc);
+        check(bc.cards.discardPile.back().getId() == CardId::EVISCERATE,
+              "played Eviscerate is in the discard pile");
+        check(bc.cards.discardPile.back().costForTurn == 3,
+              "played Eviscerate resets to its printed cost");
+    }
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        bc.cards.createTempCardInHand(CardInstance(CardId::EVISCERATE));
+        bc.chooseDiscardOneCard(1); // discard the Eviscerate itself
+        check(bc.cards.discardPile.back().getId() == CardId::EVISCERATE,
+              "Eviscerate discarded");
+        check(bc.cards.discardPile.back().costForTurn == 3,
+              "discarded Eviscerate resets to its printed cost");
+    }
+    {
+        BattleContext bc = freshBattle();
+        CardInstance evis(CardId::EVISCERATE);
+        evis.cost = evis.costForTurn = 2; // Confusion-style modified base cost
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        bc.cards.createTempCardInHand(evis);
+        bc.chooseDiscardOneCard(0);
+        check(bc.cards.hand[0].costForTurn == 1, "Confused hand Eviscerate drops to 1");
+        search::Action playEvis(search::ActionType::CARD, 0, 0);
+        playEvis.execute(bc);
+        check(bc.cards.discardPile.back().costForTurn == 2,
+              "played Eviscerate resets to the Confused base cost");
+    }
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInDiscard(CardInstance(CardId::EVISCERATE));
+        bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        bc.chooseDiscardOneCard(0);
+        check(bc.cards.discardPile[0].getId() == CardId::EVISCERATE,
+              "settled Eviscerate stays in the discard pile");
+        check(bc.cards.discardPile[0].costForTurn == 2,
+              "a settled Eviscerate still drops on a manual discard");
+    }
+
 
     // Grand Finale: only with an empty draw pile.
     {
