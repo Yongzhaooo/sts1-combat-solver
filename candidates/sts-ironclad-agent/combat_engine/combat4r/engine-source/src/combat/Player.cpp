@@ -640,10 +640,14 @@ void Player::applyAtEndOfRoundPowers() {
         decrementIfNotJustApplied<PS::DOUBLE_DAMAGE>();
     }
 
-    // handle elsewhere
-//    if (hasStatusInternal<PS::DRAW_REDUCTION>()) {
-//        decrementStatus<PS::DRAW_REDUCTION>();
-//    }
+    if (hasStatus<PS::DRAW_REDUCTION>()) {
+        if (wasJustApplied<PS::DRAW_REDUCTION>()) {
+            setJustApplied<PS::DRAW_REDUCTION>(false);
+        } else {
+            removeStatus<PS::DRAW_REDUCTION>();
+            ++cardDrawPerTurn;
+        }
+    }
 
     if (hasStatus<PS::DUPLICATION>()) {
         decrementStatus<PS::DUPLICATION>();

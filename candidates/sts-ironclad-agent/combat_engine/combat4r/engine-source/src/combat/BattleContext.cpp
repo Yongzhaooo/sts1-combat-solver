@@ -2394,15 +2394,6 @@ void BattleContext::afterMonsterTurns() {
 
     addToBot(Actions::DrawCards(player.cardDrawPerTurn)); // in this action, an effect queue item is added to rechard energy lol
 
-    if (player.hasStatus<PS::DRAW_REDUCTION>()) {
-        if (player.wasJustApplied<PS::DRAW_REDUCTION>()) {
-            player.setJustApplied<PS::DRAW_REDUCTION>(false);
-        } else {
-            player.removeStatus<PS::DRAW_REDUCTION>();
-            ++player.cardDrawPerTurn;
-        }
-    }
-
     player.applyStartOfTurnPostDrawRelics(*this);
     player.applyStartOfTurnPostDrawPowers(*this);
 
