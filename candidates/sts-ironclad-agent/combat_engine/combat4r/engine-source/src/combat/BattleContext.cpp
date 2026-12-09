@@ -2382,7 +2382,8 @@ void BattleContext::applyEndOfRoundPowers() {
 
 void BattleContext::afterMonsterTurns() {
     // ********* Enemy powers atEndOfRound *********
-    if (!skipMonsterTurn) {
+    const bool roundEnded = !skipMonsterTurn;
+    if (roundEnded) {
         applyEndOfRoundPowers();
     }
 
@@ -2431,7 +2432,9 @@ void BattleContext::afterMonsterTurns() {
     player.rechargeEnergy(*this);
     addToBot(Actions::DrawCards(player.cardDrawPerTurn));
 
-    if (player.hasStatus<PS::DRAW_REDUCTION>()) {
+    // DrawReductionPower.atEndOfRound only runs when the monster turn was not skipped (Vault), and its
+    // ReducePowerAction resolves after this draw's amount is fixed (DrawCardAction takes gameHandSize when queued).
+    if (roundEnded && player.hasStatus<PS::DRAW_REDUCTION>()) {
         if (player.wasJustApplied<PS::DRAW_REDUCTION>()) {
             player.setJustApplied<PS::DRAW_REDUCTION>(false);
         } else {
