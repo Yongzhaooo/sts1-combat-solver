@@ -90,6 +90,8 @@ def states():
     assert watcher['combat_state']['player']['mantra'] == 2, watcher['combat_state']['player']
     assert any(c['retain'] for c in watcher['combat_state']['hand']), 'Watcher export: no retained card'
     yield WATCHER_EXPORT, watcher
+    first_slot = root / 'overlay/test/first-orb-slot-export.json'
+    yield first_slot, json.loads(first_slot.read_text(encoding='utf-8'))
     history = json.loads(WATCHER_HISTORY_EXPORT.read_text(encoding='utf-8'))
     # Non-default values, or the record would not show the exporter reads the game state.
     combat = history['combat_state']
@@ -155,6 +157,7 @@ PROBES = {
     'character': (lambda c, g: g.update({'class': 'THE_SILENT'}), 'SILENT'),
     'orbs': (lambda c, g: probe_orbs(c), ['LIGHTNING', 'FROST']),
     'orb_slots': (lambda c, g: probe_slots(c), 4),
+    'first_orb_slot_on_channel': (lambda c, g: c['player'].update(first_orb_slot_on_channel=True), True),
     'focus': (lambda c, g: probe_focus(c), 1),
     'lightning_channeled_this_combat': (lambda c, g: c.update(lightning_channeled_this_combat=3), 3),
     'frost_channeled_this_combat': (lambda c, g: c.update(frost_channeled_this_combat=2), 2),
@@ -195,7 +198,7 @@ base['game']['combat_state'].update(lightning_channeled_this_combat=0, frost_cha
                                    previous_card_type_played='NONE', mantra_gained_this_combat=0,
                                    master_deck_upgradable_count=0)
 # Same for the Watcher state, the way the Mod now exports it: explicit defaults, nothing retained.
-base['game']['combat_state']['player'].update(stance='Neutral', mantra=0)
+base['game']['combat_state']['player'].update(stance='Neutral', mantra=0, first_orb_slot_on_channel=False)
 for pile in ('hand', 'draw_pile', 'discard_pile', 'exhaust_pile'):
     for card in base['game']['combat_state'][pile]:
         card['retain'] = False
@@ -219,6 +222,17 @@ for field in FIELDS:
     paths = [d['path'] for d in s.comparator.compare_battle(base, sim)['differences']]
     assert any(p.startswith(prefix) for p in paths for prefix in field['compare']), (name, field['compare'], paths)
     print(f"  {name}: exported at {field['export']}, imported as {field['snapshot']}, compared at {field['compare']}")
+
+# An old capture does not prove whether BaseMod would grant a slot.
+old_orbs = copy.deepcopy(base)
+del old_orbs['game']['combat_state']['player']['first_orb_slot_on_channel']
+old_orb_battle, old_orb_snapshot = imported(old_orbs)
+assert 'first_orb_slot_on_channel' not in old_orb_snapshot['player']
+assert not old_orb_battle.player.first_orb_slot_on_channel
+old_orb_report = s.comparator.compare_battle(old_orbs, base_battle)
+assert not old_orb_report['differences'], old_orb_report['differences']
+assert any(g['kind'] == 'missing_observation' and g['path'].endswith('/first_orb_slot_on_channel')
+           for g in old_orb_report['gaps']), old_orb_report['gaps']
 
 # Night Terror's stored card, beyond the table's three steps: a simulator holding a different card
 # differs, a capture of the power without a card is a gap (neither a pass nor an error), and an

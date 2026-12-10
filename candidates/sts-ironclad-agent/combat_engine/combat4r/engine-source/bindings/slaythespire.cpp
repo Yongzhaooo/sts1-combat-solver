@@ -368,6 +368,9 @@ namespace {
                                             " range (modded slot counts are not supported yet)");
             bc.player.orbSlots = static_cast<std::int8_t>(orbSlots);
         }
+        if (player.contains("first_orb_slot_on_channel")) {
+            bc.player.firstOrbSlotOnChannel = py::cast<bool>(player["first_orb_slot_on_channel"]);
+        }
         // Orbs: CommunicationMod exports every slot, using a null id for an empty
         // one, with the focus-applied passive/evoke amounts. The simulator stores
         // only filled orbs and derives the card-granted evoke bonus from the
@@ -1726,6 +1729,7 @@ PYBIND11_MODULE(slaythespire, m) {
             return std::string(getStanceName(p.stance));
         })
         .def_readonly("orb_slots", &Player::orbSlots)
+        .def_readonly("first_orb_slot_on_channel", &Player::firstOrbSlotOnChannel)
         .def_readonly("lightning_channeled_this_combat", &Player::lightningChanneledThisCombat)
         .def_readonly("powers_played_this_combat", &Player::powersPlayedThisCombat)
         .def_readonly("mantra_gained_this_combat", &Player::mantraGainedThisCombat)

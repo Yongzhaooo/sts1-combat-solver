@@ -2,6 +2,7 @@ package steamstateexport;
 
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePostfixPatch;
+import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.random.Random;
 import com.megacrit.cardcrawl.cards.CardQueueItem;
@@ -46,6 +47,22 @@ public class CombatStatePatch {
             }
         } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
         return state;
+    }
+
+    // BaseMod may give a permanent first slot even when the player has no orb relic.
+    // Check the base slot count here and let channeling check the current count.
+    static boolean firstOrbSlotOnChannel(AbstractPlayer player) {
+        if (player.masterMaxOrbs != 0) return false;
+        ClassLoader loader = CombatStatePatch.class.getClassLoader();
+        try {
+            Class<?> base = Class.forName("basemod.BaseMod", false, loader);
+            Class.forName("basemod.patches.com.megacrit.cardcrawl.characters.AbstractPlayer.GiveOrbSlotOnChannel", false, loader);
+            return base.getField("fixesEnabled").getBoolean(null);
+        } catch (ClassNotFoundException absent) {
+            return false;
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private static HashMap<String, Object> rng(Random rng) {
@@ -136,7 +153,9 @@ public class CombatStatePatch {
                 relicState.put("orange_pellets_mask", mask);
             }
         }
-        WatcherExport.putPlayerState((Map<String, Object>) result.get("player"), AbstractDungeon.player);
+        Map<String, Object> playerState = (Map<String, Object>) result.get("player");
+        WatcherExport.putPlayerState(playerState, AbstractDungeon.player);
+        playerState.put("first_orb_slot_on_channel", firstOrbSlotOnChannel(AbstractDungeon.player));
         result.put("cards_drawn", SearchCounters.cardsDrawn);
         result.put("energy_wasted", SearchCounters.energyWasted);
         result.put("relic_combat_state", relicState);

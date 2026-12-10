@@ -363,6 +363,12 @@ class Comparator:
             actual["player"]["orbs"] = [self.simulator_orb(orb, battle.player.focus)
                                         for orb in battle.player.orbs]
             actual["player"]["orb_slots"] = int(battle.player.orb_slots)
+        first_slot_path = "/game/combat_state/player/first_orb_slot_on_channel"
+        if "first_orb_slot_on_channel" in combat["player"]:
+            expected["player"]["first_orb_slot_on_channel"] = observation.consume(first_slot_path)
+            actual["player"]["first_orb_slot_on_channel"] = battle.player.first_orb_slot_on_channel
+        else:
+            gaps.append({"kind": "missing_observation", "path": first_slot_path})
         # Night Terror's stored card: strict when the capture carries it. An old capture has the
         # power without the card: the simulator's value was never observed, so it is a gap.
         night = next(((i, p) for i, p in enumerate(combat["player"]["powers"]) if p["id"] == "Night Terror"), None)
