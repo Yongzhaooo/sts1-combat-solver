@@ -102,6 +102,12 @@ def main():
                 reply = send({'id': 2, 'op': 'cancel'})
                 assert reply.get('id') == 2 and reply.get('status') == 'cancelled', reply
                 state = json.loads((Path(__file__).resolve().parents[1] / 'overlay/test/live-root.json').read_text(encoding='utf-8'))
+                # A new worker cannot verify an action from a route it never received.
+                reply = send({'id': 'no-route', 'op': 'advance', 'state': state, 'budget': 2000})
+                assert reply.get('id') == 'no-route' and reply.get('status') == 'error', reply
+                assert reply.get('message') == '没有可继续执行的路线，请重新计算。', reply
+                assert 'command' not in reply, reply
+                # A fresh solve on the same worker must still produce an executable route.
                 reply = send({'id': 3, 'op': 'solve', 'state': state, 'budget': 2000, 'progress': True})
                 assert reply['status'] == 'progress' and reply['timeout_seconds'] == 150, reply
                 while reply.get('status') == 'progress':
@@ -180,7 +186,7 @@ def main():
             stalled = Path(folder) / 'stalled_backend.py'
             stalled.write_text(STALLED.format(overlay=backend.parent.as_posix()), encoding='utf-8')
             check_deadline(stalled, 1, hard)
-        print('PASS: native worker, real solve, divergent-state refusal, unimplemented-item refusal, idle/active cancel, soft-deadline plan, hard-deadline timeout, debug export, EOF')
+        print('PASS: native worker, advance without a route, real solve, divergent-state refusal, unimplemented-item refusal, idle/active cancel, soft-deadline plan, hard-deadline timeout, debug export, EOF')
 
 
 if __name__ == '__main__':

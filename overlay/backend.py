@@ -789,6 +789,8 @@ class Advisor:
         # Same acceptance logic as LiveSearch, with production RNG validation in
         # view_from_state instead of the independent test-oracle requirement.
         s, action = self.search, self.pending
+        if s.battle is None:
+            raise ValueError('没有可继续执行的路线，请重新计算。')
         # action is None after a pure confirmation; the plan may already be empty then.
         if not s.actions and action is not None:
             raise ValueError('没有可继续执行的路线')
