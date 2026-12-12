@@ -1,14 +1,18 @@
 # 四职业战斗支持：范围与分工
 
 Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读；第 1 节的牌数以覆盖清单为准，其余盘点未逐项复核。
-2026-12-07 起四个职业都开放战斗支持：故障机器人自 v0.9.8，静默猎手和观者自 #183（各 71/71 张奖励牌，专属遗物齐全，按下面第 4 节的验收开关）；局外全自动仍只给战士。后续顺序与验收集见 [architecture.md](architecture.md)。产品目标见 [product.md](product.md)。
+自 2026-12-07 起，四个职业均开放战斗求解和战斗全自动。故障机器人自 v0.9.8 开放，静默猎手和观者在 #183 通过验收。局外全自动仍只支持战士。产品范围见 [产品说明](product.md)，模块职责见 [架构](architecture.md)。
 2026-11-13：§2.2 与 §4 按 `main`（2575bb2）复核，补上观者姿态、真言与保留位的边界说明。
 
-本文回答三件事：把战斗求解从铁甲战士扩到静默猎手、故障机器人、观者，原生模拟器现在缺多少；模拟器之外哪些地方写死了铁甲战士；外部协作者怎样安全地认领一块。不含任何实现。
+职业卡牌从 `ES/src/combat/characters/CharacterCards.cpp` 分发到 `SilentCards.cpp`、`DefectCards.cpp` 和 `WatcherCards.cpp`。观者的具体实现按牌型分在 `WatcherAttacks.cpp`、`WatcherSkillsAL.cpp`、`WatcherSkillsMZ.cpp` 和 `WatcherPowers.cpp`。铁甲战士和共用牌仍可在 `BattleContext.cpp` 查找。覆盖范围以 `overlay/coverage_manifest.json` 为准。
 
 路径缩写：`ES/` = `candidates/sts-ironclad-agent/combat_engine/combat4r/engine-source/`，`AG/` = `candidates/sts-ironclad-agent/`。
 
-## 1. 模拟器盘点
+## 1. 模拟器早期盘点（历史资料）
+
+<details>
+<summary>展开查看扩展期间的分阶段记录。旧缺口、代码行号和分工建议已过期，当前验收见第 4 节，开发分工见第 5 节。</summary>
+
 
 ### 1.1 总体
 
@@ -20,7 +24,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ### 1.2 卡牌
 
-当前数字以 `overlay/coverage_manifest.json` 为准（`python tools/coverage_manifest.py` 生成，CI 检查它是否过期）；下表是 2026-10-18 的快照，与清单一致。
+下表基于 2026-10-18 的快照，部分职业曾单独更新。
 
 按奖励牌池统计（脚本对 `RarityCardPool` 与三个 switch 的 `case` 取差集得到）。
 
@@ -87,9 +91,11 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 - 观者：需要姿态状态机（补齐 `ChangeStance`、平静退出、真言转神）、预见（新输入状态加搜索枚举）、Wish 和 Alpha 链，约是中等规模。
 - 故障机器人：宝珠系统（数组、channel 与 evoke、被动、集中、回合触发、闪电随机目标与 Java 的随机数消耗次序一致）、全部机器人牌与职业遗物已在 M3 落地，剩余的是真值校准与职业开关。
 
-## 2. 模拟器之外的铁甲战士假设
+</details>
 
-### 2.1 开关：三处列表加一致性检查
+## 2. 战斗支持与局外全自动
+
+### 2.1 战斗和局外分别登记
 
 - 战斗支持：`overlay/backend.py` 的 `SUPPORTED_CLASSES` 与 `SolverMod.java` 的 `SUPPORTED`，现为战士、机器人、静默猎手和观者（局外 `OutsidePacket` 仍只支持战士）。`tools/check_character_registry.py`（CI 运行）断言两者相等。面板文案 `SolverMod.supportedNames()` 是手写的，不在检查里，开开关时一并改。
 - 局外全自动：`OutsidePacket.java` 的 `build` 与 `plannedRoute` 只接受战士，机器人走战斗全自动。检查只要求它是战斗支持的子集。局外网络、路线偏好和删牌顺序按战士数据训练和书写（`Distill2.java` 的别名表、`OutsidePacket.java` 的 Strike/Defend/Bash 删牌顺序），新职业没有现成模型，所以战斗支持和局外全自动分开开放。
@@ -97,7 +103,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 ### 2.2 状态捕获、导入与核对
 
 - 导入器读快照里的 `character`（`ES/bindings/slaythespire.cpp` 的职业映射），缺省时按战士处理，以兼容旧导出。
-- 机器人的宝珠、栏位和 Focus 已进入导出、快照、导入和逐步核对，但这些字段是分散加在约 8 个文件里的，没有共用的字段表。新职业的状态字段按[架构](architecture.md)的角色状态字段契约加入：Mod 导出、快照导入和逐步核对在同一个 PR 里改，由检查保证三处都到位。
+- `AG/steam/steam_mcts.py` 的 `CHARACTER_FIELDS` 登记玩家级字段，包括机器人的宝珠、栏位和 Focus。新增字段时按 [贡献指南](../CONTRIBUTING.md) 同时修改导出、快照构建、导入与逐步核对。
 - 观者的姿态、真言和保留位已进快照与核对：导入器能读可选的 `stance`/`mantra`，牌条目可带 `retain`；`build_snapshot` 在捕捉有这三项时原样写进快照（没有就不写，导入器缺省中立、无真言、不保留，导出端不编值），`compare_battle` 逐项比对，观测没记录的字段记 `missing_observation` 而不是算作一致。代码里的姿态拼写只有引擎的 `stanceNames[]` 一张表（暴露为 `sts.STANCE_NAMES`），检查脚本从它解包，不另写一份。Mod 侧现在导出这三项：`CombatStatePatch` 在玩家条目里写 `stance`（游戏的姿态 id）和 `mantra`（Mantra 能力的层数，没有则为 0），`CardExportPatch` 在每张牌上写 `retain`（一次性保留位，来自 Well-Laid Plans、Meditate、Equilibrium；自带保留的牌由引擎按牌本身判断，不进这一位）。读取逻辑在 `steamstateexport/WatcherExport.java`，只依赖游戏类，所以无头 Java 真值也能直接调用。姿态与真言已是 `CHARACTER_FIELDS` 的两行（角色 WATCHER）；保留位是卡级字段，那张表只扫玩家级键，所以 `tools/check_character_fields.py` 在表之外单独验证它的导出、导入和逐步比对。真实导出记录是 `overlay/test/watcher-state-export.json`，由无头 Java 真值跑一局观者战斗取得（打出 Defend、Prostrate、Eruption，再执行 Meditate 的选牌动作而不触发其回合结束），记录里姿态为 Wrath、真言为 2、被 Meditate 取回的牌带保留位。它是 `CombatStatePatch` 与 `CardExportPatch` 输出的投影，还没有从在线 Steam 游戏里录过一份。
 - 牌池导出与职业无关，换职业不用改；Java 卡牌 ID 与引擎名不一致的牌由覆盖清单的映射表处理。
 
@@ -120,11 +126,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 - 构建和打包只引用 `candidates/sts-ironclad-agent` 路径，是目录名，不涉及职业逻辑（`tools/build_solver_runtime.py:13`、`package_*_runtime.py`）。
 - `tools/check_solver_runtime.py:21` 用 `CharacterClass.IRONCLAD` 做冒烟检查。
-- 面向用户的文案写着铁甲：`WORKSHOP_DESCRIPTION.md:1-3`、`README.md` 的"What it does"和"Full autopilot"、`overlay/resources/localization/*.tsv` 的"战士"。README 的支持范围表述只在某职业发布时才改。
+- 发布时核对 README、`WORKSHOP_DESCRIPTION.md` 和 `overlay/resources/localization/*.tsv`，区分四职业战斗支持和战士专属的局外全自动。
 
-## 3. 里程碑顺序（proposed）
-
-原则：每一步合并后产品照常可用，没有完成的职业继续报告"战斗引擎目前支持…"，不改变铁甲行为。
+## 3. 已完成的里程碑
 
 **M0 打地基（已完成）。** 职业开关一致性检查、覆盖清单与求解前拒绝、按职业分发（`ES/src/combat/characters/`）、状态位扩容、快照可选字段与导入器读职业、校准运行器、四职业首批校准用例和无头引擎参考适配器均已落地（见 [真值校准与夹具](truth-calibration.md)）。以下是 M0 原计划，留作对照。
 - 把"支持的职业"集中成一份清单，加测试断言 2.1 的三处一致。
@@ -147,8 +151,6 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 需要玩家选择的牌和遗物，选择必须进入搜索枚举（加一个 `CardSelectTask`）才算实现。实现了牌、却跳过其中的选择，覆盖清单发现不了，会在实机里给出错误路线。
 
-M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模小于机器人。每个里程碑的职业开关，都只在该职业的验收集通过后才打开。
-
 ## 4. 验证方式
 
 现有检查（不需要游戏的部分在 CI 里跑，见 `.github/workflows/native-runtime.yml`，对 `candidates/**`、`overlay/**`、`tools/**` 的 PR 触发，三个操作系统、Python 3.11 和 3.14）：
@@ -170,7 +172,7 @@ M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模�
 
 ### 与 Java 真值的差分
 
-原版 Java 真值引擎是私有的，不在本仓库里，也不提供给协作者。协作者用自己的游戏搭真值，先用维护者公开的校准用例校准，再用它生成原生夹具；格式、适配器协议和流程见 [真值校准与夹具](truth-calibration.md)。校准观测已包含宝珠和姿态；Mod 的快照导出还没有（见 2.2）。
+原版 Java 真值引擎由维护者私有保存。协作者用自己的游戏搭建真值引擎，通过公开校准用例后再生成原生夹具。格式、适配器协议和流程见 [真值校准与夹具](truth-calibration.md)，宝珠与姿态的导出见第 2.2 节。
 
 观者校准集的 1052 个检查点由 `tools/check_calibration_parity.py` 逐个记账（`--expect-checkpoints=1052` 把分母钉住，缺一个检查点就失败）：比对了多少、观测不到多少、导不进多少，另加比对出差异的一条，这几个数必须等于检查点总数。「导不进」按成因具名——引擎还没实现的牌、非战斗观测（按 phase）、战斗已结束；报告叫不出原因的导入失败单独列一段并写出第一条错误，不混进任何一类，也不会被静默吞掉。一个检查点整体比对了、但其中一项因捕捉没记录被跳过时，那一项单列在三个数下面，不混进「比对了」。全部检查点都比不了时打 SKIP 而不是通过：这套捕捉还没走到导入边界。字段边界本身见 2.2。
 
@@ -185,16 +187,16 @@ M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模�
 - 协作者 fork，从确认的基线开一个按职业和里程碑命名的分支，一个 PR 对应一个小步（如"静默猎手 M1a"），附上覆盖清单的变化和新增的检查。
 - 不要用 `pull_request_target`，`docs/mod-pair-ci.md` 已说明原因。
 
-**所有权划分。** 冲突集中在几处共享文件，建议按下表分工，共享文件的改动尽量小，并由 M0 先落地结构。
+**所有权划分。** 多人协作时尽量缩小共享文件的改动范围。
 
 | 区域 | 说明 | 建议 |
 | --- | --- | --- |
-| `Cards.h` 的属性表 | 每个数组是单行长表，按枚举顺序，改动极易冲突 | 只改自己职业的牌的数值，不重排枚举；考虑 M0 先把表拆成按职业的文件或每牌一行 |
-| 三个 `use*Card` switch | 同一函数里多人加 `case` | M0 把每个职业的 `case` 拆到各自的函数或文件，如 `useSilentCard`，再由主 switch 分发 |
-| `PlayerStatusEffects.h` 的状态枚举与位掩码 | 追加会改变数值，且有 96 位上限 | 由维护者或 M0 统一追加，协作者不自行插入 |
+| `Cards.h` 的属性表 | 每个数组按枚举顺序排列 | 只改自己职业的牌的数值，不重排枚举 |
+| `BattleContext.cpp` 的三个 `use*Card` 分支 | 多个职业共用入口 | 职业牌沿用 `useCharacterCard` 分发，文件见本文开头 |
+| `PlayerStatusEffects.h` 的状态枚举 | `Player.h` 在编译时检查位掩码容量 | 由维护者统一在末尾追加 |
 | `Player.cpp` 的回合钩子 | 多个职业改同一个 switch | 每次小改动前先同步基线 |
 | 搜索枚举 `BattleScumSearcher2.cpp`、`Action.cpp` | 新输入状态（预见、姿态选择；弃牌选择已在 M1c 加入） | 状态由先到的职业添加，后来者复用 |
-| `backend.py`、`SolverMod.java`、`OutsidePacket.java` 的开关 | 三处同步 | 只在打开开关的 PR 里改，由维护者合并 |
+| 战斗和局外的职业开关 | `backend.py` 与 `SolverMod.java` 的战斗名单必须相同，`OutsidePacket.java` 的局外名单是其子集 | 只在对应范围通过验收后由维护者开放 |
 
 一人一职业最稳妥；预见这类跨职业复用的基础件（弃牌选择已由 M1c 加入），放在首个用到它的职业的 PR 里，其他职业等它合并后再用。`Player.cpp`、`Actions.cpp` 暂不拆分，冲突靠认领和小 PR 控制。
 
@@ -205,7 +207,7 @@ M2 与 M3 的先后取决于协作者兴趣；若只能选一个，观者规模�
 - 原生部分（CTest、覆盖清单、ID 映射、快照往返）不需要游戏；Java 检查和实机验证需要游戏、MTS 和 BaseMod。
 - 若要生成夹具，还需要一个通过校准的真值引擎（见 [真值校准与夹具](truth-calibration.md)），没有的话只能做到单元测试这一层。
 
-## 6. 未确定项
+## 6. 早期盘点的局限（对应第 1 节）
 
 - 各职业缺牌数是按"三个 switch 的 `case` 与牌池的差集"得到的静态结果，没有编译或运行验证；非铁甲牌的 `Cards.h` 数值未核对。
 - Java 卡牌 ID 与枚举名的不一致清单需要对照实际游戏导出确认，本文只给出已知的几例。
