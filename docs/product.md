@@ -1,6 +1,6 @@
 # STS1 Combat Solver product spec
 
-Last confirmed: 2026-11-07 (character support, potion re-search and open questions)
+Character support reviewed on 2026-12-12. Potion re-search and open questions last reviewed on 2026-11-07.
 
 This spec states the destination for the four-character version and the player's control modes. The released coverage is in the [README](../README.md); the structure and route are in [Architecture](architecture.md); the current simulator inventory is in [Multi-character scope](multi-character.md).
 

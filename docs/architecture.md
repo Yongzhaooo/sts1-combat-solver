@@ -1,6 +1,6 @@
 # Combat Solver architecture
 
-Last confirmed: 2026-11-07 (four-character components and route, against `main` 60f0943)
+Four-character planning and dispatch reviewed on 2026-12-12.
 Product spec: [Four-character product spec](product.md); released coverage and player-facing behavior remain in the [README](../README.md).
 
 This document describes component boundaries and the development route. See [Multi-character scope](multi-character.md) for dispatch files and acceptance criteria.

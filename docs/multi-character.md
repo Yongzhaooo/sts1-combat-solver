@@ -1,8 +1,6 @@
 # 四职业战斗支持：范围与分工
 
-Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读；第 1 节的牌数以覆盖清单为准，其余盘点未逐项复核。
-自 2026-12-07 起，四个职业均开放战斗求解和战斗全自动。故障机器人自 v0.9.8 开放，静默猎手和观者在 #183 通过验收。局外全自动仍只支持战士。产品范围见 [产品说明](product.md)，模块职责见 [架构](architecture.md)。
-2026-11-13：§2.2 与 §4 按 `main`（2575bb2）复核，补上观者姿态、真言与保留位的边界说明。
+四个职业均已开放战斗求解和战斗全自动。故障机器人自 v0.9.8 开放，静默猎手和观者在 #183 通过验收。局外全自动仍只支持战士。产品范围见 [产品说明](product.md)，模块职责见 [架构](architecture.md)。
 
 职业卡牌从 `ES/src/combat/characters/CharacterCards.cpp` 分发到 `SilentCards.cpp`、`DefectCards.cpp` 和 `WatcherCards.cpp`。观者的具体实现按牌型分在 `WatcherAttacks.cpp`、`WatcherSkillsAL.cpp`、`WatcherSkillsMZ.cpp` 和 `WatcherPowers.cpp`。铁甲战士和共用牌仍可在 `BattleContext.cpp` 查找。覆盖范围以 `overlay/coverage_manifest.json` 为准。
 
@@ -109,18 +107,16 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ### 2.3 搜索评估与启发式
 
-- 终局评估以血量为主，不依赖职业（`ES/src/sim/search/BattleScumSearcher2.cpp:625-642`、`686-696`），可复用。未结束的节点只看怪物血量比例，所以姿态、宝珠、Focus 等铺垫价值不会被计入，影响搜索质量，不影响正确性。
-- 出牌顺序先验按牌写死，覆盖铁甲牌和少数通用牌（`ES/src/sim/search/ExpertKnowledge.cpp:9` 起，被 `BattleScumSearcher2.cpp:338` 使用）。新职业的牌默认没有先验，可以先留空，之后按需要补。
-- `overlay/native.cpp:71-76` 的"战斗价值折算"常数（能量、Pen Nib 等）是手设值。
-- 战后恢复：`ES/include/combat/VictoryHp.h:28-44` 只含 Burning Blood、Black Blood、Face of Cleric 等，对其他职业不缺项；`overlay/recovery.py` 与职业无关。
-- 起始遗物触发和起始卡组是 `GameContext` 层的东西，产品只在战斗中使用模拟器，局外选择来自实时游戏，所以这一层不必为产品完工。
+- 四职业共用 `overlay/combat_planner.py` 调度分支。`overlay/combat_runtime.py` 按房间、模式和配置设置预算及网络先验。具体调用方式见 [架构](architecture.md)。
+- `ES/src/sim/search/BattleScumSearcher2.cpp` 的 `evaluateEndState4r` 在胜利时考虑战后生命、生命上限成长和逃跑小偷带走的金币。药水和回合数由 `evaluatePotionEndState` 计入。战后恢复见 `ES/include/combat/VictoryHp.h` 和 `overlay/recovery.py`。
+- `Expert::getPlayOrdering` 提供手写的出牌顺序。启用网络先验时，`nnOrderEdges` 还会给新节点的候选动作排序。现有 `scorer-v2` 无法区分多选子集，纯多选节点保留枚举顺序。更换模型时需要复核这个条件。
 
 ### 2.4 局外规则、路线与蒸馏模型
 
 - 路线规划 `RoutePlanner.java` 不读职业，只是被 `OutsidePacket.java:139` 挡住。
 - 局外网络 Distill2 的特征词表覆盖模拟器全部 371 张牌（`overlay/resources/sts1solver/distill2-schema.json`），但权重来自铁甲数据（README 说明为早期训练结果）。换职业没有现成模型。`Distill2.java:104-124` 对未知 ID 直接抛错。
 - 写死铁甲内容的规则：删牌和变牌只允许诅咒、Strike、Defend、Bash（`OutsidePacket.java:471-472`、`856-857`，`EventRules.java:55-56`）；遗物评分是"铁甲自动驾驶的草稿阈值"（`RelicScore.java:10`、`37-41`、`71-88`）；规则校对单整体面向铁甲（`docs/outside-rules.md:1`）。
-- 提议：局外自动驾驶保持铁甲专属，不与战斗支持绑定。这与 architecture.md 的路线第 2 项一致，把"战斗支持"和"自动驾驶支持"分成两个独立的发布声明。
+
 
 ### 2.5 包装与文案
 
@@ -130,16 +126,10 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ## 3. 已完成的里程碑
 
-**M0 打地基（已完成）。** 职业开关一致性检查、覆盖清单与求解前拒绝、按职业分发（`ES/src/combat/characters/`）、状态位扩容、快照可选字段与导入器读职业、校准运行器、四职业首批校准用例和无头引擎参考适配器均已落地（见 [真值校准与夹具](truth-calibration.md)）。以下是 M0 原计划，留作对照。
-- 把"支持的职业"集中成一份清单，加测试断言 2.1 的三处一致。
-- 加覆盖清单工具：从 `RarityCardPool`、三个 switch、遗物钩子生成"已实现和未实现"表，并加一个检查：声明支持的职业必须没有未实现的奖励牌、起始牌、衍生牌、专属遗物。
-- 把"未实现的牌"从常开的运行时异常，改为后端在求解前的明确拒绝（报告限制而不是求解错误）。
-- 补卡牌和遗物 ID 的映射表与测试（`Strike_G/B/P`、`Defend_G/B/P` 及 Java 与枚举名不一致的牌）。
-- 快照格式预留可选字段 orbs、stance、retain，生产端和消费端同版本改动（architecture.md 的兼容性要求）。
-- 扩容玩家状态位掩码，给"状态数不得超过容量"加编译期断言（`Player.h:279` 有被注释掉的 `static_assert`）。
-- 把导入处的 `cc = IRONCLAD` 改为读快照里的职业。
+**M0 打地基（已完成）。** 职业开关一致性检查、覆盖清单与求解前拒绝、按职业分发（`ES/src/combat/characters/`）、状态位扩容、快照可选字段与导入器读职业、校准运行器、四职业首批校准用例和无头引擎参考适配器均已落地（见 [真值校准与夹具](truth-calibration.md)）。
 
-**M1 静默猎手（M1a 到 M1d 已完成，自 2026-11-24 起与观者并行）。** 原计划先做；实际机器人先完成，观者由协作者先行，静默猎手并行推进。M1c 不新增输入状态，复用已有的 `CARD_SELECT` 多选路径（`MULTI_CARD_SELECT` 的下标集合），不再等观者的预见；预见走同一条路径。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植：它的 Java 实录轨迹成为原生夹具（`fixtures/native/THE_SILENT/upstream-*`，`tools/check_step_replay.py` 逐动作核对），它的引擎只作离线差分对照（`tools/truth_calibration/upstream_ledger.py` 给出每张牌的待办），不是运行时后端。静默猎手的共享机制欠债仍最小，中毒、Shiv 生成、手动弃牌钩子、Ring of the Snake 等已有，不需要新子系统，改动集中在牌的 switch 和选择任务（`DISCARD_MANY`、`RETAIN_MANY`、`NIGHTMARE`）。弃牌选择、Shiv、出牌后钩子也是后两个职业会复用的基础。
+**M1 静默猎手（已完成，#183）。** 弃牌与保留复用 `CARD_SELECT` 多选路径。牌的行为对照 destire-mio/sts-silent-gpu（MIT）移植。`tools/check_step_replay.py` 逐动作核对来自该项目的 Java 轨迹夹具（`fixtures/native/THE_SILENT/upstream-*`）。该引擎仅用于离线差分，结果见 `tools/truth_calibration/upstream_ledger.py`。
+
 - M1a（已完成）：起始牌（Survivor、Neutralize）、Shiv、不引入新机制的牌。
 - M1b（已完成）：中毒和 Shiv 系的牌，Accuracy、Envenom、Catalyst 等；Snecko Skull 唯一的效果（玩家施加的每次中毒加 1）已在共用的中毒施加路径里实现。
 - M1c（已完成）：弃牌与保留的多张选择（含搜索枚举，复用 `CARD_SELECT` 多选路径）与依赖它的牌：Concentrate、Prepared、Storm of Steel、Tools of the Trade、Well-Laid Plans。
@@ -153,9 +143,9 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 ## 4. 验证方式
 
-现有检查（不需要游戏的部分在 CI 里跑，见 `.github/workflows/native-runtime.yml`，对 `candidates/**`、`overlay/**`、`tools/**` 的 PR 触发，三个操作系统、Python 3.11 和 3.14）：
+本地用 `python tools/check_local.py` 运行 [原生运行时工作流](../.github/workflows/native-runtime.yml) 的检查。平台范围和需另备的游戏文件见 [贡献指南](../CONTRIBUTING.md)。
 
-- `tools/build_solver_runtime.py`：构建原生引擎，并在第 29 行运行 CTest。现有 CTest 目标见 `AG/combat_engine/CMakeLists.txt:55-68`：`thief_value`、`victory_hp`、`pen_nib`、`chaos_double_tap`。它们是"构造 `GameContext`、初始化一场战斗、断言结果"的独立程序（见 `AG/combat_engine/tests/pen_nib_test.cpp`），新职业的单牌或单机制单元测试按这个模板加。
+- `tools/build_solver_runtime.py` 构建原生引擎并运行 CTest。新增单牌或机制测试时，参照 `AG/combat_engine/tests/pen_nib_test.cpp` 构造战斗并断言结果。
 - `tools/check_headbutt.py`、`check_armaments_identity.py`、`check_corruption_snecko.py`：用记录下来的原版游戏前后状态回放（夹具在 `overlay/test/*.json`）。这是"原版结果作为真值"的现成模式，新职业的牌按同样方式加夹具。
 - `AG/sim_patch/alignment/tests/compare_cards.py`、`compare_powers.py`：用导入的原版夹具比较单个动作的结果，需要 `ALIGNMENT_BUILD` 与 `STS_AGENT_ROOT` 环境变量。
 - `tools/check_backend_launcher.py`、`check_backend_protocol.py`、`check_solver_runtime.py`：后端启动、拒绝不支持状态、取消、引擎身份。开关变化时 `check_backend_protocol.py` 需要加职业用例。
@@ -166,7 +156,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 | 里程碑 | 检查 |
 | --- | --- |
-| M0 | 覆盖清单检查；一致性测试；ID 映射测试；铁甲的全部现有检查不变；`check_backend_protocol.py` 增加"其他职业被拒绝"用例 |
+| M0 | 覆盖清单检查；一致性测试；ID 映射测试；铁甲的全部现有检查不变；`check_character_registry.py` 核对战斗名单及局外子集 |
 | M1、M2、M3 的每一小步 | 每张或每组牌一个 CTest 程序；至少一组原版夹具（见下）；该职业的 ID 映射；快照往返测试（导入后核对通过）；覆盖清单检查通过 |
 | 打开某职业的开关 | 校准用例全过；在真值上用生产的 C++ 求解器跑该职业 A0、A20 各 20 局整局，每个动作后比对，0 报错、0 分歧、0 终局预测失败，全部自然终局（遇错即停，修好整组重跑）；其他职业 500 个搜索根和 50 场整局与 `main` 逐位一致。故障机器人、静默猎手和观者都按这个开的。人工在游戏里跑一遍（动画和菜单时序）在开关之后用预览版做 |
 
@@ -176,9 +166,7 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 观者校准集的 1052 个检查点由 `tools/check_calibration_parity.py` 逐个记账（`--expect-checkpoints=1052` 把分母钉住，缺一个检查点就失败）：比对了多少、观测不到多少、导不进多少，另加比对出差异的一条，这几个数必须等于检查点总数。「导不进」按成因具名——引擎还没实现的牌、非战斗观测（按 phase）、战斗已结束；报告叫不出原因的导入失败单独列一段并写出第一条错误，不混进任何一类，也不会被静默吞掉。一个检查点整体比对了、但其中一项因捕捉没记录被跳过时，那一项单列在三个数下面，不混进「比对了」。全部检查点都比不了时打 SKIP 而不是通过：这套捕捉还没走到导入边界。字段边界本身见 2.2。
 
-只读检查结果（未运行）：私有真值引擎的命令行支持选择职业。`HeadlessCli.java:124-127` 把 `new <seed> <CLASS> <ascension>` 里的职业名解析为 `AbstractPlayer.PlayerClass`（SILENT 映射为 THE_SILENT），`GameKernel.java:127` 的 `newRun` 接受任意职业，`unlockAll` 的说明覆盖四个职业。这只证明能开局，三个职业的战斗是否与原版一致没有验证，也没有复制其中任何源码。
-
-真值还没校准通过时，协作者仍可以做：按游戏规则写 CTest 单元测试，核对牌面数值和描述，以及检查覆盖清单。但这些不能代替差分，不应作为打开开关的依据。
+真值校准通过前，协作者仍可以写 CTest 单元测试、核对牌面数值和检查覆盖清单。打开职业开关仍须通过上表的差分验收。
 
 ## 5. 协作方式
 
