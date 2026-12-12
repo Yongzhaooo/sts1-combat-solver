@@ -64,7 +64,8 @@ thread_local bool memoryCapped=false;
 struct MemoryShare { ~MemoryShare() { memoryTotal-=memoryMine; memoryMine=0; } };
 }
 static bool memoryTick(long long bytes) {
-    const long long total=memoryTotal+=bytes-memoryMine;
+    const long long delta=bytes-memoryMine;
+    const long long total=delta ? (memoryTotal+=delta) : memoryTotal.load();
     memoryMine=bytes;
     memoryPeak=std::max(memoryPeak,total);
     if(total>memoryBudget)memoryCapped=true;

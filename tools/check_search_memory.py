@@ -56,6 +56,8 @@ try:
 finally:
     N.set_beam_only(0)
 assert beam['memory_capped'] and not beam_free['memory_capped']
+for result in (default, capped, beam, beam_free):
+    assert result['memory_peak'] == max(result['memory_mcts'], result['memory_beam']), 'previous search leaked its share'
 # The beam checks before every transition, so it overshoots by at most one pooled state (about 28 KB).
 assert beam['memory_beam'] <= SMALL + (1 << 20) and beam['memory_beam'] < beam_free['memory_beam'], beam['memory_beam']
 assert beam['outcome'] == int(S.Outcome.PLAYER_VICTORY) and beam['actions']
