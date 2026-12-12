@@ -4,8 +4,22 @@ import json
 from pathlib import Path
 
 from nn_candidate import MODELS, binding, plan_with_candidate
-from nn_routes import cases, replay, require, runtime, same
+from nn_routes import load, replay, require, runtime, same
 from nn_state import prepare
+
+
+def openings(pilot):
+    # Independent of trace files, prefix replay, and historical policy outputs.
+    seen = set()
+    for row in load(pilot/'complex.json'):
+        if row['status'] == 'paired':
+            key = f"{row['seed']}-{row['start']}"
+            require(key not in seen, f'duplicate opening {key}')
+            seen.add(key)
+            state = load(pilot/f'open{key}.json')
+            same('opening', (state['run']['floor'], state['player']['hp'], [m['id'] for m in state['monsters']]),
+                 (row['floor'], row['hp'], row['enemies']))
+            yield key, row, state
 
 
 def witness(rt, planner, root):
@@ -38,7 +52,7 @@ def paired(rt, key, row, state, options):
     same('control root', binding(root, game), token)
     planner, root, game = prepare(rt, state, row['seed'])
     same('paired opening', binding(root, game), token)
-    primary, result = plan_with_candidate(planner, rt, root, game, 8000, key=key, **options)
+    primary, result = plan_with_candidate(planner, rt, root, game, 8000, key=key, run=state['run'], **options)
     require(primary is planner.plan is planner.branches[planner.selected_branch], 'replaced native plan')
     same('paired root', binding(root, game), token)
     actual = witness(rt, planner, root)
@@ -64,7 +78,7 @@ if __name__ == '__main__':
     opts = dict(pilot=args.pilot.resolve(), runtime=args.runtime.resolve(),
                 model=args.model, timeout=args.timeout)
     rt = runtime(opts['runtime'])
-    inputs = [x for x in cases(opts['pilot']) if not args.key or x[0] == args.key]
+    inputs = [x for x in openings(opts['pilot']) if not args.key or x[0] == args.key]
     require(inputs, 'no matching openings')
     with args.out.open('x', encoding='utf8') as out:
         for key, row, state in inputs:
