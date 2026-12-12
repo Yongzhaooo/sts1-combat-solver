@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from recovery import health, future_recovery
-from combat_runtime import bind_deep_gate
+from combat_runtime import bind_deep_gate, has_deep_gate
 from auto_policy import recommend, smoke_opening, smoke_probe_keeps, smoke_threshold
 from solver_search import (DEEP_BUDGET, add_follow_ups, clean_no_potion, finalize_plan, first_stage,
                            focus_short, potion_margin_close, research_gate, research_line, search_plan,
@@ -160,7 +160,10 @@ class CombatPlanner:
         initial_plan = None
         initial_seconds = None
         clean_regular = False
-        if budget == 8000 and not fast_boss and potions and not smoke_slots:
+        # With a required Brew order, a clean win cannot skip singles. Only the elite gate needs the opening result.
+        parallel_brew = (self.max_workers >= 4 and budget == 8000 and brew_order and len(potions) == 2 and not fast_boss
+                         and not smoke_slots and not has_deep_gate(self.root_game) and not self.interrupt.is_set())
+        if budget == 8000 and not fast_boss and potions and not smoke_slots and not parallel_brew:
             self.searching = [(0, 'no-potion', '不用药')]
             try:
                 initial_seconds = time.monotonic()
@@ -179,12 +182,20 @@ class CombatPlanner:
         strength_slots = [slot for slot in slots_all
                           if view['game']['potions'][slot]['id'] in ('Strength Potion', 'FlexPotion')]
         stages = first_stage(slots_all, smoke_slots, strength_slots, fast_boss, clean_regular, brew_order)
+        if parallel_brew:
+            # The only pair contains Brew regardless of the singles' loss. Keep its normal collection order.
+            add_follow_ups(stages, stages[0], self.root_game, [], quiet_loss, fast_boss, slots_all,
+                           smoke_slots, brew_slots, brew_order, self.interrupt)
         self.searching = []
         pool = ThreadPoolExecutor(max_workers=min(self.max_workers, max(1, 2 ** len(potions))))
         try:
+            futures = {}
             for stage in stages:
-                futures = {}
-                for slots in stage:
+                # Submit the mandatory pair early. Consume it only after the singles have been accepted.
+                jobs = itertools.chain.from_iterable(stages) if parallel_brew and stage is stages[0] else stage
+                for slots in jobs:
+                    if parallel_brew and slots in futures:
+                        continue
                     index = len(self.searching)
                     branch_id = 'no-potion' if not slots else 'potion-' + '+'.join(map(str, slots))
                     self.searching.append((index, branch_id, '+'.join(names[i] for i in slots) or '不用药'))
@@ -197,7 +208,7 @@ class CombatPlanner:
                                                  generated_potions(view['game'], slots, budget),
                                                  **({'initial_plan': initial_plan}
                                                     if not slots and initial_plan is not None else {}))
-                if () in futures:
+                if () in stage:
                     self.plan = dict(futures[()].result())
                     self.plan['seconds'] = round(time.monotonic() - started, 2)
                     if before != self.input_fingerprint():
@@ -210,13 +221,14 @@ class CombatPlanner:
                     if stop_after_no_potion(self.root_game, self.plan, lambda: self.branch_info[0]['loss'], quiet_loss,
                                             toolbox_selection(view['game']), smoke_slots, brew_order, budget, brew_slots):
                         break
-                for slots, future in futures.items():
+                for slots in stage:
                     if slots:
-                        self.potion_branch(slots, names, future, started, view, budget)
+                        self.potion_branch(slots, names, futures[slots], started, view, budget)
                 if self.interrupt.is_set():
                     break
-                add_follow_ups(stages, stage, self.root_game, self.branch_info, quiet_loss, fast_boss, slots_all,
-                               smoke_slots, brew_slots, brew_order, self.interrupt)
+                if not parallel_brew:
+                    add_follow_ups(stages, stage, self.root_game, self.branch_info, quiet_loss, fast_boss, slots_all,
+                                   smoke_slots, brew_slots, brew_order, self.interrupt)
             if research_gate(self.root_game, self.plan, self.interrupt):
                 self.research_potion_free(view, budget, credit, started)
         finally:

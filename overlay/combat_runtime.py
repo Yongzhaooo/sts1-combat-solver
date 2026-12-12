@@ -58,10 +58,14 @@ _NN_CONFIG = json.loads(_tier('STS_NN_PRIOR_CONFIG')) if _NN_WEIGHTS else None
 _FEED_ESCALATE = 2
 
 
-def bind_deep_gate(game, initial_plan, initial_seconds, bottles):
+def has_deep_gate(game):
     context = game.get('solver_auto_context', {})
-    if (_ELITE_DEEP_GATE is not None and game.get('act', 4) <= 3 and context.get('room') == 'MonsterRoomElite'
-            and context.get('streak_mode') is not True):
+    return (_ELITE_DEEP_GATE is not None and game.get('act', 4) <= 3 and context.get('room') == 'MonsterRoomElite'
+            and context.get('streak_mode') is not True)
+
+
+def bind_deep_gate(game, initial_plan, initial_seconds, bottles):
+    if has_deep_gate(game):
         return _ELITE_DEEP_GATE.bind(game, initial_plan, initial_seconds, bottles)
 
 

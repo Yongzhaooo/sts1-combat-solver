@@ -83,6 +83,39 @@ win = dict(outcome=1, hp=80, post_hp=80, max_hp=80, value=100,
            turns=1, relics_held=True, actions=[])
 loss = dict(win, hp=70, post_hp=70, value=90)
 
+def check_brew_schedule(cancel=False):
+    calls = []
+    opening = threading.Barrier(4, timeout=5)
+    bottles = [dict(id=name, can_use=True) for name in ('EntropicBrew', 'Fire Potion')]
+    sample = dict(game, act=1, potions=bottles, combat_state=dict(monsters=[]))
+
+    def plan(root, budget, slots, credit, index, kill, generated, *args):
+        calls.append((index, tuple(slots), budget, generated))
+        if budget == 8000 and index < opening.parties:
+            opening.wait()
+        if cancel and not slots and budget == core.DEEP_BUDGET:
+            candidate.interrupt.set()
+            raise RuntimeError('cancelled')
+        return loss
+
+    candidate = CombatPlanner(advisor.sts, SimpleNamespace(plan=plan, cancel=lambda: None), 4)
+    with patch.object(core, 'finalize_plan', side_effect=lambda root, plan: plan), \
+            patch.object(candidate, 'branch_summary', return_value=dict(id='no-potion', available=True, won=True, loss=10)):
+        candidate.plan_imported(advisor.root, {'game': sample}, 8000)
+    assert candidate.plan['hp'] == loss['hp'] and not candidate.searching
+    if cancel:
+        assert all(row['id'] != 'potion-0+1' for row in candidate.branch_info)
+    else:
+        assert sorted(calls) == [(index, slots, budget, 0 in slots)
+                                 for index, slots in enumerate(((), (0,), (1,), (0, 1)))
+                                 for budget in (8000, core.DEEP_BUDGET)]
+        assert [row['id'] for row in candidate.branch_info] == ['no-potion', 'potion-0', 'potion-1', 'potion-0+1']
+
+
+check_brew_schedule()
+check_brew_schedule(cancel=True)
+
+
 def run(plans, *, budget=8000, initial=None, stopped=False, context=None):
     calls = []
     interrupt = threading.Event()
