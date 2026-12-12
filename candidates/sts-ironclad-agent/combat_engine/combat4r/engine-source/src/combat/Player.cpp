@@ -234,9 +234,14 @@ void Player::increaseOrbSlots(int amount) {
 }
 
 void Player::channelOrb(Orb orb, std::int16_t darkCounter) {
-    // Requires an open slot: the caller (Actions::ChannelOrb) owns the vanilla
-    // policy of evoking the oldest orb when the bar is full, and of doing
-    // nothing at all when no slots exist.
+    // BaseMod GiveOrbSlotOnChannel.Prefix grants a permanent first slot when
+    // both the base and current slot counts are zero. The snapshot carries
+    // eligibility, which is consumed when the base slot is granted.
+    if (orbSlots == 0 && firstOrbSlotOnChannel) {
+        increaseOrbSlots(1);
+        firstOrbSlotOnChannel = false;
+    }
+    // Actions::ChannelOrb handles evoking the oldest orb when the bar is full.
     if (!hasEmptyOrb()) {
         return;
     }

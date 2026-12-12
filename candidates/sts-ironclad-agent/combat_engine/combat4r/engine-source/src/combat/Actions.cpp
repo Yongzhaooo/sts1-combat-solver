@@ -752,16 +752,9 @@ namespace {
 
 Action Actions::ChannelOrb(Orb orb, std::int16_t darkCounter) {
     return {[=] (BattleContext &bc) {
-        // ChannelAction(orb) defaults autoEvoke to true. Its update() only calls
-        // AbstractPlayer.channelOrb when autoEvoke is set, or when the bar still
-        // holds an EmptyOrbSlot. A channel requested with a full bar therefore
-        // does nothing here: the game's channelOrb would instead queue an evoke
-        // of slot 0 and a nested ChannelAction, so the orb is not swallowed, it
-        // is simply pushed back behind the evoke.
-        if (bc.player.orbSlots <= 0) {
-            return;
-        }
-        if (bc.player.hasEmptyOrb()) {
+        // ChannelAction(orb) defaults autoEvoke to true. With zero slots,
+        // Player::channelOrb applies BaseMod's first-slot rule if enabled.
+        if (bc.player.orbSlots == 0 || bc.player.hasEmptyOrb()) {
             bc.player.channelOrb(orb, darkCounter);
             return;
         }

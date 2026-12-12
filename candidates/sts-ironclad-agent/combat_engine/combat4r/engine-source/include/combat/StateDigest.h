@@ -186,6 +186,7 @@ namespace sts::digest {
     template<class X> void visitPlayer(Walker &v, X &x) {
         LEAF(cc); LEAF(gold); LEAF(curHp); LEAF(maxHp); LEAF(isBloodied); LEAF(redSkullActive);
         LEAF(energy); LEAF(energyPerTurn); LEAF(cardDrawPerTurn); LEAF(stance); LEAF(orbSlots);
+        LEAF(firstOrbSlotOnChannel);
         {
             auto s = v.in("orbs");
             const int n = x.orbs.size();

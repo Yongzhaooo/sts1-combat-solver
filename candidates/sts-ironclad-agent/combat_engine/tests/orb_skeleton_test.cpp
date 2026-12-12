@@ -112,6 +112,40 @@ int main() {
     check(battle.monsters.arr[0].curHp == cultistHp3,
          "channeling without slots should not evoke anything");
 
+    // F19 Watcher, A20, seed -8621373668544093953: Foreign Influence+ made
+    // Meteor Strike free. It hit the Looter for 24 and evoked the first two
+    // Plasma orbs for four energy, leaving the third in the new slot.
+    GameContext watcher(CharacterClass::WATCHER, 123, 20);
+    watcher.regainControlAction = [](GameContext&) {};
+    BattleContext crossClass;
+    crossClass.init(watcher, MonsterEncounter::CULTIST);
+    crossClass.cards = CardManager{};
+    crossClass.setState(InputState::PLAYER_NORMAL);
+    crossClass.player.energy = 2;
+    crossClass.player.firstOrbSlotOnChannel = true;
+    CardInstance meteor(CardId::METEOR_STRIKE);
+    meteor.setCostForTurn(0);
+    crossClass.cards.createTempCardInHand(meteor);
+    const int targetHp = crossClass.monsters.arr[0].curHp;
+    search::Action meteorStrike(search::ActionType::CARD, 0, 0);
+    check(meteorStrike.isValidAction(crossClass), "generated Meteor Strike should cost zero");
+    meteorStrike.execute(crossClass);
+    check(crossClass.monsters.arr[0].curHp == targetHp - 24, "Meteor Strike deals 24 damage");
+    check(crossClass.player.energy == 6, "two Plasma evokes should add four energy");
+    check(crossClass.player.orbSlots == 1 && crossClass.player.orbs.size() == 1
+          && crossClass.player.orbs[0].type == Orb::FUSION, "the first slot should hold the third Plasma");
+    check(!crossClass.player.firstOrbSlotOnChannel, "granting the slot consumes eligibility");
+    Actions::IncreaseOrbSlots(-1).actFunc(crossClass);
+    Actions::ChannelOrb(Orb::FUSION).actFunc(crossClass);
+    check(crossClass.player.orbSlots == 0 && crossClass.player.orbs.empty()
+          && crossClass.player.energy == 6, "losing the slot must not restore eligibility");
+
+    crossClass.player.firstOrbSlotOnChannel = true;
+    Actions::IncreaseOrbSlots(1).actFunc(crossClass);
+    Actions::ChannelOrb(Orb::FUSION).actFunc(crossClass);
+    check(crossClass.player.orbSlots == 1 && crossClass.player.orbs.size() == 1
+          && crossClass.player.firstOrbSlotOnChannel, "channeling into a temporary slot preserves eligibility");
+
     std::cout << "orb slots, channel rules, Zap, Dualcast and lightning/frost settlement hold\n";
     return 0;
     } catch (const std::exception &e) {

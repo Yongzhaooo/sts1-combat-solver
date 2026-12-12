@@ -50,6 +50,7 @@ namespace sts {
 
         Stance stance = Stance::NEUTRAL;
         int8_t orbSlots = 0;
+        bool firstOrbSlotOnChannel = false;
         // Defect orb bar. Only orb identity and, for Dark, its accumulated counter are
         // stored; passive/evoke values are computed from the orb type and focus at
         // settlement time (same pattern as stance effects).

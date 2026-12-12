@@ -1,0 +1,8 @@
+{
+  "class": "WATCHER",
+  "combat_state": {
+    "player": {
+      "first_orb_slot_on_channel": true
+    }
+  }
+}

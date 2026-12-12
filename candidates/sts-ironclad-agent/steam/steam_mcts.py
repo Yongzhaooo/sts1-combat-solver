@@ -394,6 +394,11 @@ CHARACTER_FIELDS = (
      "snapshot": "player.orbs", "compare": ("/player/orbs",),
      "snap": lambda s: [_ORB_NAMES[o["id"]] for o in s["player"].get("orbs", []) if o["id"]],
      "read": lambda p: [o["id"] for o in p.orbs]},
+    {"name": "first_orb_slot_on_channel", "characters": ("*",),
+     "export": "combat_state.player.first_orb_slot_on_channel",
+     "snapshot": "player.first_orb_slot_on_channel", "compare": ("/player/first_orb_slot_on_channel",),
+     "snap": lambda s: s["player"].get("first_orb_slot_on_channel", False),
+     "read": lambda p: p.first_orb_slot_on_channel},
     {"name": "orb_slots", "characters": ("DEFECT",), "export": "combat_state.player.orbs",
      "snapshot": "player.orb_slots", "compare": ("/player/orb_slots",),
      "snap": lambda s: s["player"].get("orb_slots", 0), "read": lambda p: p.orb_slots},
@@ -803,6 +808,8 @@ def build_snapshot(game_state, counters=None):
                        if (power.get("id") or power.get("name")) not in ("Berserk", "Draw")],
             # CommunicationMod always exports the orb list, empty slots included.
             "orb_slots": len(player.get("orbs") or []),
+            **({"first_orb_slot_on_channel": player["first_orb_slot_on_channel"]}
+               if "first_orb_slot_on_channel" in player else {}),
             "orbs": [orb_snapshot(orb) for orb in player.get("orbs") or []],
             **channeled_this_combat(combat),
         },
