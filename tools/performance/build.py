@@ -11,6 +11,8 @@ if not (gen/'CMakeLists.txt').exists():
     raise SystemExit('Requires a CMake build from tools/build_solver_runtime.py on Windows')
 src.mkdir(parents=True, exist_ok=True)
 name = 'k2' if variant=='audit' else variant
+if variant == 'stream_fast':
+    name = 'stream_key'
 if variant == 'breakdown_k1':
     name = 'breakdown'
 if variant in ('hash_only', 'pack_only'):

@@ -57,3 +57,11 @@ if args.compare:
     sys.argv.extend(['--compare', args.compare])
 sys.argv.extend(args.files)
 benchmark_requests.main()
+if args.mode == 'stream_key':
+    import json
+    from paired_keys import pin_benchmark
+    with open(args.out + '.keys.json', 'x', encoding='utf8') as stream:
+        cpu = pin_benchmark()
+        calls, count, size, loops, rounds = ext._stream_bench()
+        json.dump(dict(cpu=cpu, calls=calls, keys=count, bytes=size, loops=loops, rounds=rounds), stream)
+        print('key replay', calls, count, size, loops, rounds)

@@ -17,12 +17,12 @@ def number(n):
     return type(n) is int and n >= 0
 
 
-def parse_call(obs, key, parts=PARTS):
+def parse_call(obs, key, parts=PARTS, phases=PHASES):
     bins = Counter()
     count = 0
     for tag, pair in obs['bins'].items():
         phase, _, part = tag.partition('.')
-        require(phase in PHASES and part in parts, f'{key}: unknown tag {tag}')
+        require(phase in phases and part in parts, f'{key}: unknown tag {tag}')
         hits, cost = pair
         require(number(hits) and number(cost) and hits and cost, f'{key}: invalid bin {tag}')
         count += hits
