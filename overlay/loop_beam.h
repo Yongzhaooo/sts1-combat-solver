@@ -283,7 +283,7 @@ inline std::string_view bucketView(const BattleContext &b) {
     static thread_local struct { std::vector<char> buffer; std::vector<std::uint64_t> discard; } scratch;
     std::vector<char> &buffer = scratch.buffer;
     const std::size_t bound = 256 + 16 * b.player.powerOrder.size() + 80 * std::size_t(b.monsters.monsterCount)
-        + 20 * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size());
+        + sizeof(std::uint64_t) * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size());
     if (buffer.size() < bound) buffer.resize(bound);
     char *out = buffer.data();
     const auto scalar = [&](auto value) { std::memcpy(out, &value, sizeof(value)); out += sizeof(value); };
@@ -308,24 +308,19 @@ inline std::string_view bucketView(const BattleContext &b) {
             | std::uint64_t(std::int32_t(c.cost) + 128) << 24 | std::uint64_t(std::int32_t(c.costForTurn) + 128) << 16
             | std::uint64_t(std::int32_t(c.specialData) + 32768);
     };
-    const auto write = [&](std::uint64_t k) {
-        const int key[5] = {int(k >> 33 & 0xFFFF), int(k >> 32 & 1), int(k >> 24 & 0xFF) - 128, int(k >> 16 & 0xFF) - 128, int(k & 0xFFFF) - 32768};
-        std::memcpy(out, key, sizeof(key));
-        out += sizeof(key);
-    };
     std::array<std::uint64_t,10> hand;
     for (int i = 0; i < b.cards.cardsInHand; ++i) hand[i] = pack(b.cards.hand[i]);
     std::sort(hand.begin(), hand.begin() + b.cards.cardsInHand);
     scalar(b.cards.cardsInHand);
-    for (int i = 0; i < b.cards.cardsInHand; ++i) write(hand[i]);
+    for (int i = 0; i < b.cards.cardsInHand; ++i) scalar(hand[i]);
     scalar(b.cards.drawPile.size());
-    for (const auto &c : b.cards.drawPile) write(pack(c));
+    for (const auto &c : b.cards.drawPile) scalar(pack(c));
     std::vector<std::uint64_t> &discard = scratch.discard;
     discard.clear();
     for (const auto &c : b.cards.discardPile) discard.push_back(pack(c));
     std::sort(discard.begin(), discard.end());
     scalar(discard.size());
-    for (const auto &c : discard) write(c);
+    for (const auto &c : discard) scalar(c);
     return std::string_view(buffer.data(), out - buffer.data());  // valid until the next call on this thread
 }
 inline std::string bucket(const BattleContext &b) { return std::string(bucketView(b)); }
@@ -375,13 +370,35 @@ inline bool better(const Best &best, double v, const std::shared_ptr<const Path>
     return !best.found || v > best.value || (v == best.value && shorter);
 }
 
+// Word hash from vey-1, #201. Only the private membership table uses this hash.
+// Byte equality remains authoritative. memcpy handles unaligned keys.
+inline std::size_t hashWords(std::string_view key) {
+    constexpr std::uint64_t mul = 0x9e3779b185ebca87ULL;
+    std::uint64_t h = key.size() * mul;
+    const char *p = key.data();
+    std::size_t remaining = key.size();
+    for (; remaining >= 8; p += 8, remaining -= 8) {
+        std::uint64_t word;
+        std::memcpy(&word,p,8);
+        h ^= word;
+        h = ((h << 27) | (h >> 37)) * mul;
+    }
+    if (remaining) {
+        std::uint64_t tail = 0;
+        std::memcpy(&tail,p,remaining);
+        h = (h ^ tail) * mul;
+    }
+    h ^= h >> 33;
+    h *= 0xff51afd7ed558ccdULL;
+    return h ^ (h >> 33);
+}
 inline const std::string_view &bucketKey(Node &n) {
     if (n.key.empty()) {
         const std::string_view view = bucketView(*n.state);
         char *copy = keyArena.take(view.size());
         std::memcpy(copy, view.data(), view.size());
         n.key = std::string_view(copy, view.size());
-        n.keyHash = std::hash<std::string_view>{}(n.key);
+        n.keyHash = hashWords(n.key);
     }
     return n.key;
 }

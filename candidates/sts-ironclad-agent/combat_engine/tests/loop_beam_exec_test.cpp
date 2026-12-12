@@ -1,4 +1,4 @@
-// Self-check for the rescue beam's execution shortcuts (overlay/loop_beam.h): bucket keys must keep their bytes, state recycling
+// Self-check for the rescue beam's execution shortcuts (overlay/loop_beam.h): bucket keys must preserve all fields, state recycling
 // must be indistinguishable from a fresh copy, the shared score features must equal the one-shot score, and a pass must be
 // repeatable and replayable.
 #include <cassert>
@@ -11,7 +11,7 @@ using namespace sts;
 #include "../../../../overlay/growth_gate.h"
 #include "../../../../overlay/loop_beam.h"
 
-// bucket() as released in v0.9.4 (5b672b4): the byte layout the faster version must reproduce.
+// Independent lexicographic order and five-field representation from v0.9.4, packed only after sorting.
 static std::string referenceBucket(const BattleContext &b) {
     std::string s;
     s.reserve(128 + 20 * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size()));
@@ -34,7 +34,13 @@ static std::string referenceBucket(const BattleContext &b) {
     const auto card = [](const CardInstance &c) -> CardKey {
         return {int(c.getId()), int(c.isUpgraded()), int(c.cost), int(c.costForTurn), int(c.specialData)};
     };
-    const auto write = [&](const CardKey &c) { s.append(reinterpret_cast<const char *>(c.data()), 5 * sizeof(int)); };
+    const auto write = [&](const CardKey &c) {
+        std::uint64_t key = static_cast<std::uint16_t>(c[0]);
+        key = key * 2 + c[1];
+        key = key * 256 + (c[2] + 128);
+        key = key * 256 + (c[3] + 128);
+        scalar(key * 65536 + (c[4] + 32768));
+    };
     std::array<CardKey,10> hand;
     for (int i = 0; i < b.cards.cardsInHand; ++i) hand[i] = card(b.cards.hand[i]);
     std::sort(hand.begin(), hand.begin() + b.cards.cardsInHand);
@@ -76,6 +82,16 @@ int main() {
     std::vector<BattleContext> trail;
     const auto a = advanced(MonsterEncounter::CULTIST, 5, trail), b = advanced(MonsterEncounter::CULTIST, 9, trail);
     for (const auto &state : trail) assert(loop_beam::bucket(state) == referenceBucket(state));
+    // Even forced hash collisions must retain distinct keys across table growth.
+    loop_beam::KeySet keys;
+    std::array<std::string, 128> values;
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        values[i] = std::string(32, 'x') + char(i);
+        assert(keys.insert({values[i], 0}).second);
+    }
+    for (const auto &v : values) assert(!keys.insert({v, 0}).second);
+    keys.clear();
+    assert(keys.insert({values[0], 0}).second);
     loop_beam::StatePool pool(8);
     // A recycled object (dirtied by a different state first) equals a plain copy.
     for (int round = 0; round < 3; ++round) {
