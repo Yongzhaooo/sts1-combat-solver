@@ -28,7 +28,7 @@ class Observation(request_stats.RequestStats):
         super().__init__(advisor, path)
 
     def handle(self, request, handle):
-        if args.mode == 'p1':
+        if args.mode in ('p1', 'overlap'):
             ext._new_batch()
         result = super().handle(request, handle)
         assert self.last and self.last['calls'] and not self.last['capped_calls']

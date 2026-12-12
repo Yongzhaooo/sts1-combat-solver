@@ -57,8 +57,10 @@ def solve():
     before = rt.reset()
     if args.mode == 'copy_audit':
         assert ext._copy_test(rt.root) and rt.snapshot(rt.root) == before
-    if args.mode=='p1':
+    if args.mode in ('p1', 'overlap'):
         ext._new_batch()
+    if args.mode == 'overlap' and args.budget == 1000:
+        assert ext._overlap_test(rt.root) and rt.snapshot(rt.root) == before
     start = time.perf_counter()
     plan, final = rt.plan(rt.root,args.budget)
     seconds = time.perf_counter()-start
