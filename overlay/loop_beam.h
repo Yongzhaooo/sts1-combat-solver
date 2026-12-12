@@ -651,11 +651,26 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     }
 }
 
+// Only completed widths survive a refinement. A stored victory owns its state outside the pass pool.
+struct Prefix {
+    int width = 0;
+    Stats spent{};
+    Best best{};
+};
+
 // Widths 32, 128, 512, 2048 in turn (Codex v2 schedule plus one wider pass) until the transition cap is spent; returns the best victory
 // found. Stops early once a pass has found a win that loses no combat HP (no later pass can do better on HP).
 template <class Value, class Cancel>
-Best portfolio(const BattleContext &root, long long cap, Value value, Cancel cancelled, Best best = {}, Stats prior = {}, const BattleContext *mctsEnd = nullptr, int growthTarget = -1) {
+Best portfolio(const BattleContext &root, long long cap, Value value, Cancel cancelled, Best best = {}, Stats prior = {}, const BattleContext *mctsEnd = nullptr, int growthTarget = -1,
+               Prefix *save = nullptr, const Prefix *resume = nullptr) {
     stats = prior;
+    // The growth gate depends on the deeper MCTS result and the preceding two plateaus.
+    if (mctsEnd || rescuePlateau) { save = nullptr; resume = nullptr; }
+    if (resume && resume->spent.transitions >= cap) resume = nullptr;
+    if (resume) {
+        stats = resume->spent;
+        best = resume->best;
+    }
     if (best.found && best.state->player.curHp >= root.player.curHp) return best;
     const bool macros = cyclePotential(root);
     auto available = [&]() -> const BattleContext * {
@@ -664,6 +679,7 @@ Best portfolio(const BattleContext &root, long long cap, Value value, Cancel can
     };
     bool plateau128 = false, plateau512 = false;
     for (int width : {32, 128, 512, 2048}) {
+        if (resume && width <= resume->width) continue;
         if (stats.transitions >= cap || cancelled() || width > rescueMaxWidth) break;
         const auto *before = available();
         const double beforeValue = before ? value(*before) : -1e300;
@@ -689,6 +705,7 @@ Best portfolio(const BattleContext &root, long long cap, Value value, Cancel can
         if (width == 512) plateau512 = plateau;
         if (rescuePlateau && width >= 128 && (!after || (before && value(*after) <= beforeValue))) break;
         ++stats.passes;
+        if (save && stats.transitions < cap && !cancelled()) *save = {width, stats, best};
         if (best.found && best.state->player.curHp >= root.player.curHp) break;
     }
     return best;

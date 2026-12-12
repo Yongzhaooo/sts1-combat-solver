@@ -3,6 +3,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <combat_search_reuse.h>
+#include "combat/StateDigest.h"
 #include <array>
 #include <atomic>
 #include <map>
@@ -361,7 +362,14 @@ static bool macroFinish(const BattleContext &root, const BattleContext &end) {
     for (auto &c : root.cards.exhaustPile) if (reward(c)) return false;
     return true;
 }
+// An immutable checkpoint travels with one opening result, including across worker threads.
+struct BeamOpening {
+    using Key = std::tuple<std::uint64_t, int, int, unsigned, int, bool, bool, int>;
+    Key key;
+    loop_beam::Prefix prefix;
+};
 PYBIND11_MODULE(overlay_search, m) {
+    py::class_<BeamOpening>(m,"_BeamOpening");
     m.def("_same_victory", &overlaySameVictory);
     m.def("_near_victory", &overlayNearVictory);
     // Rule-table check for tools/check_loop_gate.py: matched family ids for (card id, upgraded) pairs and relic ids.
@@ -444,7 +452,8 @@ PYBIND11_MODULE(overlay_search, m) {
         for (auto b : bits) actions.emplace_back(b);
         return nn_prior::logits(bc, actions);
     });
-    m.def("plan", [](const BattleContext &root, int simulations, const std::vector<int> &slots, int recovery, int index, bool killThieves, bool generatedPotions, bool bossFast, bool smokeOpening, bool bounded, int lossThreshold) {
+    m.def("plan", [](const BattleContext &root, int simulations, const std::vector<int> &slots, int recovery, int index, bool killThieves, bool generatedPotions, bool bossFast, bool smokeOpening, bool bounded, int lossThreshold,
+                     bool captureBeam, const BeamOpening *opening) {
         if(root.outcome != Outcome::UNDECIDED || root.player.curHp <= 0)
             throw std::invalid_argument("search requires a living combat decision");
         if(recovery<0 || index<0 || index>=static_cast<int>(progress.size()))
@@ -506,6 +515,8 @@ PYBIND11_MODULE(overlay_search, m) {
         int smokePrefixes=0;
         bool smokeCapped=false;
         double mctsValue=0;
+        BeamOpening saved{};
+        long long reused=0;
         {
             // The copy above was taken under the GIL; the search touches no Python objects.
             py::gil_scoped_release release;
@@ -592,10 +603,19 @@ PYBIND11_MODULE(overlay_search, m) {
                 beamRan=true;
                 live.phase=3; live.transitionLimit=LOOP_BEAM_PER_SIM*simulations;
                 const int growth = simulations >= 128000 ? growth_gate::remaining(root,allowedMask,allowGeneratedPotions) : -1;
+                // A capped cycle probe can seed a different victory at the larger budget.
+                const bool reusable=(captureBeam || opening) && simulations<128000 && !r11Mask && !fastBoss
+                    && !loop_beam::rescuePlateau && loop_beam::stats.transitions<std::min(beamCap/32,40000LL);
+                if(reusable) saved.key={digest::stateDigest(root),searchGeneration,index,allowedMask,
+                                        recovery,killThieves,generatedPotions,loop_beam::rescueMaxWidth};
+                const auto *prefix=reusable && opening && opening->key==saved.key
+                    && opening->prefix.spent.transitions<LOOP_BEAM_PER_SIM*simulations ? &opening->prefix : nullptr;
+                if(prefix)reused=prefix->spent.transitions-loop_beam::stats.transitions;
                 auto best=loop_beam::portfolio(root,LOOP_BEAM_PER_SIM*simulations,
                     [](const BattleContext &b){return search::BattleScumSearcher2::evaluateEndState4r(b,initialMaxHp);},
                     [](){return overlayBeamTick();},std::move(quick),loop_beam::stats,
-                    simulations >= 128000 ? &predicted : nullptr, growth < 0 ? -1 : root.player.maxHp+growth);
+                    simulations >= 128000 ? &predicted : nullptr, growth < 0 ? -1 : root.player.maxHp+growth,
+                    reusable && captureBeam ? &saved.prefix : nullptr, prefix);
                 const int mctsHp=predicted.player.curHp;
                 if(best.found && (!mctsWin || best.value>mctsValue
                         || (best.value==mctsValue && best.actions.size()<result.actions.size()))) {
@@ -667,6 +687,8 @@ PYBIND11_MODULE(overlay_search, m) {
         out["lost_gold"]=predicted.outcome==Outcome::PLAYER_VICTORY ? escapedThiefGold(predicted) : 0;
         out["escaped_thieves"]=escapedThieves(predicted);
         out["value"]=search::BattleScumSearcher2::evaluateEndState4r(predicted,initialMaxHp);
+        if(saved.prefix.width && !overlayInterrupted())out["_beam_opening"]=py::cast(std::move(saved));
+        out["loop_beam_reused"]=reused;
         out["loop_beam_ran"]=beamRan;
         out["loop_beam_used"]=beamUsed;
         out["shortened_from"]=shortenedFrom;
@@ -679,7 +701,8 @@ PYBIND11_MODULE(overlay_search, m) {
         out["memory_capped"]=memoryCapped;
         out["r11_events"]=r11Events; out["r11_work"]=r11Work;
         return out;
-    },py::arg("root"),py::arg("simulations"),py::arg("slots"),py::arg("recovery"),py::arg("index"),py::arg("kill_thieves")=false,py::arg("generated_potions")=false,py::arg("boss_fast")=false,py::arg("smoke_opening")=false,py::arg("bounded")=false,py::arg("smoke_loss_threshold")=15);
+    },py::arg("root"),py::arg("simulations"),py::arg("slots"),py::arg("recovery"),py::arg("index"),py::arg("kill_thieves")=false,py::arg("generated_potions")=false,py::arg("boss_fast")=false,py::arg("smoke_opening")=false,py::arg("bounded")=false,py::arg("smoke_loss_threshold")=15,
+       py::arg("capture_beam")=false,py::arg("beam_opening")=nullptr);
     m.def("cancel", []() { stopRequested=true; ++generation; });
     m.def("resume", []() { stopRequested=false; });
     m.def("progress", [](int index) {

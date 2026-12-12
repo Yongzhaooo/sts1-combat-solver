@@ -116,6 +116,37 @@ check_brew_schedule()
 check_brew_schedule(cancel=True)
 
 
+def check_pair_schedule(workers, clean_refinement):
+    calls = []
+    rendezvous = threading.Barrier(4, timeout=5)
+    bottles = [dict(id=name, can_use=True) for name in ('Fire Potion', 'Strength Potion')]
+    sample = dict(game, act=1, potions=bottles, combat_state=dict(monsters=[]))
+    costly = dict(loss, hp=50, post_hp=50)
+
+    def plan(root, budget, slots, credit, index, kill, generated, *args):
+        calls.append((index, tuple(slots), budget))
+        if workers == 4 and ((budget == core.DEEP_BUDGET and len(slots) < 2)
+                             or (budget == 8000 and len(slots) == 2)):
+            rendezvous.wait()
+        if clean_refinement and not slots and budget == core.DEEP_BUDGET:
+            return win
+        return costly
+
+    candidate = CombatPlanner(advisor.sts, SimpleNamespace(plan=plan, cancel=lambda: None), workers)
+    with patch.object(core, 'finalize_plan', side_effect=lambda root, plan: plan):
+        candidate.plan_imported(advisor.root, {'game': sample}, 8000)
+    assert not candidate.searching
+    assert len(set(calls)) == len(calls)
+    assert any(len(slots) == 2 for _, slots, _ in calls) == (workers == 4 or not clean_refinement)
+    rows = [row['id'] for row in candidate.branch_info]
+    assert rows == (['no-potion'] if clean_refinement else ['no-potion', 'potion-0', 'potion-1', 'potion-0+1'])
+
+
+for workers in (3, 4):
+    check_pair_schedule(workers, True)
+    check_pair_schedule(workers, False)
+
+
 def run(plans, *, budget=8000, initial=None, stopped=False, context=None):
     calls = []
     interrupt = threading.Event()

@@ -12,8 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from recovery import health, future_recovery
 from combat_runtime import bind_deep_gate, has_deep_gate
 from auto_policy import recommend, smoke_opening, smoke_probe_keeps, smoke_threshold
-from solver_search import (DEEP_BUDGET, add_follow_ups, clean_no_potion, finalize_plan, first_stage,
-                           focus_short, potion_margin_close, research_gate, research_line, search_plan,
+from solver_search import (DEEP_BUDGET, MULTI_POTION_LOSS, add_follow_ups, clean_no_potion, finalize_plan, first_stage,
+                           focus_short, opening_plan, potion_margin_close, research_gate, research_line, search_plan,
                            stop_after_no_potion)
 
 # A Heart win longer than this many actions is searched again at the deep budget, past the loop macro shortcut, and the
@@ -167,7 +167,7 @@ class CombatPlanner:
             self.searching = [(0, 'no-potion', '不用药')]
             try:
                 initial_seconds = time.monotonic()
-                initial_plan = dict(self.native_search.plan(self.root, budget, [], credit, 0, False, False))
+                initial_plan = opening_plan(self.native_search, self.root, budget, [], credit, 0, False, False)
                 initial_seconds = time.monotonic() - initial_seconds
             except BaseException:
                 self.native_search.cancel()
@@ -186,15 +186,24 @@ class CombatPlanner:
             # The only pair contains Brew regardless of the singles' loss. Keep its normal collection order.
             add_follow_ups(stages, stages[0], self.root_game, [], quiet_loss, fast_boss, slots_all,
                            smoke_slots, brew_slots, brew_order, self.interrupt)
+
+        def costly(plan):
+            return not plan.get('memory_capped') and (
+                plan['outcome'] != 1 or health(plan, self.root_game, True)['loss'] > 2 * MULTI_POTION_LOSS)
+
+        # A fourth worker can try the pair while three costly openings refine. The ordinary
+        # follow-up gate still decides whether to collect it. Keep timed elite probes unchanged.
+        overlap = (self.max_workers >= 4 and initial_plan is not None and len(potions) == 2
+                   and not brew_slots and not quiet_loss and self.deep_gate is None and costly(initial_plan))
         self.searching = []
         pool = ThreadPoolExecutor(max_workers=min(self.max_workers, max(1, 2 ** len(potions))))
         try:
             futures = {}
             for stage in stages:
-                # Submit the mandatory pair early. Consume it only after the singles have been accepted.
+                probes = {}
                 jobs = itertools.chain.from_iterable(stages) if parallel_brew and stage is stages[0] else stage
                 for slots in jobs:
-                    if parallel_brew and slots in futures:
+                    if slots in futures:
                         continue
                     index = len(self.searching)
                     branch_id = 'no-potion' if not slots else 'potion-' + '+'.join(map(str, slots))
@@ -203,11 +212,30 @@ class CombatPlanner:
                         futures[slots] = pool.submit(self.native_search.plan, self.root, 1,
                             list(slots), credit, index, False, False, False, True)
                         continue
+                    if overlap and len(slots) == 1:
+                        probe = pool.submit(opening_plan, self.native_search, self.root, budget,
+                                            list(slots), credit, index, False, False)
+                        probes[slots] = index, probe
+                        continue
                     futures[slots] = pool.submit(self.search_plan, self.root, budget,
                                                  list(slots), credit, index, False,
                                                  generated_potions(view['game'], slots, budget),
                                                  **({'initial_plan': initial_plan}
                                                     if not slots and initial_plan is not None else {}))
+                for slots, (index, probe) in probes.items():
+                    if probe.exception() is not None:
+                        futures[slots] = probe  # potion_branch handles failed openings as usual
+                        overlap = False
+                        continue
+                    first = probe.result()
+                    overlap = overlap and costly(first)
+                    futures[slots] = pool.submit(self.search_plan, self.root, budget, list(slots), credit,
+                                                 index, False, False, initial_plan=first)
+                if probes and overlap and not self.interrupt.is_set():
+                    index = len(self.searching)
+                    self.searching.append((index, 'potion-' + '+'.join(map(str, slots_all)), '+'.join(names.values())))
+                    futures[tuple(slots_all)] = pool.submit(self.search_plan, self.root, budget, slots_all,
+                                                            credit, index, False, False)
                 if () in stage:
                     self.plan = dict(futures[()].result())
                     self.plan['seconds'] = round(time.monotonic() - started, 2)
