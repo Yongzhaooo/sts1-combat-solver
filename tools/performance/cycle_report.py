@@ -17,12 +17,12 @@ def number(n):
     return type(n) is int and n >= 0
 
 
-def parse_call(obs, key):
+def parse_call(obs, key, parts=PARTS):
     bins = Counter()
     count = 0
     for tag, pair in obs['bins'].items():
         phase, _, part = tag.partition('.')
-        require(phase in PHASES and part in PARTS, f'{key}: unknown tag {tag}')
+        require(phase in PHASES and part in parts, f'{key}: unknown tag {tag}')
         hits, cost = pair
         require(number(hits) and number(cost) and hits and cost, f'{key}: invalid bin {tag}')
         count += hits
@@ -33,10 +33,9 @@ def parse_call(obs, key):
     return bins
 
 
-def summarize(rows, fixed=False):
+def observations(rows, fixed, modes):
     ids, builds = set(), set()
-    costs, heroes = Counter(), Counter()
-    samples = elapsed = tail = calls = 0
+    heroes = Counter()
     for row in rows:
         key = row['path' if fixed else 'id']
         require(key not in ids, f'duplicate {key}')
@@ -45,9 +44,9 @@ def summarize(rows, fixed=False):
         if fixed:
             heroes[row['hero']] += 1
             require(row['budget'] == 1000 and not row['result']['plan']['memory_capped'], key)
-            observations = [stats]
+            entries = [stats]
         else:
-            require(stats['mode'] in ('breakdown', 'breakdown_k1') and stats['width'] == 2048 and
+            require(stats['mode'] in modes and stats['width'] == 2048 and
                     row['matches'] is True and stats['version'] == 1 and stats['status'] == 'ready' and
                     stats['op'] == 'solve' and stats['id'] == key and
                     not (row['interrupted'] or stats['interrupted'] or stats['capped_calls']
@@ -55,24 +54,33 @@ def summarize(rows, fixed=False):
                     row['workers'] == stats['workers'] == 4, f'{key}: invalid request')
             builds.add((stats['mode'], row['native_sha256'], row['tiers_sha256'], tuple(row['overrides'])))
             require(stats['calls'] and len(stats['calls']) == stats['call_count'], f'{key}: missing calls')
-            observations = []
+            entries = []
             for call in stats['calls']:
                 require(not (call['overflow'] or call['memory_capped'] or 'error' in call), key)
-                observations.append(call['experiment'])
-        for i, obs in enumerate(observations):
-            costs.update(parse_call(obs, f'{key}/{i}'))
-            samples += obs['samples']
-            elapsed += obs['elapsed']
-            tail += obs['tail']
-            calls += 1
+                entries.append(call['experiment'])
+        for i, obs in enumerate(entries):
+            yield f'{key}/{i}', obs
     if fixed:
         require(heroes == Counter(IRONCLAD=2, THE_SILENT=2, DEFECT=2, WATCHER=2), 'need eight roots')
     else:
         require(len(ids) == 10 and len(builds) == 1, 'need ten requests with the same configuration')
+
+
+def summarize(rows, fixed=False, member_parts=()):
+    costs = Counter()
+    samples = elapsed = tail = calls = 0
+    modes = ('copy_members',) if member_parts else ('breakdown', 'breakdown_k1')
+    for key, obs in observations(rows, fixed, modes):
+        costs.update(parse_call(obs, key, PARTS + member_parts))
+        samples += obs['samples']
+        elapsed += obs['elapsed']
+        tail += obs['tail']
+        calls += 1
     parts = Counter()
     for (_, part), value in costs.items():
         parts[part] += value
     groups = {k: sum(parts[p] for p in names) for k, names in GROUPS.items()}
+    groups['state'] += sum(parts[p] for p in member_parts)
     total = sum(costs.values())
     require(total > 0 and sum(groups.values()) == total == elapsed-tail, 'empty or overlapping groups')
     return dict(costs=costs, parts=parts, groups=groups, total=total, calls=calls, samples=samples, tail=tail)

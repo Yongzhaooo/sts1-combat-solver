@@ -4,6 +4,10 @@ from common import lab, read, rep, variant, write
 from cycle_tags import PHASES, PARTS
 from dispatch_sites import beam, native, tree
 
+if variant == 'copy_members':
+    from copy_layout import MEMBER_PARTS
+    PARTS = PARTS + MEMBER_PARTS
+
 if variant == 'breakdown_k1':
     from kernel import checks, transform
     beam, _, _ = transform(beam, None, None)

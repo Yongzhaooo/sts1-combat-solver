@@ -26,7 +26,7 @@ def load(mode, runtime=root):
         check()
         assert ext._nested()==[0,1,2,1,0]
         ext._p5(500)
-    if mode in ('breakdown', 'breakdown_k1'):
+    if mode in ('breakdown', 'breakdown_k1', 'copy_members'):
         assert ext._check_scopes() == ['plan.rest', 'tree.select', 'tree.card',
                                        'tree.select', 'tree.prefix', 'plan.rest']
     if mode == 'hash_only':

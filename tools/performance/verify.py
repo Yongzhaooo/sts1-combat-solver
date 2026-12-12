@@ -55,6 +55,8 @@ def import_root(path, hero):
 
 def solve():
     before = rt.reset()
+    if args.mode == 'copy_audit':
+        assert ext._copy_test(rt.root) and rt.snapshot(rt.root) == before
     if args.mode=='p1':
         ext._new_batch()
     start = time.perf_counter()
