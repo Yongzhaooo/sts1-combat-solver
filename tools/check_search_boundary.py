@@ -1,5 +1,6 @@
 """Check the shared search API, stage decisions and portable runtime file boundary."""
 from pathlib import Path
+import json
 import sys
 import threading
 from types import SimpleNamespace
@@ -8,17 +9,74 @@ from unittest.mock import patch
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'overlay'))
 import solver_search as core
-from runtime_files import PYTHON_FILES, SEARCH_FILES
+import combat_runtime
+from runtime_files import PYTHON_FILES, SEARCH_FILES, PLANNER_FILES, SEARCH_SETTINGS
 
 assert not {'backend', 'auto_policy', 'diagnostics'} & sys.modules.keys()
 assert len(PYTHON_FILES) == len(set(PYTHON_FILES))
 assert all((root / name).is_file() for name in PYTHON_FILES)
-assert {'solver_search.py', 'plan_reduction.py', 'recovery.py'} == set(SEARCH_FILES)
+assert {'solver_search.py', 'plan_reduction.py', 'recovery.py', 'combat_runtime.py', 'deep_gate.py'} == set(SEARCH_FILES)
+assert set(SEARCH_SETTINGS) == {'headless_tiers.json', 'elite_deep_gate.json', 'nn/scorer-v2.bin'}
 
-from backend import Advisor, worker_version
+from combat_planner import CombatPlanner
+assert not {'backend', 'diagnostics', 'steam.live_search', 'sim_patch.parity.adapter'} & sys.modules.keys()
+assert set(PLANNER_FILES) == {'combat_planner.py', 'auto_policy.py'}
+from backend import Advisor, view_from_state, worker_version
+assert issubclass(Advisor, CombatPlanner)
 assert Advisor.finalize_plan is core.finalize_plan
 watched = {Path(row[0]).name for row in worker_version()}
-assert set(SEARCH_FILES) <= watched
+assert set(SEARCH_FILES + PLANNER_FILES) <= watched
+
+# Rejecting the next snapshot must also invalidate the previous plan and branch menu.
+advisor = Advisor()
+state = json.loads((root / 'overlay/test/live-root.json').read_text(encoding='utf-8'))
+view = view_from_state(state)
+for owner, method in ((advisor.native_search, 'configure'), (advisor.search.comparator, 'import_battle')):
+    advisor.solve(view, 2000)
+    assert advisor.plan and advisor.branches and advisor.search.actions
+    with patch.object(owner, method, side_effect=ValueError('bad snapshot')):
+        try:
+            advisor.solve(view, 2000)
+        except ValueError as exc:
+            assert str(exc) == 'bad snapshot'
+        else:
+            raise AssertionError('invalid snapshot was accepted')
+    assert advisor.plan is None and not advisor.branches and not advisor.branch_info and not advisor.search.actions
+    for op, message in [('choose', '所选药水路线不可用'), ('advance', '没有可继续执行的路线')]:
+        try:
+            advisor.handle(dict(op=op, state=state, branch='no-potion'))
+        except ValueError as exc:
+            assert message in str(exc), exc
+        else:
+            raise AssertionError(f'{op} reused a stale route')
+
+# Compare the two callers on identical imported roots without changing their RNG profiles.
+from check_step_replay import gaps, step_view
+
+
+def replay(planner, branch):
+    battle = planner.root.clone()
+    for bits in planner.branches[branch]['actions']:
+        yield battle.state_digest(), [a.bits for a in planner.sts.get_legal_actions(battle)]
+        planner.native_search.execute(battle, bits & 0xffffffff)
+    yield battle.state_digest()
+
+
+runtime = combat_runtime.SearchRuntime(advisor.native_search.native)
+planner = CombatPlanner(advisor.sts, runtime, advisor.max_workers)
+for fixture in (None, 'THE_SILENT/upstream-concentrate-seed103', 'DEFECT/defect-a0-00-b1',
+                'WATCHER/watcher-FearNoEvil-idle-enemy'):
+    sample = step_view(gaps.read_case(root / 'fixtures/native' / (fixture + '.json.gz')), 0) if fixture else view
+    advisor.solve(sample, 2000)
+    assert not sample['game'].get('solver_card_pools')
+    planner.configure(sample['game'], advisor.sts.card_id_from_name)
+    planner.plan_imported(advisor.root, {'game': sample['game']}, 2000)
+    assert planner.selected_branch == advisor.selected_branch and planner.branches.keys() == advisor.branches.keys()
+    for branch, expected in advisor.branches.items():
+        for key in ('actions', 'outcome', 'hp', 'post_hp', 'max_hp', 'value', 'simulations', 'potion_uses'):
+            assert planner.branches[branch][key] == expected[key], (fixture, branch, key)
+        assert list(replay(planner, branch)) == list(replay(advisor, branch)), fixture
+
 
 game = dict(current_hp=80, max_hp=80, relics=[])
 win = dict(outcome=1, hp=80, post_hp=80, max_hp=80, value=100,

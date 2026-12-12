@@ -5,8 +5,6 @@ import copy
 import functools
 import os
 import importlib.machinery
-import itertools
-from concurrent.futures import ThreadPoolExecutor
 import json
 import multiprocessing as mp
 from pathlib import Path
@@ -25,12 +23,12 @@ for s in (sys.stdin, sys.stdout, sys.stderr):
         except Exception:
             pass
 
-from recovery import health, future_recovery, incense_targets, carry_weight
+from recovery import health
+from combat_runtime import SearchRuntime
+from combat_planner import CombatPlanner, toolbox_selection
+from auto_policy import recommend
+from solver_search import DEEP_BUDGET, focus_short
 from diagnostics import AsyncReports, battle_snapshot, export_run, fault_signature, reply_summary
-from auto_policy import recommend, smoke_opening, smoke_probe_keeps, smoke_threshold
-from solver_search import (DEEP_BUDGET, add_follow_ups, boss_fast_plan, clean_no_potion, finalize_plan, first_stage,
-                           focus_short, focus_target, potion_margin_close, research_gate, research_line, search_plan,
-                           stop_after_no_potion)
 from runtime_files import OVERLAY_FILES
 from search_status import search_timeout, soft_deadline
 from worker_policy import worker_limit, background_priority
@@ -42,11 +40,6 @@ sys.path.insert(0, str(REPO))
 # coverage in the engine and the same entry in SolverMod.SUPPORTED.
 SUPPORTED_CLASSES = {'IRONCLAD': '战士', 'DEFECT': '机器人', 'THE_SILENT': '静默猎手', 'WATCHER': '观者'}
 COVERAGE_MANIFEST = Path(__file__).with_name('coverage_manifest.json')
-# A Heart win longer than this many actions is searched again at the deep budget, past the loop macro shortcut, and the
-# shorter win is kept: any Heart win ends the run, and hundreds of plays are a poor watch (user, 2026-10-24).
-LONG_HEART_ACTIONS = 150
-# After a Boss the next act heals (boss_heal): bottles are searched only past this loss or without a win.
-BOSS_HEAL_POTION_LOSS = 50
 # Safety net: if cardRandomRng still drifts after card generation, keep executing the planned
 # route (later random cards are re-checked) instead of letting LiveSearch silently drop it.
 FRAME_RNG = ('/rng/card_random',)
@@ -102,22 +95,6 @@ def record_parity(op: str, view: dict, ok: bool, detail: str = '') -> None:
             handle.write(json.dumps(line, ensure_ascii=False) + '\n')
     except OSError:
         pass
-
-
-def heart_fight(game):
-    return any(m['id'] == 'CorruptHeart' for m in game['combat_state']['monsters'])
-
-
-def generated_potions(game, slots, budget):
-    """Deep plans may drink bottles made in combat; a branch drinking an Entropic Brew may at any budget, since the brew
-    is worth only what it makes (F16 Slime Boss 2026-10-24: Elixir then Brew kept 27 HP at 8k without the new bottles,
-    36 with them)."""
-    return budget >= DEEP_BUDGET or any(game['potions'][slot]['id'] == 'EntropicBrew' for slot in slots)
-
-
-def toolbox_selection(game):
-    return (game.get('screen_type') == 'CARD_REWARD'
-            and game.get('solver_selection', {}).get('current_action', {}).get('class') == 'ChooseOneColorless')
 
 
 def start_selection(comparator, view):
@@ -233,541 +210,60 @@ def view_from_state(state):
     return view
 
 
-class Advisor:
+class Advisor(CombatPlanner):
     def __init__(self):
         from steam.live_search import LiveSearch
         self.search = LiveSearch(REPO / 'runtime', REPO, simulations=8000, boss_multiplier=4.)
         self.pending = None
-        self.plan = None
         sys.path.insert(0, str(Path(__file__).parent / 'build/native'))
         import overlay_search
-        self.native_search = overlay_search
-        self.branches = {}
-        self.branch_info = []
-        self.selected_branch = 'no-potion'
-        self.root = None
-        self.root_game = None
-        self.smoke_opening = False
-        self.searching = []
-        self.interrupt = threading.Event()
-        self.manual_choice = False
-        self.max_workers = worker_limit()
-        self.deep_gate = None
+        super().__init__(self.search.sts, SearchRuntime(overlay_search), worker_limit())
 
-    def phase(self, name):
-        if hasattr(self, 'on_phase'):
-            self.on_phase(name)
+    def input_fingerprint(self):
+        return self.search.comparator.clone_fingerprint(self.search.battle)
 
-    # Keep the existing consumer API while sharing the implementation.
-    finalize_plan = staticmethod(finalize_plan)
-
-    def search_plan(self, root, budget, slots, credit, index, kill_thieves, generated, initial_plan=None):
-        return search_plan(self.native_search, root, budget, slots, credit, index,
-                           kill_thieves, generated, game=self.root_game,
-                           interrupt=self.interrupt, initial_plan=initial_plan, deep_gate=self.deep_gate)
-
-    def solve(self, view, budget):
-        self.deep_gate = None
-        self.phase('导入战斗状态')
+    def plan_ready(self, view):
         from sim_patch.parity.adapter import ActionMapper
         s = self.search
-        pools={name:[s.sts.CardId(s.sts.card_id_from_name(s.comparator.bridge.CARD_ALIASES.get(card,s.comparator.bridge.enum_key(card))))
-                     for card in cards] for name,cards in view['game'].get('solver_card_pools',{}).items()}
-        self.native_search.set_card_pools(pools)
-        reroll=view['game'].get('solver_discovery_reroll',True)
-        if type(reroll) is not bool:
-            raise ValueError('无效的 Discovery 随机规则')
-        self.native_search.set_discovery_reroll(reroll)
-        self.native_search.set_discovery_frames(view['game'].get('solver_discovery_frames') is True)
-        # Feed mode (mod setting): max HP gained in this combat counts twice in the plan value.
-        self.native_search.set_max_hp_gain_weight(2.0 if view['game'].get('solver_auto_context', {}).get('feed_mode') is True else 1.0)
-        self.native_search.set_focus_target(focus_target(view['game']))
-        self.native_search.set_incense_targets(incense_targets(view['game']))
-        self.native_search.set_carry_weight(carry_weight(view['game']))
-        self.native_search.resume()
-        if self.interrupt.is_set():
-            self.native_search.cancel()
+        s.actions.extend(self.plan['actions'])
+        s.mapper = ActionMapper(s.comparator, s.battle, view)
+
+    def clear_route(self):
+        self.reset_plans()
+        self.pending = None
+        s = self.search
         s.actions.clear()
-        s.pending_multi = None
-        self.plan = None
-        self.smoke_opening = False
-        self.branches = {}
-        self.branch_info = []
-        self.manual_choice = False
+        s.battle = s.mapper = s.pending_multi = s.pending_single = None
+
+    def solve(self, view, budget):
+        self.clear_route()
+        self.phase('导入战斗状态')
+        s = self.search
+        bridge = s.comparator.bridge
+
+        def resolve_card(card):
+            key = bridge.CARD_ALIASES.get(card, bridge.enum_key(card))
+            return s.sts.CardId(s.sts.card_id_from_name(key))
+
+        self.native_search.configure(view['game'], resolve_card, self.interrupt)
         # Validate the original signed Java seed first. Only the native importer
         # needs uint64 representation; keep the authoritative RNG envelope intact.
         import_view = {**view, 'game': {**view['game'],
                        'seed': int(view['game']['seed']) % (1 << 64)}}
         # A search needs the channel counts once Thunder Strike or Blizzard can read them.
         s.comparator.bridge.require_channel_counts(import_view['game'])
-        s.battle = s.comparator.import_battle(import_view, require_search_state=True)
+        battle = s.comparator.import_battle(import_view, require_search_state=True)
         if view['game']['screen_type'] != 'NONE':
             if 'live_run' not in view:
                 raise ValueError('缺少战斗选牌动作导出，请重启游戏加载新版模组。')
             # Battle-start and mid-turn pickers alike are searched from the picker state.
-            s.native.import_start_selection(s.battle, start_selection(s.comparator, view))
+            s.native.import_start_selection(battle, start_selection(s.comparator, view))
         self.phase('核对游戏与模拟状态')
-        comparison = s.comparator.compare_battle(view, s.battle)
+        comparison = s.comparator.compare_battle(view, battle)
         if comparison['differences']:
             raise ValueError('模拟器无法精确导入当前状态：' + repr(comparison['differences'][:2]))
-        before = s.comparator.clone_fingerprint(s.battle)
-        self.phase('搜索战斗路线')
-        started = time.monotonic()
-        self.root_game = copy.deepcopy(view['game'])
-        credit, _ = future_recovery(self.root_game)
-        self.root = s.battle.clone()
-        potions = [(slot, potion.get('name', potion['id']))
-                   for slot, potion in enumerate(view['game'].get('potions', []))
-                   if potion.get('can_use') and potion['id'] not in ('Potion Slot', 'FairyPotion')]
-        opening = smoke_opening(self.root_game)
-        potions = [(slot, name) for slot, name in potions
-                   if view['game']['potions'][slot]['id'] != 'SmokeBomb' or opening]
-        names = dict(potions)
-        brew_slots = {slot for slot, _ in potions if view['game']['potions'][slot]['id'] == 'EntropicBrew'}
-        brew_order = (bool(brew_slots) and not any(r['id'] == 'Sozu' for r in self.root_game.get('relics', []))) and any(view['game']['potions'][slot]['id'] not in ('EntropicBrew', 'SmokeBomb')
-                                             for slot, _ in potions)
-        smoke_slots = [slot for slot, _ in potions if view['game']['potions'][slot]['id'] == 'SmokeBomb']
-        # The mod asks for the smoke policy only when this says the root is a smoke opening (#117).
-        self.smoke_opening = bool(smoke_slots)
-        if smoke_slots and self.root_game.get('solver_auto_context', {}).get('run_auto') is True:
-            self.solve_smoke_opening(view, smoke_slots[0], credit, started, before)
-            return
-        if heart_fight(self.root_game):
-            self.searching = [(0, 'heart-all', '心脏：全部资源求胜')]
-            try:
-                self.plan = dict(self.native_search.plan(self.root, budget,
-                    list(names), 0, 0, False, True))
-                long_win = self.plan['outcome'] == 1 and len(self.plan['actions']) > LONG_HEART_ACTIONS
-                short = focus_short(self.root_game, self.plan)
-                if (self.plan['outcome'] != 1 or long_win or short) and budget < DEEP_BUDGET and not self.interrupt.is_set():
-                    refined = dict(self.native_search.plan(self.root, DEEP_BUDGET,
-                        list(names), 0, 0, False, True))
-                    if (refined['value'] > self.plan['value'] if not long_win or short else
-                            refined['outcome'] == 1 and len(refined['actions']) < len(self.plan['actions'])):
-                        self.plan = refined
-                self.plan = self.finalize_plan(self.root, self.plan)
-                replay = self.root.clone()
-                for bits in self.plan['actions']:
-                    self.native_search.execute(replay, bits & 0xffffffff)
-                if int(replay.outcome) != self.plan['outcome'] or replay.player.cur_hp != self.plan['hp']:
-                    raise RuntimeError('心脏路线回放与搜索结果不一致')
-                if before != s.comparator.clone_fingerprint(s.battle):
-                    raise RuntimeError('搜索修改了输入快照')
-                self.plan['seconds'] = round(time.monotonic() - started, 2)
-                self.selected_branch = 'heart-all'
-                self.branches = {'heart-all': self.plan}
-                self.branch_info = [self.branch_summary('heart-all', '心脏：全部资源求胜', self.plan, view)]
-                s.actions.extend(self.plan['actions'])
-                s.mapper = ActionMapper(s.comparator, s.battle, view)
-            finally:
-                self.native_search.cancel()
-                self.searching = []
-            return
-        if any(m['id'] in ('Looter', 'Mugger') and not m.get('is_gone')
-               for m in view['game']['combat_state']['monsters']):
-            self.solve_thief(view, budget, credit, started, before,
-                             [(slot, name) for slot, name in potions if slot not in smoke_slots])
-            if smoke_slots and not self.interrupt.is_set():
-                self.native_search.resume()
-            for slot in (smoke_slots if not self.interrupt.is_set() else []):
-                from concurrent.futures import Future
-                future = Future()
-                future.set_result(self.native_search.plan(self.root, 1, [slot], credit, 31,
-                    False, False, False, True))
-                self.potion_branch((slot,), names, future, started, view, budget)
-            return
-        # Every branch searches its own copy of the root on its own thread (the
-        # native call releases the GIL). A clean no-potion 8k plan avoids
-        # submitting bottles; otherwise bottles overlap its refinement. Keep
-        # the existing bottle comparison when the no-potion line has net
-        # HP loss (beyond BOSS_HEAL_POTION_LOSS at a healing Boss). Bottle sets are
-        # searched only if no line so far wins within the larger of that and MULTI_POTION_LOSS.
-        fast_boss = view['game'].get('solver_auto_context', {}).get('boss_fast_finish') is True
-        quiet_loss = BOSS_HEAL_POTION_LOSS if view['game'].get('solver_auto_context', {}).get('boss_heal') is True else 0
-        initial_plan = None
-        initial_seconds = None
-        clean_regular = False
-        if budget == 8000 and not fast_boss and potions and not smoke_slots:
-            self.searching = [(0, 'no-potion', '不用药')]
-            try:
-                initial_seconds = time.monotonic()
-                initial_plan = dict(self.native_search.plan(self.root, budget, [], credit, 0, False, False))
-                initial_seconds = time.monotonic() - initial_seconds
-            except BaseException:
-                self.native_search.cancel()
-                self.searching = []
-                raise
-            clean_regular = clean_no_potion(self.root_game, initial_plan,
-                                            lambda: health(initial_plan, self.root_game, True)['loss'],
-                                            quiet_loss, toolbox_selection(view['game']))
-        context = self.root_game.get('solver_auto_context', {})
-        if (_ELITE_DEEP_GATE is not None and self.root_game.get('act', 4) <= 3 and context.get('room') == 'MonsterRoomElite'
-                and context.get('streak_mode') is not True):
-            self.deep_gate = _ELITE_DEEP_GATE.bind(self.root_game, initial_plan, initial_seconds,
-                                                   len(potions) - len(smoke_slots))
-        slots_all = [slot for slot, _ in potions]
-        strength_slots = [slot for slot in slots_all
-                          if view['game']['potions'][slot]['id'] in ('Strength Potion', 'FlexPotion')]
-        stages = first_stage(slots_all, smoke_slots, strength_slots, fast_boss, clean_regular, brew_order)
-        self.searching = []
-        pool = ThreadPoolExecutor(max_workers=min(self.max_workers, max(1, 2 ** len(potions))))
-        try:
-            for stage in stages:
-                futures = {}
-                for slots in stage:
-                    index = len(self.searching)
-                    branch_id = 'no-potion' if not slots else 'potion-' + '+'.join(map(str, slots))
-                    self.searching.append((index, branch_id, '+'.join(names[i] for i in slots) or '不用药'))
-                    if any(slot in smoke_slots for slot in slots):
-                        futures[slots] = pool.submit(self.native_search.plan, self.root, 1,
-                            list(slots), credit, index, False, False, False, True)
-                        continue
-                    futures[slots] = pool.submit(self.search_plan, self.root, budget,
-                                                 list(slots), credit, index, False,
-                                                 generated_potions(view['game'], slots, budget),
-                                                 **({'initial_plan': initial_plan}
-                                                    if not slots and initial_plan is not None else {}))
-                if () in futures:
-                    self.plan = dict(futures[()].result())
-                    self.plan['seconds'] = round(time.monotonic() - started, 2)
-                    if before != s.comparator.clone_fingerprint(s.battle):
-                        raise RuntimeError('搜索修改了输入快照')
-                    self.selected_branch = 'no-potion'
-                    self.branches = {'no-potion': self.plan}
-                    self.branch_info = [self.branch_summary('no-potion', '不主动用药', self.plan, view)]
-                    if self.plan.get('boss_fast_finish'):
-                        break
-                    if stop_after_no_potion(self.root_game, self.plan, lambda: self.branch_info[0]['loss'], quiet_loss,
-                                            toolbox_selection(view['game']), smoke_slots, brew_order, budget, brew_slots):
-                        break
-                for slots, future in futures.items():
-                    if slots:
-                        self.potion_branch(slots, names, future, started, view, budget)
-                if self.interrupt.is_set():
-                    break
-                add_follow_ups(stages, stage, self.root_game, self.branch_info, quiet_loss, fast_boss, slots_all,
-                               smoke_slots, brew_slots, brew_order, self.interrupt)
-            if research_gate(self.root_game, self.plan, self.interrupt):
-                self.research_potion_free(view, budget, credit, started)
-        finally:
-            # Drain cancelled branches before the next request can resume native search.
-            self.native_search.cancel()
-            pool.shutdown(wait=True, cancel_futures=True)
-            self.searching = []
-        # Keep no-potion and single bottles in slot order; best bottle sets first after them.
-        head, sets = self.branch_info[:1 + len(potions)], self.branch_info[1 + len(potions):]
-        sets.sort(key=lambda b: (not b['available'], not b.get('won'), b.get('loss', 0)))
-        self.branch_info = head + sets
-        if self.plan.get('used_tail') or self.plan.get('used_fairy'):
-            available = [(key, plan) for key, plan in self.branches.items()
-                         if plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)]
-            if available:
-                key, plan = max(available, key=lambda pair: pair[1]['value'])
-                if plan['value'] > self.plan['value']:
-                    self.selected_branch, self.plan = key, plan
-                    self.branch_info.sort(key=lambda branch: branch['id'] != key)
-        s.actions.extend(self.plan['actions'])
-        s.mapper = ActionMapper(s.comparator, s.battle, view)
-
-    def research_potion_free(self, view, budget, credit, started):
-        """A bottle that saves under POTION_MARGIN_HP may only beat an under-searched potion-free line: search that
-        line again at twice the deep budget and keep the better of the two."""
-        if not potion_margin_close(self.root_game, self.branch_info):
-            return
-        # The deeper search only improves the potion-free line, so it cannot change a choice that already keeps the
-        # bottles (F47 Nemesis export, 2026-11-07: 50 s for the same 157-action line).
-        if recommend(self.root_game, self.branch_info)['branch'] == 'no-potion':
-            return
-        # Add a row of its own: the finished rows stay on the panel, and the deeper search is not shown as ready.
-        rows, index = self.searching, len(self.searching)
-        self.searching = rows + [(index, 'no-potion-research', '不用药 · 加搜')]
-        try:
-            line = research_line(self.branches['no-potion'], budget,
-                                 lambda deeper: self.search_plan(self.root, deeper, [], credit, index, False,
-                                                                 generated_potions(view['game'], (), deeper)),
-                                 self.interrupt)
-        finally:
-            self.searching = rows
-        if line is None:
-            return
-        line['seconds'] = round(time.monotonic() - started, 2)
-        self.branches['no-potion'] = line
-        if self.selected_branch == 'no-potion':
-            self.plan = line
-        row = self.branch_summary('no-potion', '不主动用药', line, view)
-        self.branch_info = [row if b['id'] == 'no-potion' else b for b in self.branch_info]
-
-    def solve_smoke_opening(self, view, slot, credit, started, before):
-        """Automatic policy only: one bounded no-active-potion probe, then keep or escape."""
-        from sim_patch.parity.adapter import ActionMapper
-        context = self.root_game.get('solver_auto_context', {})
-        simulations = context.get('smoke_probe_budget', 12000)
-        if type(simulations) is not int or not 1 <= simulations <= DEEP_BUDGET:
-            simulations = 12000
-        self.searching = [(0, 'no-potion', '无药烟雾弹预检')]
-        # The probe decides whether to burn the bomb and forfeit the rewards: it runs its own budget setting, never the
-        # acts 1-3 divided one (F35 hallway: 1/10 found only a 15-loss win and escaped; undivided found 9 and kept).
-        plan = getattr(self.native_search, '_act13_original_plan', None) or self.native_search.plan
-        try:
-            baseline = dict(plan(self.root, simulations, [], credit, 0,
-                False, False, False, False, True, smoke_threshold(self.root_game)))
-            keep = smoke_probe_keeps(baseline, self.root_game)
-            if keep:
-                baseline = self.finalize_plan(self.root, baseline)
-            baseline['smoke_policy'] = True
-            baseline['seconds'] = round(time.monotonic() - started, 2)
-            self.branches = {'no-potion': baseline}
-            self.branch_info = [self.branch_summary('no-potion', '不主动用药', baseline, view)]
-            self.branch_info[0]['smoke_probe_keep'] = keep
-            self.selected_branch, self.plan = 'no-potion', baseline
-            if not keep and not self.interrupt.is_set():
-                strength_slots = [i for i, p in enumerate(view['game'].get('potions', []))
-                                  if p.get('can_use') and p['id'] in ('Strength Potion', 'FlexPotion')]
-                plan = dict(self.native_search.plan(self.root, 1, [slot, *strength_slots], credit, 1,
-                    False, False, False, True))
-                plan['seconds'] = round(time.monotonic() - started, 2)
-                plan['smoke_policy'] = True
-                plan['smoke_stop_loss'] = True
-                branch_id = 'potion-' + str(slot)
-                self.branches[branch_id] = plan
-                label = ('T1 收割致胜 · 保留烟雾弹' if plan['outcome'] == 1 else
-                         'T1 收割后烟雾弹逃跑' if len(plan['actions']) > 1 else 'T1 烟雾弹 · 立即逃跑')
-                self.branch_info.append(self.branch_summary(branch_id, label, plan, view))
-                self.selected_branch, self.plan = branch_id, plan
-            if before != self.search.comparator.clone_fingerprint(self.search.battle):
-                raise RuntimeError('搜索修改了输入快照')
-            self.search.actions.extend(self.plan['actions'])
-            self.search.mapper = ActionMapper(self.search.comparator, self.search.battle, view)
-        finally:
-            self.native_search.cancel()
-            self.searching = []
-
-    def solve_thief(self, view, budget, credit, started, before, potions):
-        """Show forced-kill and HP-preserving lines for the player to choose from."""
-        from sim_patch.parity.adapter import ActionMapper
-
-        s = self.search
-        self.manual_choice = True
-        specs = [('kill-thief', '不交药击杀 · 追回金币', True),
-                 ('kill-thief-potion', '用药击杀 · 追回金币', True),
-                 ('min-loss', '战损最少（可逃跑）', False)]
-        slots = [slot for slot, _ in potions]
-        choices = [()] + [combination for count in range(1, len(slots)+1)
-                          for combination in itertools.combinations(slots, count)]
-        jobs = [(branch_id, name, forced, option)
-                for branch_id, name, forced in specs for option in choices
-                if (branch_id != 'kill-thief' or not option)
-                and (branch_id != 'kill-thief-potion' or option)]
-        searching = [(index, branch_id, name + (' / 用药' if option else ' / 不用药'))
-                     for index, (branch_id, name, _, option) in enumerate(jobs)]
-        self.searching = searching[:1]
-        pool = ThreadPoolExecutor(max_workers=min(self.max_workers, len(jobs)))
-        try:
-            self.phase('优先深搜：不交药击杀盗贼')
-            first = pool.submit(self.search_plan, self.root, max(budget, DEEP_BUDGET),
-                                [], credit, 0, True, False)
-            best = {}
-            futures = [first]
-            for index, (branch_id, name, forced, option) in enumerate(jobs):
-                if index == 1:
-                    self.phase('比较用药击杀与最低战损路线')
-                    self.searching = searching
-                    futures.extend(pool.submit(self.search_plan, self.root, budget,
-                                               list(other_option), credit, other_index, other_forced,
-                                               bool(other_option) and generated_potions(view['game'], other_option, budget))
-                                   for other_index, (_, _, other_forced, other_option) in enumerate(jobs[1:], 1))
-                future = futures[index]
-                try:
-                    plan = dict(future.result())
-                    won = plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)
-                    # min-loss keeps a losing line when nothing wins (1 HP), as solve() does.
-                    if not won and branch_id != 'min-loss':
-                        continue
-                    if forced and plan['escaped_thieves']:
-                        continue
-                    plan['seconds'] = round(time.monotonic() - started, 2)
-                    plan['potion_slots'] = option
-                    used = any(s.sts.SearchAction.from_bits(bits & 0xffffffff).action_type
-                               == s.sts.SearchActionType.POTION for bits in plan['actions'])
-                    if branch_id == 'kill-thief' and used:
-                        raise ValueError('不交药路线包含用药动作')
-                    if branch_id == 'kill-thief-potion' and not used:
-                        continue
-                    old = best.get(branch_id)
-                    old_won = old is not None and old['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)
-                    if old is None or (won, plan['value'], -len(option)) > (old_won, old['value'], -len(old['potion_slots'])):
-                        best[branch_id] = plan
-                        self.branches[branch_id] = plan
-                        label = name + (' · 用药' if used and branch_id == 'min-loss' else '')
-                        summary = self.branch_summary(branch_id, label, plan, view)
-                        self.branch_info = [b for b in self.branch_info if b['id'] != branch_id] + [summary]
-                except (ValueError, RuntimeError):
-                    pass
-            self.branch_info = []
-            for branch_id, name, forced in specs:
-                if branch_id == 'kill-thief-potion' and not slots:
-                    continue
-                plan = best.get(branch_id)
-                if plan is not None:
-                    self.branches[branch_id] = plan
-                    used = any(s.sts.SearchAction.from_bits(bits & 0xffffffff).action_type
-                               == s.sts.SearchActionType.POTION for bits in plan['actions'])
-                    label = name + (' · 用药' if used and branch_id == 'min-loss' else '')
-                    self.branch_info.append(self.branch_summary(branch_id, label, plan, view))
-                else:
-                    self.branch_info.append({'id': branch_id, 'name': name, 'available': False,
-                                             'message': '本轮未找到完整路线'})
-        finally:
-            self.native_search.cancel()
-            pool.shutdown(wait=True, cancel_futures=True)
-            self.searching = []
-        if before != s.comparator.clone_fingerprint(s.battle):
-            raise RuntimeError('搜索修改了输入快照')
-        by_id = {branch['id']: branch for branch in self.branch_info}
-        kill = by_id['kill-thief']
-        minimum = by_id['min-loss']
-        if kill['available']:
-            selected = 'kill-thief'
-        elif by_id.get('kill-thief-potion', {}).get('available'):
-            selected = 'kill-thief-potion'
-        elif minimum['available']:
-            selected = 'min-loss'
-        else:
-            raise ValueError('本轮尚无可用路线，请增加搜索预算')
-        self.branch_info.sort(key=lambda branch: branch['id'] != selected)
-        self.selected_branch = selected
-        self.plan = self.branches[selected]
-        s.actions.extend(self.plan['actions'])
-        s.mapper = ActionMapper(s.comparator, s.battle, view)
-
-    def potion_branch(self, slots, names, future, started, view, budget):
-        """Validate initial bottles; deep and brew plans may also use generated bottles."""
-        s = self.search
-        branch_id = 'potion-' + '+'.join(map(str, slots))
-        name = ' + '.join(names[i] for i in slots)
-        try:
-            plan = dict(future.result())
-            plan['seconds'] = round(time.monotonic() - started, 2)
-            replay = self.root.clone()
-            uses = []
-            generated_uses = []
-            initial_slots_used = set()
-            for step, bits in enumerate(plan['actions']):
-                action = s.sts.SearchAction.from_bits(bits & 0xffffffff)
-                if action.action_type == s.sts.SearchActionType.POTION:
-                    slot = int(action.source_idx)
-                    generated = generated_potions(view['game'], slots, budget) and (
-                        view['game']['potions'][slot]['id'] == 'Potion Slot'
-                        or replay.potions[slot] != self.root.potions[slot]
-                        or slot in initial_slots_used)
-                    if generated:
-                        generated_uses.append({'slot': slot, 'turn': int(replay.turn)+1, 'step': step+1})
-                    else:
-                        if slot not in slots or slot in initial_slots_used:
-                            raise ValueError('路线使用了未授权的药水')
-                        initial_slots_used.add(slot)
-                        uses.append({'slot': slot, 'turn': int(replay.turn)+1, 'step': step+1})
-                self.native_search.execute(replay, int(action.bits))
-            smoke = any(view['game']['potions'][slot]['id'] == 'SmokeBomb' for slot in slots)
-            if not uses and not (smoke and plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)):
-                # The native result does not say whether bottle lines were explored, only whether
-                # the search was cut short and whether its best line wins while keeping the bottles.
-                if self.interrupt.is_set() or plan.get('memory_capped'):
-                    message = '搜索提前结束，未找到使用路线'
-                elif plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY):
-                    message = '搜索完成，最佳胜线保留药水'
-                else:
-                    message = '本轮搜索未找到使用路线'
-                self.branch_info.append({'id': branch_id, 'name': name, 'available': False,
-                                         'message': message})
-                return
-            from plan_reduction import drop_potions
-            won = plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)
-            idle = drop_potions(self.root, plan['actions']) if uses and won and not generated_uses and not smoke else None
-            if idle is not None:
-                # The bottles changed nothing: the same victory is a no-potion line (each kept bottle is worth 4 HP of value).
-                line = dict(plan, actions=idle, value=plan['value'] + 400 * len(uses),
-                            empty_potion_slots=plan.get('empty_potion_slots', 0) - len(uses))
-                current = self.branches.get('no-potion')
-                if current is None or line['value'] > current['value']:
-                    self.branches['no-potion'] = line
-                    if self.selected_branch == 'no-potion' or current is None:
-                        self.selected_branch, self.plan = 'no-potion', line
-                    row = self.branch_summary('no-potion', '不主动用药', line, view)
-                    self.branch_info = [row if b['id'] == 'no-potion' else b for b in self.branch_info]
-                    if current is None:
-                        self.branch_info.insert(0, row)
-                self.branch_info.append({'id': branch_id, 'name': name, 'available': False,
-                                         'message': '药水不改变结果，已并入不用药路线'})
-                return
-            if uses:
-                plan['potion_use'] = uses[0]
-            plan['potion_uses'] = uses
-            plan['generated_potion_uses'] = generated_uses
-            plan['potion_gain'] = sum(
-                replay.potions[slot] != self.root.potions[slot]
-                for slot, potion in enumerate(view['game']['potions'])
-                if potion['id'] == 'Potion Slot')
-            self.branches[branch_id] = plan
-            # Compact for the panel row: bottles used on the same turn share one "Tn".
-            turns = {}
-            for u in uses:
-                turns.setdefault(u['turn'], []).append(names[u['slot']])
-            label = ' '.join(f"T{turn} " + '+'.join(bottles) for turn, bottles in turns.items())
-            # A bottle set whose plan leaves some allowed bottles undrunk must not read like the single-bottle row.
-            unused = [names[slot] for slot in slots if slot not in initial_slots_used]
-            if unused and not smoke:
-                label += ' · ' + '+'.join(unused) + ' 未用'
-            if smoke:
-                label = ('T1 收割致胜 · 保留烟雾弹' if plan['outcome'] == int(s.sts.Outcome.PLAYER_VICTORY)
-                         else 'T1 收割后烟雾弹逃跑' if len(plan['actions']) > 1 else 'T1 烟雾弹 · 立即逃跑')
-                if len(uses) > 1:
-                    label += ' · ' + '+'.join(names[u['slot']] for u in uses if view['game']['potions'][u['slot']]['id'] != 'SmokeBomb')
-            self.branch_info.append(self.branch_summary(branch_id, label, plan, view))
-        except (ValueError, RuntimeError) as error:
-            self.branch_info.append({'id': branch_id, 'name': name, 'available': False,
-                                     'message': str(error)})
-
-    def progress(self):
-        """Live per-branch search counters while solve() runs; empty otherwise."""
-        rows = []
-        accepted = {branch['id']: branch for branch in list(self.branch_info) if branch['available']}
-        root = self.root
-        can_revive = root is not None and any(self.native_search.revival_inventory(root))
-        for index, branch_id, name in list(self.searching):
-            p = self.native_search.progress(index)
-            done = accepted.get(branch_id, {})
-            ready = branch_id in accepted
-            # The running HP maximum has no revival metadata. Ready rows describe the accepted route.
-            rows.append({'id': branch_id, 'name': name, 'simulations': p['simulations'], 'turn': p['turn'],
-                         'best_hp': done.get('raw_hp', p['best_hp']),
-                         'hp_provisional': can_revive and not ready and p['best_hp'] > 0,
-                         'done': p['done'], 'ready': ready,
-                         'phase': 'ready' if ready else 'finalizing' if p['done'] else p['phase'],
-                         'transitions': p['transitions'], 'transition_limit': p['transition_limit'],
-                         'budget': p['budget'], 'used_tail': bool(done.get('used_tail')),
-                         'used_fairy': int(done.get('used_fairy', 0))})
-        return rows
-
-    def branch_summary(self, branch_id, name, plan, view):
-        won = plan['outcome'] == int(self.search.sts.Outcome.PLAYER_VICTORY)
-        if 'potion_uses' not in plan:
-            # Thief searches also consume bottles; never infer use from branch names.
-            used = set()
-            for bits in plan['actions']:
-                action = self.search.sts.SearchAction.from_bits(bits & 0xffffffff)
-                if action.action_type == self.search.sts.SearchActionType.POTION:
-                    slot = int(action.source_idx)
-                    if view['game']['potions'][slot]['id'] != 'Potion Slot':
-                        used.add(slot)
-            plan['potion_uses'] = [{'slot': slot} for slot in sorted(used)]
-        return {'id': branch_id, 'name': name, 'available': True,
-                'won': won, 'escaped': plan['outcome'] == int(self.search.sts.Outcome.PLAYER_ESCAPE), 'potion_gain': plan.get('potion_gain', 0),
-                'empty_potion_slots': plan.get('empty_potion_slots', 0),
-                'smoke_stop_loss': plan.get('smoke_stop_loss', False),
-                'potion_uses': plan.get('potion_uses', []),
-                'focus': plan.get('focus', 0),
-                **health(plan, view['game'], won)}
+        s.battle = battle
+        self.plan_imported(s.battle, view, budget)
 
     def choose(self, view, branch_id):
         from sim_patch.parity.adapter import ActionMapper
@@ -786,6 +282,7 @@ class Advisor:
         s.mapper = ActionMapper(s.comparator, s.battle, view)
 
     def advance(self, view, budget):
+        self.native_search.configure_tiers(view['game'])
         # Same acceptance logic as LiveSearch, with production RNG validation in
         # view_from_state instead of the independent test-oracle requirement.
         s, action = self.search, self.pending
@@ -932,6 +429,8 @@ class Advisor:
                                 for b in self.branch_info)))}
 
     def handle(self, request):
+        if request.get('op') == 'solve':
+            self.clear_route()
         self.max_workers = worker_limit(request.get('search_workers', 0))
         view = view_from_state(request['state'])
         budget = request.get('budget', 8000)
@@ -1309,107 +808,6 @@ def serve(runs_dir=None):
     finally:
         stop()
         reports.close()
-
-
-# ---- Executor tiers (pi_base v2.8), shared by headless stages and the desktop mod, which ships
-# headless_tiers.json too. Without the file and with every variable unset nothing below applies.
-# Acts 1-3 divide each native plan() budget by
-# STS_ACT13_BUDGET_DIVISOR, overridable per room type with STS_ACT13_ROOM_DIVISORS (JSON);
-# act 4 is never divided. STS_NN_PRIOR_WEIGHTS enables the learned move-ordering prior in
-# acts 1-3, limited to the room types in STS_NN_PRIOR_ROOMS when that is set.
-# A frozen headless stage ships headless_tiers.json beside this file with its defaults; a set
-# variable (even empty) overrides the file, and relative weight paths resolve from this directory.
-_TIERS_FILE = Path(__file__).with_name('headless_tiers.json')
-_TIERS = json.loads(_TIERS_FILE.read_text(encoding='utf-8')) if _TIERS_FILE.exists() else {}
-_tier = lambda key, default='': os.environ.get(key, _TIERS.get(key, default))
-_ACT13_DIVISOR = int(_tier('STS_ACT13_BUDGET_DIVISOR', '1'))
-_ACT13_ROOM_DIVISORS = {k: int(v) for k, v in json.loads(_tier('STS_ACT13_ROOM_DIVISORS') or '{}').items()}
-_NN_WEIGHTS = str(_TIERS_FILE.parent / _tier('STS_NN_PRIOR_WEIGHTS')) if _tier('STS_NN_PRIOR_WEIGHTS') else ''
-_NN_ROOMS = {r for r in _tier('STS_NN_PRIOR_ROOMS').split(',') if r}
-# Small-loop rescue beam in acts 1-3 (act 4 keeps the native defaults): STS_RESCUE_ACT13 is JSON with per_sim,
-# per_sim_nogate (fights the loop gate rejects), max_width and plateau; STS_RESCUE_PER_SIM sets both per_sim values.
-_RESCUE = json.loads(_tier('STS_RESCUE_ACT13') or '{}')
-if _tier('STS_RESCUE_PER_SIM'):
-    _RESCUE.update(per_sim=int(_tier('STS_RESCUE_PER_SIM')), per_sim_nogate=int(_tier('STS_RESCUE_PER_SIM')))
-_RESCUE_DEFAULT = (160, 160, 2048, False)
-# Desktop high-speed mode (solver_auto_context.high_speed): every fight in every act gets 1/20 of the
-# budget, the prior in every room and a 40-transition rescue beam (the r40 arm of the v2.8 rescue pricing).
-# Desktop streak mode (solver_auto_context.streak_mode, never with high speed): acts 1-3 search like act 4, with
-# no divisor, prior, beam-only room, acts 1-3 rescue setting or elite deep gate.
-_FAST_DIVISOR, _FAST_RESCUE = 20, (40, 40, 2048, False)
-_RESCUE_ARGS = (_RESCUE.get('per_sim', 160), _RESCUE.get('per_sim_nogate', _RESCUE.get('per_sim', 160)),
-                _RESCUE.get('max_width', 2048), bool(_RESCUE.get('plateau', False)))
-# STS_ELITE_DEEP_GATE: model JSON (relative to this directory) that lets acts 1-3 elites skip the standard
-# search's deep refinement when it is predicted to buy little HP per second; see deep_gate.py.
-_ELITE_DEEP_GATE = None
-if _tier('STS_ELITE_DEEP_GATE'):
-    from deep_gate import DeepGate
-    _ELITE_DEEP_GATE = DeepGate(str(_TIERS_FILE.parent / _tier('STS_ELITE_DEEP_GATE')))
-# Beam alone (no MCTS), transitions per simulation: STS_BEAM_ONLY for all rooms in every act, STS_BEAM_ONLY_ROOMS (JSON)
-# per room type in acts 1-3 only, e.g. {"MonsterRoomBoss": 160} (the Heart keeps MCTS: the beam alone cost more there).
-_BEAM_ONLY = int(_tier('STS_BEAM_ONLY') or 0)
-_BEAM_ONLY_ROOMS = {k: int(v) for k, v in json.loads(_tier('STS_BEAM_ONLY_ROOMS') or '{}').items()}
-# R11 behavior options from the upstream combat4r R11 driver, one switch each (overlay/r11_behavior.h), all off unless set to
-# a value other than "" or "0": STS_R11_LOSS_RESCUE, STS_R11_FINISH, STS_R11_PLAN_REPAIR, STS_R11_POTION_FREE.
-# A headless stage selects them in its headless_tiers.json; the environment overrides the file.
-_R11_MASK = sum(bit for key, bit in (('STS_R11_LOSS_RESCUE', 1), ('STS_R11_FINISH', 2), ('STS_R11_PLAN_REPAIR', 4), ('STS_R11_POTION_FREE', 8)) if _tier(key) not in ('', '0'))
-if (_ACT13_DIVISOR > 1 or _ACT13_ROOM_DIVISORS or _NN_WEIGHTS or _RESCUE_ARGS != _RESCUE_DEFAULT or _BEAM_ONLY
-        or _BEAM_ONLY_ROOMS or _R11_MASK):
-    _act13_divisor = [1]
-    # Feed escalation (default, user 2026-10-21): a divided non-Boss plan that wins without Feed's max HP is searched
-    # once more at 2x its divided budget (natural roots: Feed 199 -> 210 of 250, CPU 1.37x, no win lost).
-    _FEED_ESCALATE = 2
-    _feed_stake = [None]   # root max HP while Feed is in the piles of a non-Boss fight, else None
-    _NN_CONFIG = json.loads(_tier('STS_NN_PRIOR_CONFIG')) if _NN_WEIGHTS else None
-
-    def _tier_install(native):
-        if getattr(native, '_act13_original_plan', None) is None:
-            original = native.plan
-            native._act13_original_plan = original
-            def plan(root, simulations, *args):
-                divided = max(1, simulations // _act13_divisor[0])
-                out = original(root, divided, *args)
-                if (_feed_stake[0] is not None and divided < simulations and out['outcome'] == 1
-                        and out['max_hp'] <= _feed_stake[0]):
-                    out = original(root, min(simulations, divided * _FEED_ESCALATE), *args)
-                return out
-            native.plan = plan
-        if _R11_MASK and getattr(native, '_r11_mask', 0) != _R11_MASK:
-            native.set_r11(_R11_MASK)
-            native._r11_mask = _R11_MASK
-        if _NN_WEIGHTS and not getattr(native, '_nn_loaded', False):
-            native.nn_load(_NN_WEIGHTS)
-            native._nn_loaded = True
-
-    def _tier_wrap(method):
-        def run(self, view, *args):
-            native = sys.modules['overlay_search']
-            _tier_install(native)
-            act = int(view['game'].get('act', 4))
-            context = view['game'].get('solver_auto_context') or {}
-            room = context.get('room', '')
-            # Streak and High Focus modes search every act like act 4; High Focus also overrides high speed.
-            focus = context.get('focus_mode') is True
-            fast = context.get('high_speed') is True and not focus
-            tiered = act <= 3 and context.get('streak_mode') is not True and not focus
-            _act13_divisor[0] = _FAST_DIVISOR if fast else _ACT13_ROOM_DIVISORS.get(room, _ACT13_DIVISOR) if tiered else 1
-            cs = view['game'].get('combat_state') or {}
-            feed = room != 'MonsterRoomBoss' and any(c['id'] == 'Feed' for k in ('hand', 'draw_pile', 'discard_pile')
-                                                      for c in cs.get(k) or [])
-            _feed_stake[0] = cs['player']['max_hp'] if feed else None
-            if _BEAM_ONLY or _BEAM_ONLY_ROOMS:
-                native.set_beam_only((_BEAM_ONLY_ROOMS.get(room, 0) if tiered else 0) or _BEAM_ONLY)
-            # Set every call: a previous high-speed call must not leave its beam behind.
-            native.set_rescue(*(_FAST_RESCUE if fast else _RESCUE_ARGS if tiered else _RESCUE_DEFAULT))
-            if _NN_WEIGHTS:
-                c = _NN_CONFIG
-                native.nn_config(fast or tiered and (not _NN_ROOMS or room in _NN_ROOMS), c['widen_c'], c['widen_alpha'],
-                                 c['min_width'], c['prior_weight'], c['rank_tau'], c['leaf_greedy'])
-            return method(self, view, *args)
-        return run
-
-    Advisor.solve = _tier_wrap(Advisor.solve)
-    Advisor.advance = _tier_wrap(Advisor.advance)
 
 
 if __name__ == '__main__':
