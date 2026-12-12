@@ -1,5 +1,7 @@
 # STS1 Combat Solver：杀戮尖塔四职业战斗求解器
 
+> **本 fork 的四职业性能优化** · [项目进度与复现](docs/performance/README.md) · [百倍目标与路线图](docs/performance/roadmap.md) · [回归标准](docs/performance/validation.md)
+
 [English](README.md)
 
 《杀戮尖塔 1》战士、故障机器人、静默猎手和观者的本地战斗求解器。它搜索整场战斗的出牌和用药路线，可以逐步执行、自动打每场战斗，战士还能全自动爬塔。觉得有用请给仓库点个 Star。QQ 交流群：**232459269**。

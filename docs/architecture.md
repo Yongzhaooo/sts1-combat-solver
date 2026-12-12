@@ -1,5 +1,7 @@
 # Combat Solver architecture
 
+[四职业优化索引](performance/README.md) · [模块边界](performance/architecture.md)
+
 Shared planner and card dispatch integrated with f4fdeec on 2026-12-12. Earlier roadmap items below are historical.
 Product spec: [Four-character product spec](product.md); released coverage and player-facing behavior remain in the [README](../README.md).
 

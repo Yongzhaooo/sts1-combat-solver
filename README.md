@@ -1,5 +1,7 @@
 # STS1 Combat Solver: all four characters
 
+> **本 fork 的四职业性能优化** · [项目进度与复现](docs/performance/README.md) · [百倍目标与路线图](docs/performance/roadmap.md) · [回归标准](docs/performance/validation.md)
+
 [简体中文](README.zh-CN.md)
 
 A local combat solver for the Ironclad, the Defect, the Silent and the Watcher in *Slay the Spire 1*. It searches card and potion lines for the whole fight and can run them step by step or fight every combat automatically; the Ironclad can also climb on full autopilot. If you find it useful, please star the repository. QQ group: **232459269**.
