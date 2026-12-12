@@ -475,7 +475,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     };
     std::vector<Node> frontier{{std::make_shared<BattleContext>(root), nullptr, 0}};
     // Buffers reused by every layer and every compaction.
-    std::vector<Node> candidates, survivors, next;
+    std::vector<Node> candidates, survivors, next, pending;
     std::vector<std::size_t> order;
     std::vector<char> keep;
     struct Ranked { double score; std::uint32_t pos, index; };
@@ -563,16 +563,21 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
                     }
                 }
             }
-            std::vector<Node> pending{parent};
+            pending.clear();
+            pending.push_back(std::move(parent));
             while (!pending.empty() && !stop()) {
                 auto current = std::move(pending.back()); pending.pop_back();
-                for (auto edge : legal(*current.state)) {
+                const auto &edges = legal(*current.state);
+                for (const auto &edge : edges) {
                     if (stop()) break;
                     const auto a = edge.action;
-                    Node child{pool.clone(*current.state), nullptr, current.powers};
+                    Node child{nullptr, nullptr, current.powers};
                     child.base = current.path; child.step = stepOf(current, a); child.deferred = true;
                     if (a.getActionType() == search::ActionType::CARD &&
                         current.state->cards.hand[a.getSourceIdx()].getType() == CardType::POWER) child.powers += 1;
+                    // The final sibling can consume the parent once all reads above are complete.
+                    child.state = &edge == &edges.back() && current.state.use_count() == 1
+                        ? std::move(current.state) : pool.clone(*current.state);
                     a.execute(*child.state); ++stats.transitions;
                     auto &b = *child.state;
                     if (b.outcome == Outcome::PLAYER_VICTORY && b.player.curHp > 0) {

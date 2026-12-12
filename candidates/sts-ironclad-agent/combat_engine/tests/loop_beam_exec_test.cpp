@@ -4,6 +4,7 @@
 #include <cassert>
 #include <iostream>
 #include "combat/BattleContext.h"
+#include "combat/StateDigest.h"
 #include "game/GameContext.h"
 #include "sim/search/BattleScumSearcher2.h"
 
@@ -109,6 +110,14 @@ int main() {
     // A pass is repeatable and its win replays on a fresh copy to the same outcome.
     const auto value = [](const BattleContext &s) { return double(s.player.curHp); };
     const auto never = [] { return false; };
+    // Stop between siblings. A fresh pass must see the original root and no retained pool states.
+    const auto initial = digest::stateDigest(a);
+    const auto pooled = loop_beam::poolStates;
+    loop_beam::Best interrupted;
+    loop_beam::stats = {};
+    loop_beam::pass(a, 32, 20000, value, [] { return loop_beam::stats.transitions == 3; }, interrupted);
+    assert(loop_beam::stats.transitions == 3 && loop_beam::poolStates == pooled);
+    assert(digest::stateDigest(a) == initial);
     loop_beam::Best first, second;
     loop_beam::stats = {};
     loop_beam::pass(a, 32, 20000, value, never, first);
@@ -116,6 +125,7 @@ int main() {
     loop_beam::stats = {};
     loop_beam::pass(a, 32, 20000, value, never, second);
     assert(transitions == loop_beam::stats.transitions && transitions > 0);
+    assert(digest::stateDigest(a) == initial && loop_beam::poolStates == pooled);
     assert(first.found == second.found && first.actions == second.actions);
     if (first.found) {
         BattleContext replay(a);
