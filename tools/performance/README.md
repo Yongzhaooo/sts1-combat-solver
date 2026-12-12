@@ -1,6 +1,6 @@
 # 四职业离线实验
 
-[路线图和历史记录](../../docs/performance/README.md) · [验收条件](../../docs/performance/validation.md) · [耗时模型](../../docs/performance/benchmarks.md)
+[当前研究路线](https://github.com/vey-1/sts1-combat-solver/blob/c8da09881b97346f8007576063a1cec034d6885b/docs/performance/roadmap.md) · [P5-A 等待时间和 P5-B 试验边界](request_path.md) · [历史记录](../../docs/performance/README.md) · [验收条件](../../docs/performance/validation.md) · [耗时模型](../../docs/performance/benchmarks.md)
 
 本目录只用于 Windows x64 离线测试。沿用项目的 Python 3.11、CMake、pybind11 和 Visual Studio 2022 x64 工具链。使用普通短路径的开发副本，按[构建指南](../../BUILDING.md)准备依赖。以下命令均从仓库根目录执行。保持默认断言开启，取消任何额外的 STS 配置覆盖，使用全新的输出文件名。
 
