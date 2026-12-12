@@ -5,6 +5,7 @@
 // end-state value, no witness / human actions. Potion permissions come from the overlay's shared enumerator.
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -479,11 +480,11 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
         // its own leaders, ranked on lane 0 against states of the same turn only.
         // Stable sort of an index list by one lane's score, on packed (score, index) pairs: the same permutation as sorting the indices.
         // The position in the incoming order breaks score ties, which is what the stable sort did; std::sort needs no temporary buffer.
-        auto sortByLane = [&](std::vector<std::size_t> &idx, int lane) {
-            keyed.resize(idx.size());
-            for (std::size_t i = 0; i < idx.size(); ++i) keyed[i] = {candidates[idx[i]].scores[lane], std::uint32_t(i), std::uint32_t(idx[i])};
+        auto sortByLane = [&](std::vector<std::size_t> &idx, int lane, std::size_t first = 0) {
+            keyed.resize(idx.size() - first);
+            for (std::size_t i = 0; i < keyed.size(); ++i) keyed[i] = {candidates[idx[first + i]].scores[lane], std::uint32_t(i), std::uint32_t(idx[first + i])};
             std::sort(keyed.begin(), keyed.end(), [](const Ranked &x, const Ranked &y) { return x.score > y.score || (x.score == y.score && x.pos < y.pos); });
-            for (std::size_t i = 0; i < idx.size(); ++i) idx[i] = keyed[i].index;
+            for (std::size_t i = 0; i < keyed.size(); ++i) idx[first + i] = keyed[i].index;
         };
         auto byTurn = [&]() {
             std::map<int, std::vector<std::size_t>> groups;
@@ -580,13 +581,37 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
         next.clear();
         // Only survivors get a Path; the next layer needs neither their scores nor their keys.
         const auto advance = [&](Node &n) { materialize(n); next.push_back(Node{n.state, n.path, n.powers}); };
+        // Every scanned bucket stays in seen. Stable sorting the suffix preserves all remaining tie breaks.
+        std::size_t first = 0;
+#ifdef STS_VERIFY_BEAM_PROMOTION
+        auto full = order;
+        KeySet reference;
+#endif
         for (int lane = 0; lane < lanes; ++lane) {
-            sortByLane(order, lane);
-            int kept = 0;
-            for (std::size_t k = 0; k < order.size() && kept < laneWidth(lane); ++k) {
-                auto &n = candidates[order[k]];
-                if (seen.insert(keyRef(n)).second) { advance(n); ++kept; }
+#ifdef STS_VERIFY_BEAM_PROMOTION
+            sortByLane(full, lane);
+            std::vector<std::size_t> expected;
+            for (auto index : full) {
+                if (reference.insert(keyRef(candidates[index])).second) expected.push_back(index);
+                if (expected.size() == std::size_t(laneWidth(lane))) break;
             }
+#endif
+            sortByLane(order, lane, first);
+            int kept = 0;
+            while (first < order.size() && kept < laneWidth(lane)) {
+                const auto index = order[first++];
+                auto &n = candidates[index];
+                if (seen.insert(keyRef(n)).second) {
+#ifdef STS_VERIFY_BEAM_PROMOTION
+                    assert(std::size_t(kept) < expected.size() && expected[kept] == index);
+#endif
+                    advance(n);
+                    ++kept;
+                }
+            }
+#ifdef STS_VERIFY_BEAM_PROMOTION
+            assert(std::size_t(kept) == expected.size());
+#endif
         }
         if (turnExits && !candidates.empty()) {
             auto groups = byTurn();
