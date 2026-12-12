@@ -1,78 +1,91 @@
-# Optional combat route provider (NN-4)
+# One native combat engine with pi3c10 (NN-5)
 
-This is a headless experiment. Production does not import these tools. The
-planner owns the primary plan. A second complete route is useful for
-comparison even when it spends different resources. It has no authority
-to change the recommendation or to send game commands.
+Offline only. Production does not import these tools. The default is disabled.
+When enabled, the full native planner runs first and keeps its primary plan.
+A separate candidate is replayed and reported without changing the budget,
+branch recommendation, potion policy or game commands.
 
-## Boundaries
+## Ownership and protocol
 
-* `nn_state.prepare` constructs the game view, configures SearchRuntime,
-  and imports a battle from a frozen Ironclad opening. Each worker repeats
-  this import independently. A private hash binds the game view and native
-  root digest to the route protocol. It includes hidden information.
-* `nn_state.observation` creates a `native-decision-v1` frame before each
-  native action. Player fields are HP, maximum, block, energy, strength,
-  dexterity and gold. Hand rows give card id, upgrades, turn cost and free
-  flag in slot order. Piles give draw/discard/exhaust counts. Live enemies
-  give slot, id, HP, maximum, block, move, strength, weak, vulnerable and
-  targetable. Other fields give character, one-based turn, potion slots,
-  selection task, Discovery choices and ordered legal action bits. There
-  is no RNG, seed, private digest or draw order in this frame. Limit use to
-  the paired fixtures with visible intents. This is a verification projection,
-  insufficient to reconstruct a battle.
-* `nn_worker` supports two distinct adapters. The native scorer uses
-  nn_candidates and nn_logits on the cloned battle. Its search edges may
-  be a subset of legal actions. The Apotheosis export still requires its
-  own observation and mask. Restore only the prefix before the fight and
-  translate the resulting commands at each decision. Keep the NN-3 strict
-  checks and compare turn, gold, free flags, live monster identities, max HP,
-  moves and selected combat powers at normal decisions. At pending selections
-  check RNG, mapped tasks and Discovery choices when applicable. The shared
-  frame checks both native replays. It does not establish complete equivalence
-  of the two engines, all powers, hidden state or mid-selection UI.
-* `nn_candidate.plan_with_candidate` first calls the full plan_imported
-  path. It returns the original plan and a separate disabled, cancelled,
-  rejected or verified result. Omitting model launches no worker. Each enabled
-  request waits for one child (10 s default process timeout) after planning,
-  so this synchronous measurement adds latency. Native planning errors
-  propagate. Worker failures discard the whole proposal. Use trusted local
-  code, weights and captures. Process isolation protects against worker
-  crashes and hangs and provides no security sandbox for hostile code.
-* A successful `native-route-v1` response carries model id, root binding,
-  native action bits, per-action state digests, the ordered frame hash,
-  inference count and time. Replies over 64 KiB or 600 actions are rejected.
-  The parent checks legal membership before decoding and executing on a
-  clone. It checks every digest, the frame hash and victory, then replays
-  again for resources. HP is before victory healing. Compare HP, maximum,
-  gold, bottles and uses separately. A verified victory does not establish
-  potion policy compliance or a superior run-level outcome.
+* The caller configures the runtime and supplies an imported Ironclad A20
+  opening, game view and public run context. The fixture driver uses
+  [prepare](nn_state.py) and [run_context](nn_direct.py). The latter selects
+  run metadata, relics, bottled hand slots and counters. The direct provider
+  needs neither the fixture key nor a runtime path to reload the battle.
+* `nn_direct.Encoder` follows a clone of BattleContext. It reads hand,
+  grouped piles, enemies, powers, selections, potions and relic counters.
+  Only native actions execute. The adapter tracks played cards, previous
+  enemy moves and HP changes. It groups unobserved draw cards by sorted
+  public features. It does not send native instance ids, draw order, seeds,
+  private digests, legal bit encodings or raw snapshots to the network.
+* Each prompt to [nn_infer.py](nn_infer.py) contains eight tables and allowed
+  policy indices. The NumPy worker runs the original exported transformer
+  and replies with one index and inference milliseconds. A watchdog kills
+  the child on timeout (10 s default per conversation). Crash, bad output,
+  illegal index, unsupported state or failed replay discard the proposal.
+  This is process isolation for trusted local artifacts. There is no OS
+  security sandbox. Each enabled request waits for the optional rollout.
+* Normal actions use hand/potion slot and visible enemy row. Untargeted
+  actions use the canonical native zero target. Identical grid groups use
+  the first equivalent index. Elixir picks are accumulated until confirm and
+  mapped to an enumerated native subset. The parent rechecks the native
+  action, decision-frame hash and state digests, then replays for resources.
+  Only a complete victory can be verified. Reported HP precedes healing.
+* The separate scorer-v2 experiment still uses [nn_worker.py](nn_worker.py)
+  and nn_candidates/nn_logits. The two models have different input formats.
+  The old Shadow-based NN-3 experiment remains available for historical
+  comparisons only. No direct candidate uses it as a fallback.
 
-## Run
+## Scope and fidelity
 
-Use the local assets and interpreter from [NN-3](nn_routes.md), and a built
-runtime with CombatPlanner, SearchRuntime and RequestStats. The shared
-runtime is a separate dependency of the pilot branch. Run from the checkout
-containing these tools with fresh output paths. Example PowerShell commands
-below assume `$py`, `$pilot` and `$runtime` point to the interpreter, local
-pilot directory and runtime directory. Use a fresh shell for the default gate.
+Pinned to the pi3c10 final export at Apotheosis 088aebba and schema 2.0.
+The local upstream tree supplies python/sts_bridge/net.py, the export under
+models/pi3c10 and static ids.lock, cards.rs and potions.rs from
+crates/sts-generated/src. [nn_vocab.py](nn_vocab.py) reads these as text.
+No Rust build, sts_env import, saved action prefix or second simulation is
+required. Use a Python 3.11 interpreter with NumPy for the policy worker.
+
+This is an approximate observation encoder for the frozen fights. The local
+network receives empty map, paths and bags tables. Unavailable counters,
+precise attack previews, historical card modifications, power order/flags,
+intent details and some relic effects can differ. The adapter estimates HP
+loss from observed deltas and does not see all internal plays. It rejects
+unsupported selections and visibility rules. It is not calibrated for
+arbitrary saves, all monsters, mid-fight attachment or other characters.
+A native victory demonstrates legality under the imported rules, without
+proving policy equivalence, resource optimality or run win rate.
+
+## Checks
+
+Set `$py`, `$pilot` and `$runtime` as in [NN-3](nn_routes.md). Use a built
+tree with CombatPlanner, SearchRuntime and RequestStats and fresh output paths.
+The pilot driver reads paired opening keys from complex.json and their
+open<seed>-<start>.json captures. The policy worker never reads those files.
 
 ```powershell
 & $py -B tools/test_nn_routes.py
 & $py -B tools/test_nn_candidate.py
 & $py -B tools/check_nn_fallback.py $runtime
+& $py -B tools/check_nn_direct.py $pilot $runtime
 $env:STS_ELITE_DEEP_GATE = 'elite_deep_gate_work.json'
 & $py -B tools/check_nn_candidate.py $pilot $runtime paired.jsonl --model pi3c10
-& $py -B tools/check_nn_candidate.py $pilot $runtime native.jsonl --model scorer-v2 --key 1-76
 ```
 
-Each pair runs the full planner twice with one worker and a nominal 8000
-budget. Room scaling and refinements still apply. Use the repository's
-work-based elite gate for repeatable comparisons. The desktop gate can
-change call counts with wall time. Parallel branches may be cancelled at
-different points when an earlier branch finishes. Record those experiments
-separately. The check stops on the first changed workload, branch replay or
-recommendation. Candidate rejection alone is an expected outcome. Inspect
-provider.status and reason in every output row. The CLI requires the
-NN-3 fixture set even in disabled mode. Its 20 paired openings exclude 17
-historical unpaired fights. These records do not measure win rate or speedup.
+Pairs run the complete planner twice with one worker and a nominal 8000
+budget, preserving room scaling and refinements. The work-based gate avoids
+timing-dependent deep calls. Parallel cancellation can change work counts.
+A candidate rejection is recorded separately from a changed native result.
+The historical cohort is 20 paired openings out of 37 recorded fights.
+
+Optional fidelity audit in separate processes. Only creation of the reference
+files needs the original simulator and historical traces described in NN-3.
+
+```powershell
+& $py -B tools/nn_reference.py $pilot reference
+& $py -B tools/check_nn_encoding.py $pilot $runtime reference fidelity.jsonl
+```
+
+The audit follows historical commands while legal, counting exact masks,
+native action mappings, greedy choices and table mismatches. The with_map
+column supplies the three missing run tables from the reference for a
+counterfactual comparison only. Never use these files for rollout.

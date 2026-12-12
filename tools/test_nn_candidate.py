@@ -41,7 +41,7 @@ class Contract(unittest.TestCase):
         self.plan = {'actions': [99]}
         self.planner = NS(plan_imported=Mock(), plan=self.plan, interrupt=NS(is_set=lambda: False))
         self.args = self.planner, self.rt, self.battle, self.game, 8000
-        self.reply = dict(schema=c.SCHEMA, model='pi3c10', root=c.binding(self.battle, self.game),
+        self.reply = dict(schema=c.SCHEMA, model='scorer-v2', root=c.binding(self.battle, self.game),
                           actions=[0], states=['124'], calls=1, inference_ms=1.0,
                           frames=c.fingerprint([c.fingerprint(observation(self.rt, self.battle))]))
 
@@ -58,22 +58,22 @@ class Contract(unittest.TestCase):
         with patch.object(c, 'isolated') as child:
             self.assertEqual(self.solve()['status'], 'disabled')
             self.battle.player.character = 'SILENT'
-            self.assertEqual(self.solve(model='pi3c10')['status'], 'rejected')
+            self.assertEqual(self.solve(model='scorer-v2')['status'], 'rejected')
             self.battle.player.character = 'IRONCLAD'
             self.battle.turn = 1
-            self.assertEqual(self.solve(model='pi3c10')['status'], 'rejected')
+            self.assertEqual(self.solve(model='scorer-v2')['status'], 'rejected')
             self.planner.interrupt.is_set = lambda: True
-            self.assertEqual(self.solve(model='pi3c10')['status'], 'cancelled')
+            self.assertEqual(self.solve(model='scorer-v2')['status'], 'cancelled')
             child.assert_not_called()
 
     def test_native_failure_propagates(self):
         self.planner.plan_imported.side_effect = RuntimeError('search failed')
         with self.assertRaisesRegex(RuntimeError, 'search failed'):
-            self.solve(model='pi3c10')
+            self.solve(model='scorer-v2')
 
     def test_legal(self):
         with patch.object(c, 'isolated', return_value=self.reply):
-            result = self.solve(model='pi3c10')
+            result = self.solve(model='scorer-v2')
         self.assertEqual(result['status'], 'verified')
         self.assertEqual(result['route']['hp'], 5)
 
@@ -85,14 +85,14 @@ class Contract(unittest.TestCase):
                        dict(inference_ms=float('nan')), dict(calls=False),
                        dict(actions=[0]*601, states=['124']*601), dict(error='failed load')]:
             with self.subTest(change=str(update)[:60]), patch.object(c, 'isolated', return_value=dict(self.reply, **update)):
-                result = self.solve(model='pi3c10')
+                result = self.solve(model='scorer-v2')
                 self.assertEqual(result['status'], 'rejected')
                 self.assertNotIn('route', result)
 
     def test_reject_incomplete(self):
         self.rt.native.execute = lambda b, bits: None
         with patch.object(c, 'isolated', return_value=dict(self.reply, states=['123'])):
-            self.assertIn('incomplete', self.solve(model='pi3c10')['reason'])
+            self.assertIn('incomplete', self.solve(model='scorer-v2')['reason'])
 
     def test_process_faults(self):
         launch = c.isolated
@@ -105,7 +105,7 @@ class Contract(unittest.TestCase):
             def invoke(command, seconds):
                 return launch([sys.executable, '-B', '-c', code], seconds)
             with self.subTest(code=code), patch.object(c, 'isolated', side_effect=invoke):
-                result = self.solve(model='pi3c10', timeout=timeout)
+                result = self.solve(model='scorer-v2', timeout=timeout)
                 self.assertEqual(result['status'], 'rejected')
                 self.assertIn(reason, result['reason'])
 

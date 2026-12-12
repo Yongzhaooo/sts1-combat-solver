@@ -35,12 +35,12 @@ def run(path):
         reference = witness(rt, planner, root)
         controls = [(None, None, 'disabled')]
         if hero == 'IRONCLAD':
-            controls.extend([('pi3c10', 'import os; os._exit(17)', 'exit 17'),
-                             ('pi3c10', 'import time; time.sleep(30)', 'timeout'),
-                             ('pi3c10', 'print("bad")', 'JSONDecodeError'),
-                             ('pi3c10', 'raise ImportError()', 'exit 1')])
+            controls.extend([('scorer-v2', 'import os; os._exit(17)', 'exit 17'),
+                             ('scorer-v2', 'import time; time.sleep(30)', 'timeout'),
+                             ('scorer-v2', 'print("bad")', 'JSONDecodeError'),
+                             ('scorer-v2', 'raise ImportError()', 'exit 1')])
         else:
-            controls.append(('pi3c10', None, 'unsupported character'))
+            controls.append(('scorer-v2', None, 'unsupported character'))
         launch = nn_candidate.isolated
         for model, code, expected in controls:
             planner = configured()

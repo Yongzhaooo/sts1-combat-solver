@@ -70,7 +70,7 @@ def isolated(command, timeout):
         return json.loads(data.decode('utf-8'))
 
 
-def candidate(rt, root, game, *, model=None, pilot=None, runtime=None, key=None, timeout=10):
+def candidate(rt, root, game, *, model=None, pilot=None, runtime=None, key=None, timeout=10, context=None, run=None):
     if model is None:
         return dict(status='disabled')
     start = time.perf_counter()
@@ -81,8 +81,15 @@ def candidate(rt, root, game, *, model=None, pilot=None, runtime=None, key=None,
         require(root.input_state == rt.sts.InputState.PLAYER_NORMAL and root.turn == 0,
                 'unsupported opening')
         token = binding(root, game)
-        worker = Path(__file__).with_name('nn_worker.py')
-        reply = isolated([sys.executable, '-B', str(worker), str(pilot), str(runtime), key, model], timeout)
+        if model == 'pi3c10':
+            from nn_direct import propose, run_context
+            if context is None:
+                require(run is not None, 'missing public run context')
+                context = run_context(game, run)
+            reply = propose(rt, root, context, pilot, timeout, token)
+        else:
+            worker = Path(__file__).with_name('nn_worker.py')
+            reply = isolated([sys.executable, '-B', str(worker), str(pilot), str(runtime), key, model], timeout)
         result = validate(rt, root, token, model, reply)
     except subprocess.TimeoutExpired:
         result = dict(status='rejected', reason='timeout')

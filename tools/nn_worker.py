@@ -6,29 +6,8 @@ import sys
 import time
 
 from nn_candidate import SCHEMA, LIMIT, advance_native, binding
-from nn_routes import (decisions, fingerprint, load, policy, require, restore, runtime, same, translate_step)
-from nn_state import check_boundary, prepare
-
-
-def apotheosis(rt, root, state, seed, start, pilot):
-    net = policy(pilot)
-    prefix = load(pilot / f'trace{seed}.json')['trace'][:start]
-    shadow = restore(seed, prefix, state, net)
-    relics = {x['id'] for x in state['player']['relics']}
-    b = root.clone()
-    actions, elapsed = [], 0
-    check_boundary(rt, b, state)
-    for n, ((kind, _, commands, state), ms) in enumerate(decisions(shadow, net), 1):
-        elapsed += ms
-        final = state['room']['is_battle_over']
-        try:
-            translate_step(rt, b, kind, commands, state, actions, relics, final)
-            if not final and b.input_state == rt.sts.InputState.PLAYER_NORMAL:
-                check_boundary(rt, b, state)
-        except Exception as exc:
-            raise ValueError(f'decision {n}: {exc}') from exc
-        require(len(actions) <= LIMIT, 'action limit')
-    return actions, n, elapsed, b.state_digest()
+from nn_routes import fingerprint, load, require, runtime, same
+from nn_state import prepare
 
 
 def greedy(rt, root, path):
@@ -57,11 +36,8 @@ def run(pilot, path, key, model):
     _, root, game = prepare(rt, state, seed)
     reply = dict(schema=SCHEMA, model=model, root=binding(root, game))
     try:
-        if model == 'pi3c10':
-            actions, calls, ms, final = apotheosis(rt, root, state, seed, start, pilot)
-        else:
-            require(model == 'scorer-v2', 'unknown model')
-            actions, calls, ms, final = greedy(rt, root, path)
+        require(model == 'scorer-v2', 'unknown model')
+        actions, calls, ms, final = greedy(rt, root, path)
         b, frames = root.clone(), []
         states = [advance_native(rt, b, bits, frames) for bits in actions]
         same('worker replay', b.state_digest(), final)
