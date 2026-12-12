@@ -28,12 +28,16 @@ def load(mode, runtime=root):
         check()
         assert ext._nested()==[0,1,2,1,0]
         ext._p5(500)
-    if mode in ('breakdown', 'breakdown_k1', 'copy_members'):
+    if mode == 'width_cost':
+        assert ext._width_scopes() == ['w2048.copy', 'w2048.card', 'w2048.copy', 'shorten.end', 'plan.rest']
+    if mode in ('breakdown', 'breakdown_k1', 'copy_members', 'width_cost'):
         assert ext._check_scopes() == ['plan.rest', 'tree.select', 'tree.card',
                                        'tree.select', 'tree.prefix', 'plan.rest']
     if mode == 'hash_only':
         assert ext._collide() and not hasattr(ext, '_keys')
-    if mode in ('k1','k2','audit','breakdown_k1','pack_only'):
+    if mode in ('stream_key','stream_fast'):
+        assert ext._stream_check()
+    if mode in ('k1','k2','audit','breakdown_k1','pack_only','stream_key','stream_fast'):
         from check_keys import self_test
         self_test()
         assert ext._collide()
