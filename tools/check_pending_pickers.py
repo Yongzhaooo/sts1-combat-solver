@@ -87,6 +87,10 @@ def main():
     assert not s.comparator.compare_battle(scry, battle)["differences"]
     legal = sts.get_legal_actions(battle)
     assert len(legal) == 8 and all(a.action_type == sts.SearchActionType.MULTI_CARD_SELECT for a in legal), len(legal)
+    # The scorer-v2 ordering shortcut relies on identical inputs for every subset.
+    bits, dense, cards, potions = advisor.native_search.nn_candidates(battle)
+    assert set(bits) == {a.bits for a in legal}
+    assert len({(tuple(row), c, p) for row, c, p in zip(dense, cards, potions)}) == 1
 
     # The picks leave as clicks on the grid, top card first, then the grid's own confirmation; the queued draw follows.
     mapper = ActionMapper(s.comparator, battle, scry)
@@ -131,6 +135,7 @@ def main():
     assert not s.comparator.compare_battle(stance, battle)["differences"]
     legal = sts.get_legal_actions(battle)
     assert [int(a.select_idx) for a in legal] == [0, 1], legal
+    assert len({tuple(row) for row in advisor.native_search.nn_candidates(battle)[1]}) == 2
     info = s.native.selection_info(battle)
     assert info["option_ids"] == ["Wrath", "Calm"] and "source_pile" not in info, info
     s.battle, s.mapper, s.pending_multi = battle, ActionMapper(s.comparator, battle, stance), None
