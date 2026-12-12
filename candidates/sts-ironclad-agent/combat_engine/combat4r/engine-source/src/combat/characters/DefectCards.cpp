@@ -493,11 +493,6 @@ namespace sts {
                 }});
                 return true;
 
-            case CardId::RUPTURE:
-                // Rupture.java: gain Strength whenever a card costs HP.
-                bc.addToBot(Actions::BuffPlayer<PS::RUPTURE>(up ? 2 : 1));
-                return true;
-
             case CardId::WHITE_NOISE:
                 // WhiteNoise.java: add a random Power card, free to play this turn
                 // (it is the one generator that calls setCostForTurn(0)).

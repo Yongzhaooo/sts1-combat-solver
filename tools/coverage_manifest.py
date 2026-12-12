@@ -2,9 +2,7 @@
 
 Reads the engine sources only (no build, no game):
   - reward pools, starter decks, colorless pool and card tables from constants/ and GameContext.cpp
-  - implemented cards = `case CardId::X` labels of the card switches in BattleContext.cpp,
-    of the per-character dispatch functions in src/combat/characters/, and of cases that
-    overlay/build_native.py injects into the shared switch
+  - implemented cards = the effect switches in src/combat/characters/, with one owner per ID
   - hooked class relics = relic ids named in combat sources (src/combat, include/combat)
   - tested class relics = hooked relics whose id also appears in a test registered by the
     engine CMakeLists, so a name alone no longer counts as done
@@ -34,8 +32,8 @@ GENERATED = {
     'WATCHER': ['MIRACLE', 'SMITE', 'SAFETY', 'INSIGHT', 'BETA', 'OMEGA', 'EXPUNGER',
                 'THROUGH_VIOLENCE', 'BECOME_ALMIGHTY', 'FAME_AND_FORTUNE', 'LIVE_FOREVER'],
 }
-# The shared switch for each card type; a case in the wrong one would never run for that card.
-TYPE_FUNCTIONS = {'ATTACK': 'useAttackCard', 'SKILL': 'useSkillCard', 'POWER': 'usePowerCard'}
+CARD_MODULES = {'RED': 'Ironclad', 'GREEN': 'Silent', 'BLUE': 'Defect',
+                'PURPLE': 'Watcher', 'COLORLESS': 'Shared'}
 
 
 def strip_comments(text):
@@ -127,26 +125,25 @@ def derive():
     assert len(cards) == len(colors) == len(rarities) == len(types) == len(java), 'card tables disagree'
     index = {name: i for i, name in enumerate(cards)}
 
-    # Implemented cards, with the function that runs them.
-    battle = read(ENGINE + '/src/combat/BattleContext.cpp')
-    by_type = {t: switch_cases(battle, f) for t, f in TYPE_FUNCTIONS.items()}
-    # `marker=` lines only locate the insertion point; the other case labels in that script are injected code.
-    injected = {m for line in (ROOT / 'overlay/build_native.py').read_text(encoding='utf-8').splitlines()
-                if not line.lstrip().startswith('marker=') for m in re.findall(r'\bcase\s+CardId::(\w+)\s*:', line)}
-    for name in injected:  # build_native.py puts its cases into the skill switch
-        by_type['SKILL'].add(name)
-    anywhere = set()
-    for directory in sorted((ROOT / ENGINE / 'src/combat/characters').glob('*.cpp')):
-        text = strip_comments(directory.read_text(encoding='utf-8'))
-        # A definition, not a call. A character file may hold one function per card group, e.g. useWatcherSkillsALCard.
-        for function in re.findall(r'\bbool\s+(use(?:Silent|Defect|Watcher)\w*Card)\s*\([^)]*\)\s*\{', text):
-            anywhere |= switch_cases(text, function)
+    # Check ownership as well as presence. A case in a different color's module
+    # is unreachable even if the name appears in the source.
+    expected = {name: CARD_MODULES.get(colors[i]) for name, i in index.items()}
+    for color, character in zip(('RED', 'GREEN', 'BLUE', 'PURPLE'), CHARACTERS):
+        for name in GENERATED[character]:
+            expected[name] = CARD_MODULES[color]
+        for prefix in ('STRIKE_', 'DEFEND_'):
+            expected[prefix + color] = 'Shared'
+    owners = {}
+    for path in sorted((ROOT / ENGINE / 'src/combat/characters').glob('*.cpp')):
+        text = strip_comments(path.read_text(encoding='utf-8'))
+        for function, owner in re.findall(r'\bbool\s+(use(Ironclad|Silent|Defect|Watcher|Shared)\w*Card)\s*\([^)]*\)\s*\{', text):
+            for name in switch_cases(text, function):
+                assert name not in owners, f'{name} defined by both {owners.get(name)} and {function}'
+                assert expected.get(name) == owner, f'{name} belongs to {expected.get(name)}, found in {function}'
+                owners[name] = function
 
     def implemented(name):
-        return name in anywhere or name in by_type.get(types[index[name]], ())
-
-    for name in set().union(*by_type.values(), anywhere):
-        assert name in index, 'case label is not a CardId: ' + name
+        return name in owners
 
     # Pools.
     pools = read(ENGINE + '/include/constants/CardPools.h')

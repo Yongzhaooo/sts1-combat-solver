@@ -8,6 +8,14 @@ Last confirmed: 2026-11-07，第 2 节基于 `main`（60f0943）的静态阅读�
 
 路径缩写：`ES/` = `candidates/sts-ironclad-agent/combat_engine/combat4r/engine-source/`，`AG/` = `candidates/sts-ironclad-agent/`。
 
+## 当前出牌分发与验证
+
+2026-12-12 共享内核改动。战斗顺序、费用和队列在 `BattleContext::useCard` 中统一处理。`ES/src/combat/characters/CharacterCards.cpp` 根据牌本身分发。战士、猎手、机器人和观者分别维护 `IroncladCards.cpp`、`SilentCards.cpp`、`DefectCards.cpp` 和 `Watcher*.cpp`。通用打击、防御和无色牌由 `SharedCards.cpp` 维护。小刀、奇迹等衍生牌归产生它们的职业。尖啸、幽魂形态和跳过回合的 Vault 已归回对应模块，构建脚本不再注入尖啸。
+
+修改牌的效果后运行 `tools/coverage_manifest.py --check`、原生 CTest 和 `tools/check_step_replay.py`。只有一个模块能拥有同一个效果。跨职业获得的牌必须照常生效。新的职业机制通过共享状态和队列实现，保持求解器和界面接口不变。验收范围见 [架构](architecture.md)。
+
+以下为历史盘点。文件行号、旧分发方式和当时缺失的牌仅供追溯，当前支持范围以生成清单为准。
+
 ## 1. 模拟器盘点
 
 ### 1.1 总体

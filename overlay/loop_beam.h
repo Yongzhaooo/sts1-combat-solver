@@ -19,6 +19,7 @@
 #include <unordered_set>
 #include <vector>
 #include "loop_gate.h"
+#include "search_profile.h"
 
 namespace loop_beam {
 struct Path {
@@ -431,6 +432,7 @@ inline KeyRef keyRef(Node &n) { bucketKey(n); return {n.key, n.keyHash}; }
 template <class Value, class Cancel>
 void pass(const BattleContext &root, int width, long long cap, Value value, Cancel cancelled, Best &best, bool macros = false,
           double playWeight = 0, int winFloor = -1, SameVictory sameVictory = nullptr, NearVictory near = {}) {
+    search_profile::Scope timing(playWeight ? "shorten" : width == 8 ? "cycle" : "beam", width, &stats.transitions);
     if (root.loopCount >= BattleContext::ACTION_EXECUTION_LIMIT) return;
     StatePool pool(16 * std::size_t(width) + 1024);  // declared first: it outlives every state cloned from it
     struct KeysDone { ~KeysDone() { keyArena.release(); } } keysDone;  // a pass hands its key memory back on every exit
@@ -457,7 +459,9 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     };
     std::vector<Node> frontier{{std::make_shared<BattleContext>(root), nullptr, 0}};
     // Buffers reused by every layer and every compaction.
-    std::vector<Node> candidates, survivors, next;
+    // Reuse the selection stack's capacity across parents. Nodes stay local to a
+    // single expansion, including when a cancellation interrupts a selection.
+    std::vector<Node> candidates, survivors, next, pending;
     std::vector<std::size_t> order;
     std::vector<char> keep;
     struct Ranked { double score; std::uint32_t pos, index; };
@@ -545,7 +549,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
                     }
                 }
             }
-            std::vector<Node> pending{parent};
+            pending.push_back(parent);
             while (!pending.empty() && !stop()) {
                 auto current = std::move(pending.back()); pending.pop_back();
                 for (auto edge : legal(*current.state)) {
@@ -573,6 +577,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
                     }
                 }
             }
+            pending.clear();
         }
         order.resize(candidates.size());
         std::iota(order.begin(), order.end(), 0);

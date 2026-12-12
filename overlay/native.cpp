@@ -3,6 +3,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <combat_search_reuse.h>
+#include "search_profile.h"
 #include <array>
 #include <atomic>
 #include <map>
@@ -230,7 +231,7 @@ static bool newPermanentCurse(const BattleContext &bc) {
     return initialParasiteRisk && deckCurseHp(bc)==CURSE_HP;
 }
 double getNonMinionMonsterCurHpRatio(const BattleContext &bc);
-double overlayRankTerminal(const BattleContext &bc, double value) {
+static double terminalRank(const BattleContext &bc, double value) {
     // R11 loss rescue: a failed retry is ranked by the enemy HP it removed.
     if(r11RankLoss && bc.outcome==Outcome::PLAYER_LOSS)return 1.0+100.0*(1.0-getNonMinionMonsterCurHpRatio(bc));
     if(!initialParasiteRisk)return value;
@@ -238,6 +239,12 @@ double overlayRankTerminal(const BattleContext &bc, double value) {
         : bc.outcome==Outcome::PLAYER_ESCAPE ? 2 : 0;
     const double scale=100.0*std::max(1,initialMaxHp);
     return tier+0.5*(1.0+value/(scale+std::abs(value)));
+}
+double overlayRankTerminal(const BattleContext &bc, double value) {
+    const double rank=terminalRank(bc,value);
+    if(search_profile::active && bc.outcome==Outcome::PLAYER_VICTORY && bc.player.curHp>0)
+        search_profile::active->win(rank);
+    return rank;
 }
 static int escapedThiefGold(const BattleContext &bc) {
     if(bc.player.hasRelic<RelicId::ECTOPLASM>())return 0;
@@ -361,6 +368,35 @@ static bool macroFinish(const BattleContext &root, const BattleContext &end) {
     return true;
 }
 PYBIND11_MODULE(overlay_search, m) {
+    // The observer brackets a single raw plan() on this same thread, including exceptions.
+    m.def("_start_profile", []() {
+        static thread_local search_profile::Trace trace;
+        trace = {};
+        trace.start = search_profile::Clock::now();
+        search_profile::active = &trace;
+    });
+    m.def("_finish_profile", []() {
+        auto *trace = search_profile::active;
+        search_profile::active = nullptr;
+        if (!trace) throw std::logic_error("no active search profile");
+        py::list stages;
+        for (size_t i = 0; i < trace->count; ++i) {
+            const auto &s = trace->stages[i];
+            py::dict row;
+            row["stage"] = s.name; row["width"] = s.width;
+            row["offset_s"] = s.offset; row["wall_s"] = s.seconds;
+            row["transitions"] = s.transitions;
+            stages.append(row);
+        }
+        py::dict out;
+        out["stages"] = stages;
+        out["overflow"] = trace->overflow;
+        if (trace->firstWin >= 0) {
+            out["first_win_s"] = trace->firstWin;
+            out["last_score_gain_s"] = trace->lastGain;
+        }
+        return out;
+    });
     m.def("_same_victory", &overlaySameVictory);
     m.def("_near_victory", &overlayNearVictory);
     // Rule-table check for tools/check_loop_gate.py: matched family ids for (card id, upgraded) pairs and relic ids.
@@ -510,6 +546,7 @@ PYBIND11_MODULE(overlay_search, m) {
             py::gil_scoped_release release;
             loop_beam::stats = {};
             if(smoke) {
+                search_profile::Scope timing("smoke_opening");
                 live.phase=5;
                 int smokeSlot=-1;
                 for(int slot:slots) {
@@ -523,6 +560,7 @@ PYBIND11_MODULE(overlay_search, m) {
                 smokePrefixes=opening.prefixes; smokeCapped=opening.capped;
                 result.bestHp=predicted.player.curHp;
             } else if(bounded) {
+                search_profile::Scope timing("smoke_probe");
                 live.phase=4;
                 search::BattleScumSearcher2 probe(root);
                 probe.preservePotions=true;
@@ -569,10 +607,12 @@ PYBIND11_MODULE(overlay_search, m) {
                     predicted=*best.state; result.actions=best.actions; result.bestHp=predicted.player.curHp; beamUsed=true;
                 } else {
                     live.phase=1;
+                    search_profile::Scope timing("mcts");
                     result=combat_search::playoutReusing(predicted,std::max(1,simulations/10),4.0,false,false,true,true,true);
                 }
             } else {
                 live.transitions=loop_beam::stats.transitions; live.phase=1;
+                search_profile::Scope timing(r11Mask ? "r11" : "mcts");
                 result=r11Mask ? r11::playout(predicted,simulations)
                     : combat_search::playoutReusing(predicted,simulations,4.0,false,false,true,true,true);
             }

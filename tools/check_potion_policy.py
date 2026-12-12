@@ -333,6 +333,9 @@ class Calls:
     def plan(self, *values, **kwargs):
         self.calls.append((values, kwargs))
         return native.plan(*values, **kwargs)
+    def plan_unscaled(self, *values, **kwargs):
+        self.calls.append((values, kwargs))
+        return native.plan_unscaled(*values, **kwargs)
 
 for snap, expected, calls in [(snapshot(), 'potion-0', 2),
                                (snapshot(['REAPER'], enemy_hp=3), 'no-potion', 1)]:

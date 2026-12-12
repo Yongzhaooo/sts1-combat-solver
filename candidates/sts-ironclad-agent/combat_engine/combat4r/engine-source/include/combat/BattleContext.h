@@ -152,9 +152,6 @@ namespace sts {
         void useCard();
         void useNoTriggerCard();
 
-        void useAttackCard();
-        void useSkillCard();
-        void usePowerCard();
 
         void onUseAttackCard();
         void onUseSkillCard();
