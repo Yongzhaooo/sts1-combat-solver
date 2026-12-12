@@ -17,14 +17,23 @@ def load(mode, runtime=root):
     assert binary.parent == lib, binary
     if mode=='p3':
         ext._p3(15)
+    if mode=='same_audit':
+        assert ext._same_test()
     if mode=='p4':
         ext._p4(15)
+    if mode=='turns':
+        assert ext._turn_tags() == [0, 17, 1, 17, 0]
     if mode=='p5':
         from limits import check
         check()
         assert ext._nested()==[0,1,2,1,0]
         ext._p5(500)
-    if mode in ('k1','k2','audit'):
+    if mode in ('breakdown', 'breakdown_k1', 'copy_members'):
+        assert ext._check_scopes() == ['plan.rest', 'tree.select', 'tree.card',
+                                       'tree.select', 'tree.prefix', 'plan.rest']
+    if mode == 'hash_only':
+        assert ext._collide() and not hasattr(ext, '_keys')
+    if mode in ('k1','k2','audit','breakdown_k1','pack_only'):
         from check_keys import self_test
         self_test()
         assert ext._collide()

@@ -5,18 +5,9 @@ replace=rep
 import active_key
 # Explicitly handle the two queues and inactive choice fields. All active
 # data members in public aggregate types are counted via structured bindings.
-from members import members, cards as card_members
+from members import members, cards as card_members, player
 bc=members.split()
 cards=card_members.split()
-player="""cc gold curHp maxHp isBloodied redSkullActive energy energyPerTurn cardDrawPerTurn stance orbSlots firstOrbSlotOnChannel orbs
-lastTargetedMonster block artifact dexterity focus strength justAppliedBits statusBits0 statusBits1 statusMap powerOrder
-relicBits0 relicBits1 cardUseRelics hpLossDrawRelics endTurnBotRelics postDrawRelics happyFlowerCounter
-incenseBurnerCounter inkBottleCounter inserterCounter nunchakuCounter penNibCounter sundialCounter
-haveUsedNecronomiconThisTurn emotionChipPulse reboundJustEvoked combustHpLoss devaFormEnergyPerTurn echoFormCardsDoubled
-panacheCounter cardsPlayedThisTurn attacksPlayedThisTurn skillsPlayedThisTurn powersPlayedThisCombat lastCardTypePlayed
-previousCardTypePlayed mantraGainedThisCombat masterDeckUpgradable orangePelletsCardTypesPlayed cardsDiscardedThisTurn
-hoveringKiteTriggered nightmareCardId nightmareCardUpgraded nightmareCardSpecialData nightmareCardCost lightningChanneledThisCombat
-frostChanneledThisCombat lastAttackUnblockedDamage timesDamagedThisCombat bombs nextBombId""".split()
 fields=[]
 for prefix,names in [('',bc),('cards.',cards),('player.',player),
     ('cardSelectInfo.','cards canPickZero canPickAnyNumber pickCount data0 discoveryZeroCost discoveryFrameRng discoveryType selectedIndices cardSelectTask'.split()),
