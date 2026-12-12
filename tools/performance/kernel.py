@@ -1,5 +1,5 @@
 """K1. A compact, reversible representation for the beam's private set."""
-def transform(beam,tree,bc):
+def transform(beam,tree,bc,*,pack=True,word_hash=True):
     start=beam.index('inline std::string_view bucketView(')
     end=beam.index('inline std::string bucket(',start)
     old=beam[start:end]
@@ -10,7 +10,10 @@ def transform(beam,tree,bc):
 '''+old[j:]
     new=new.replace('+ 20 * (b.cards.cardsInHand','+ 8 * (b.cards.cardsInHand')
     # The original encoder is only reachable via the standalone differential check.
-    beam=beam[:start]+old.replace('bucketView(', 'referenceView(')+new+beam[end:]
+    if pack:
+        beam=beam[:start]+old.replace('bucketView(', 'referenceView(')+new+beam[end:]
+    if not word_hash:
+        return beam,tree,bc
     needle='inline const std::string_view &bucketKey'
     assert beam.count(needle)==beam.count('std::hash<std::string_view>{}(n.key)')==1
     beam=beam.replace(needle,'''// Byte equality remains authoritative. memcpy handles unaligned keys.
@@ -37,15 +40,16 @@ inline std::size_t hashWords(std::string_view key) {
 '''+needle).replace('std::hash<std::string_view>{}(n.key)','hashWords(n.key)')
     return beam,tree,bc
 
-def checks(native):
+def checks(native, *, pack=True):
     needle='PYBIND11_MODULE(overlay_search, m) {'
     assert native.count(needle)==1
-    return native.replace(needle,needle+'''
+    decode = '''
     m.def("_keys",[](const BattleContext& b){
         auto old=loop_beam::referenceView(b), now=loop_beam::bucketView(b);
         return py::make_tuple(py::bytes(old.data(),old.size()),py::bytes(now.data(),now.size()),
             b.cards.cardsInHand,b.cards.drawPile.size(),b.cards.discardPile.size());
-    });
+    });''' if pack else ''
+    return native.replace(needle,needle+decode+'''
     m.def("_collide",[](){
         std::array<std::string,256> data;
         loop_beam::KeySet set;

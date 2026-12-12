@@ -14,7 +14,11 @@ parser.add_argument('--runtime', type=Path, default=root)
 parser.add_argument('--budget', type=int, choices=[250,1000,8000], default=1000)
 parser.add_argument('--out', type=Path, required=True)
 parser.add_argument('--compare', type=Path)
+parser.add_argument('--defect-beam', action='store_true',
+                    help='additional timing subset from the full 250-budget reference')
 args = parser.parse_args()
+if args.defect_beam and (args.budget != 250 or not args.compare):
+    parser.error('--defect-beam requires --budget 250 and --compare with the full corpus')
 if args.mode!='ref' and (not args.compare or args.runtime!=root):
     parser.error('An experiment needs a reference file and the current checkout')
 runtime = args.runtime.resolve()
@@ -87,6 +91,14 @@ if args.compare:
     rows = args.compare.read_text(encoding='utf8').splitlines()
     control = {r['path']:r for r in map(json.loads,rows)}
     assert len(control)==len(rows)==len(cases)
+    if args.defect_beam:
+        # Select only by the frozen control. Never inspect candidate times or outcomes.
+        assert set(control) == {p.relative_to(runtime).as_posix() for p in cases}
+        assert all(r['budget'] == 250 for r in control.values())
+        control = {p: r for p, r in control.items() if r['hero'] == 'DEFECT'
+                   and 'result' in r and r['result']['plan']['loop_beam_transitions'] > 0}
+        cases = [p for p in cases if p.relative_to(runtime).as_posix() in control]
+        assert len(cases) == 11
 valid, blocked = Counter(), Counter()
 depths, siblings = Counter(), Counter()
 steps = 0
@@ -117,7 +129,11 @@ with args.out.open('x',encoding='utf8') as out:
             old = control.pop(row['path'])
             for k in ('path','hero','budget','sha','error','result'):
                 assert old.get(k)==row.get(k),(row['path'],k)
-assert not control and len(valid)==4
+assert not control
+if args.defect_beam:
+    assert valid == Counter(DEFECT=11) and not blocked
+else:
+    assert len(valid)==4
 if args.mode == 'p4' and args.budget == 1000:
     assert all(depths[h] >= 2 and siblings[h] > 0 for h in valid)
 print('verified',dict(valid),'steps',steps,'unverified',dict(blocked))

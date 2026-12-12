@@ -26,6 +26,8 @@ python tools/performance/verify.py p5 --compare ../reference.jsonl --out ../prob
 | turns | [按动作采样工作线程周期](turns.md)，避免逐次计时 |
 | writes | 单独计数队列写入、抽牌和弃牌 |
 | replay | 在 writes 基础上记录树路径摘要及前缀缓存跳过的动作数 |
+| breakdown / breakdown_k1 | [按阶段划分独占周期](breakdown.md)，使用原始键或 K1 |
+| hash_only / pack_only | K1 的两个独立对照，仅替换散列或仅压缩卡牌字段 |
 | k1 | 紧凑键、独立解码和碰撞测试 |
 | k2 | 同一父状态分批处理动作，减少复制 |
 | audit | K2 加逐项比对、错误状态、错误动作顺序及取消测试 |

@@ -26,7 +26,12 @@ def load(mode, runtime=root):
         check()
         assert ext._nested()==[0,1,2,1,0]
         ext._p5(500)
-    if mode in ('k1','k2','audit'):
+    if mode in ('breakdown', 'breakdown_k1'):
+        assert ext._check_scopes() == ['plan.rest', 'tree.select', 'tree.card',
+                                       'tree.select', 'tree.prefix', 'plan.rest']
+    if mode == 'hash_only':
+        assert ext._collide() and not hasattr(ext, '_keys')
+    if mode in ('k1','k2','audit','breakdown_k1','pack_only'):
         from check_keys import self_test
         self_test()
         assert ext._collide()
