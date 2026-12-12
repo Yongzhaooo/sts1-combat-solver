@@ -1,0 +1,7 @@
+members="""haveUsedDiscoveryAction actionFrameDelta undefinedBehaviorEvoked seed floorNum encounter loopCount
+energyWasted cardsDrawn aiRng cardRandomRng cardRng cardRngKnown miscRng monsterHpRng potionRng shuffleRng
+endTurnShuffle ascension outcome killCurHp inputState cardSelectInfo monsterTurnIdx isBattleOver endTurnQueued
+endTurnAfterVictory turnHasEnded skipMonsterTurn skippedMonsterTurns actionQueue cardQueue potionCount potionCapacity
+potions potionBarkFlip turn player victoryHpRelics monsters cards curCardQueueItem miscBits"""
+cards="""nextUniqueCardId cardsInHand hand limbo stasisCards drawPile discardPile exhaustPile handNormalityCount
+handPainCount strikeCount handBloodCardCount drawPileBloodCardCount discardPileBloodCardCount"""

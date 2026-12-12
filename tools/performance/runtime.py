@@ -1,0 +1,32 @@
+"""Load one extension per process. Never replace the installed module."""
+import hashlib
+import sys
+from pathlib import Path
+from common import root, output, variants
+
+
+def load(mode, runtime=root):
+    if not __debug__:
+        raise RuntimeError('Assertions must be enabled')
+    if mode not in ('ref', *variants):
+        raise ValueError(mode)
+    lib = runtime/'overlay/build/native' if mode=='ref' else output.parent/mode/'Release'
+    sys.path[:0] = [str(runtime/'tools'),str(runtime/'overlay'),str(lib)]
+    import overlay_search as ext
+    binary = Path(ext.__file__).resolve()
+    assert binary.parent == lib, binary
+    if mode=='p3':
+        ext._p3(15)
+    if mode=='p4':
+        ext._p4(15)
+    if mode=='p5':
+        from limits import check
+        check()
+        assert ext._nested()==[0,1,2,1,0]
+        ext._p5(500)
+    if mode in ('k1','k2','audit'):
+        from check_keys import self_test
+        self_test()
+        assert ext._collide()
+    print('binary', hashlib.sha256(binary.read_bytes()).hexdigest(), flush=True)
+    return ext

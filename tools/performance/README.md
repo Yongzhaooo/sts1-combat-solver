@@ -1,0 +1,74 @@
+# 四职业离线实验
+
+[路线图和历史记录](../../docs/performance/README.md) · [验收条件](../../docs/performance/validation.md) · [耗时模型](../../docs/performance/benchmarks.md)
+
+本目录只用于 Windows x64 离线测试。沿用项目的 Python 3.11、CMake、pybind11 和 Visual Studio 2022 x64 工具链。使用普通短路径的开发副本，按[构建指南](../../BUILDING.md)准备依赖。以下命令均从仓库根目录执行。保持默认断言开启，取消任何额外的 STS 配置覆盖，使用全新的输出文件名。
+
+## 先核对原版和候选版
+
+```sh
+python tools/build_solver_runtime.py
+python tools/performance/verify.py ref --out ../reference.jsonl
+python tools/performance/build.py p5
+python tools/performance/verify.py p5 --compare ../reference.jsonl --out ../probe.jsonl
+```
+
+把两条命令中的 p5 换成下表对应的名称。每次加载单一扩展，生成文件和二进制只放在 overlay/build/performance 下。切换上游版本时从全新构建开始，源代码定位失败就停止。脚本不会安装到游戏目录。
+
+| 名称 | 操作 |
+|---|---|
+| ref | 直接加载当前标准运行时，无需 build.py |
+| p1 | 请求内复用已经完成的束搜索轮次 |
+| p3 | 复用状态和前缀，打开额外校验 |
+| p4 | 等价状态、变化记录和复原，固定根另查撤销、重做、兄弟节点和错误合并 |
+| p5 | 随机间隔采样线程周期，平均目标间隔 500 微秒 |
+| k1 | 紧凑键、独立解码和碰撞测试 |
+| k2 | 同一父状态分批处理动作，减少复制 |
+| audit | K2 加逐项比对、错误状态、错误动作顺序及取消测试 |
+
+默认每职业两例，预算 1000。对照和候选可同时加 `--budget 8000`。加 `--budget 250` 切换到 511 份夹具。错误、输入字节、每步状态与合法动作的摘要、路线和终局都参与对照。拒绝导入的局面记录原因，退出码 2 表示存在未验证输入，查看程序输出以区分参数错误。使用另一个已构建的原版时给 ref 添加 `--runtime ../upstream`。跨版本必须重新生成对照。
+
+## 再测完整请求
+
+```sh
+python tools/performance/run_requests.py ref --out ../requests.jsonl
+python tools/performance/run_requests.py p5 --compare ../requests.jsonl --out ../sampled.jsonl
+python tools/performance/profile_report.py ../sampled.jsonl
+python tools/summarize_requests.py ../sampled.jsonl
+```
+
+沿用仓库的 10 个请求、4 个工作线程和预算 8000。可以在两条 run_requests.py 命令末尾指定同一组输入路径来缩小样本，此时给 profile_report.py 加 `--expected` 和实际请求数。报告分阶段和分活动分别汇总独占周期，两个表不能相加。最后三列表示某一项快 2 倍、10 倍和完全免费时的条件倍率。采样和校验本身会增加耗时。用不带采样的独立构建做端到端测速。
+
+## 上游 f4fdeec 整合后的 P5 复测
+
+7 种扩展分别与未改动的上游对照，预算 1000 的四职业 8 个固定根共 422 步一致。P4 另查多层撤销和重做。每种扩展各跑过一次单请求对照。P5 进一步跑完 10 个请求，选中和推荐分支、所有计划与资源、模拟数及首条指令均与上游一致。样本中战士 1 场、机器人 9 场。
+
+本轮有 30 次原生调用，10,943,040 次模拟，82,982,937 次束搜索等状态推进。带探针累计等待约 114.93 秒，原生工作线程累计 177.27 秒。只有单轮，机器负载未隔离，不能计算可靠的版本加速比。
+
+共 215,379 个有效周期样本，未归类尾段约为已归类周期的 0.006%。表中倍率假设只将这一项成本降到零，其他工作固定。阶段和活动彼此重叠。
+
+| 分类 | 开销 | 工作线程周期占比 | 理论上限 |
+|---|---|---:|---:|
+| 阶段 | 束搜索 | 70.13% | 3.348× |
+| 阶段 | 随机模拟 | 16.51% | 1.198× |
+| 阶段 | 树搜索其余部分 | 13.29% | 1.153× |
+| 阶段 | 计划外层 | 0.07% | 1.001× |
+| 活动 | 状态复制 | 22.71% | 1.294× |
+| 活动 | 去重键 | 16.18% | 1.193× |
+| 活动 | 队列回调 | 12.76% | 1.146× |
+| 活动 | 合法动作 | 6.01% | 1.064× |
+| 活动 | 分组排序 | 5.67% | 1.060× |
+
+复制、去重键和排序合计 44.56%，全部消除的条件上限约 1.804×。要实现 100×，总耗时中保持不变的部分最多只能占 1%。下一轮需同时评估树搜索和束搜索共用的战斗推进、调用调度和其余等待。
+
+## P1 对照与反例
+
+```sh
+python tools/performance/build.py p1
+python tools/performance/run_requests.py p1 --compare ../requests.jsonl --out ../checkpoints.jsonl
+python tools/performance/run_requests.py ref --width 128 --compare ../requests.jsonl --out ../narrow.jsonl
+python tools/performance/p1_controls.py warm --compare ../requests.jsonl --out ../warm.jsonl
+python tools/performance/p1_controls.py proposal --compare ../requests.jsonl --out ../small.jsonl
+```
+
+宽度可设 128、512、2048。warm 只对完全相同的输入连续重试三次。proposal 每种策略最多给 64 次原生模拟。缩小宽度和预算可能故意触发非零退出，查看 matches、计划和模拟数。只有正常预算下的首次请求参加百倍目标验收。不要提交输出、原始快照或本地二进制。
