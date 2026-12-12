@@ -36,12 +36,16 @@ def card(c):
     return dict(c, upgrades=c['times_upgraded'], cost=c['cost_for_turn'], base_cost=c['cost'])
 
 
-def import_root(rt, state, seed):
+def monster_view(m):
+    return dict(m, current_hp=m['hp'], move_id=m['next_move'], internal=m['f'],
+                move_base_damage=m['intent_base_dmg'])
+
+
+def game_view(rt, state, seed):
     p = state['player']
     rng = {key: dict(zip(('seed0', 'seed1', 'counter'), state['rng'][name]))
            for key, name in rt.rng.items()}
-    monsters = [dict(m, current_hp=m['hp'], move_id=m['next_move'], internal=m['f'],
-                     move_base_damage=m['intent_base_dmg']) for m in state['monsters']]
+    monsters = [monster_view(m) for m in state['monsters']]
     combat = dict(player=dict(p, current_hp=p['hp']), monsters=monsters, rngs=rng,
                   energy_per_turn=p['energy_master'], card_draw_per_turn=p['master_hand_size'])
     for src, dest in PILES:
@@ -49,6 +53,13 @@ def import_root(rt, state, seed):
     game = dict(seed=seed, floor=state['run']['floor'], gold=p['gold'], ascension_level=20,
                 relics=p['relics'], potions=[x or {'id': 'Potion Slot'} for x in p['potions']],
                 combat_state=combat)
+    return game
+
+
+def import_root(rt, state, seed, game=None):
+    p = state['player']
+    if game is None:
+        game = game_view(rt, state, seed)
     snap = rt.bridge.build_snapshot(game)
     b = rt.sts.BattleContext.from_snapshot(snap, seed)
     rt.live.import_search_state(b, dict(cards_drawn=len(p['hand']), energy_wasted=0,
@@ -231,23 +242,46 @@ def project(hp, maximum, relics):
     return min(hp + amount, maximum)
 
 
-def generate(shadow, net):
-    steps = []
-    elapsed = 0
+def decisions(shadow, net):
     for _ in range(300):
         obs = shadow.observation()
         kind = int(obs['scalars'][0, net.col['scalars']['decision_kind']])
         require(kind in (1, 2, 3, 4), f'unexpected decision {kind}')
         tic = time.perf_counter()
         action = int(net.greedy(obs, shadow.mask()))
-        elapsed += time.perf_counter() - tic
+        elapsed = time.perf_counter() - tic
         commands = advance(shadow, action)
         state = shadow.replica_state()
-        steps.append((kind, action, commands, state))
+        yield (kind, action, commands, state), elapsed * 1000
         if state['room']['is_battle_over']:
             require(state['player']['hp'] > 0, 'policy died')
-            return steps, elapsed * 1000
+            return
     raise ValueError('decision cap')
+
+
+def generate(shadow, net):
+    steps, elapsed = zip(*decisions(shadow, net))
+    return list(steps), sum(elapsed)
+
+
+def translate_step(rt, b, kind, commands, state, actions, relics, final):
+    same('decision boundary', b.input_state == rt.sts.InputState.CARD_SELECT, kind != 1)
+    execute(rt, b, commands, actions)
+    if final:
+        require(b.outcome == rt.sts.Outcome.PLAYER_VICTORY, 'no native victory')
+        same('post HP', project(b.player.cur_hp, b.player.max_hp, relics), state['player']['hp'])
+        same('max HP', b.player.max_hp, state['player']['max_hp'])
+    else:
+        require(b.outcome == rt.sts.Outcome.UNDECIDED, 'early native terminal')
+        if b.input_state == rt.sts.InputState.PLAYER_NORMAL:
+            verify_state(rt, b, state)
+        else:
+            verify_rng(rt, b, state)
+            info = rt.live.selection_info(b)
+            if info['task'] == 'DISCOVERY':
+                ids = state['ui']['card_reward']['reward_group']
+                same('choice cards', [int(c) for c in info['generated_cards']],
+                     [int(rt.bridge.card_snapshot(card(state['cards'][i]))['id']) for i in ids])
 
 
 def translate(rt, root, steps, log, relics):
@@ -255,23 +289,7 @@ def translate(rt, root, steps, log, relics):
     actions = []
     for i, (kind, _, commands, state) in enumerate(steps):
         log.update(at=i, commands=commands)
-        same('decision boundary', b.input_state == rt.sts.InputState.CARD_SELECT, kind != 1)
-        execute(rt, b, commands, actions)
-        if i == len(steps)-1:
-            require(b.outcome == rt.sts.Outcome.PLAYER_VICTORY, 'no native victory')
-            same('post HP', project(b.player.cur_hp, b.player.max_hp, relics), state['player']['hp'])
-            same('max HP', b.player.max_hp, state['player']['max_hp'])
-        else:
-            require(b.outcome == rt.sts.Outcome.UNDECIDED, 'early native terminal')
-            if b.input_state == rt.sts.InputState.PLAYER_NORMAL:
-                verify_state(rt, b, state)
-            else:
-                verify_rng(rt, b, state)
-                info = rt.live.selection_info(b)
-                if info['task'] == 'DISCOVERY':
-                    ids = state['ui']['card_reward']['reward_group']
-                    same('choice cards', [int(c) for c in info['generated_cards']],
-                         [int(rt.bridge.card_snapshot(card(state['cards'][i]))['id']) for i in ids])
+        translate_step(rt, b, kind, commands, state, actions, relics, i == len(steps)-1)
     result = replay(rt, root, actions)
     same('final digest', result['final'], str(b.state_digest()))
     return result
