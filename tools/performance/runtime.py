@@ -17,6 +17,8 @@ def load(mode, runtime=root):
     assert binary.parent == lib, binary
     if mode=='p3':
         ext._p3(15)
+    if mode=='same_audit':
+        assert ext._same_test()
     if mode=='p4':
         ext._p4(15)
     if mode=='turns':

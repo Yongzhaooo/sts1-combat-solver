@@ -1,8 +1,10 @@
 """Member cost sampler and separate state-copy audit, both outside the installed runtime."""
-from common import gen, ov, read, rep, src, variant, write
+from common import gen, lab, ov, read, rep, src, variant, write
 from copy_layout import assignments
 
 profile = variant == 'copy_members'
+audit = variant == 'copy_audit'
+same = variant in ('same_skip', 'same_audit')
 if profile:
     import breakdown
     beam, tree, native = (read(src/name) for name in
@@ -18,13 +20,16 @@ header = '''#pragma once
 '''
 if profile:
     header += '#include "probe.h"\n'
-else:
+elif audit:
     header += '#include "combat/StateDigest.h"\n'
+elif same:
+    header += '#define SAME_AUDIT ' + str(int(variant == 'same_audit')) + '\n'
+    header += read(lab/'same.h') + '\n'
 header += '''namespace copy_parts {
 using State = sts::BattleContext;
 enum Site { Beam, Restore, Save };
 '''
-if not profile:
+if audit:
     header += '''struct Counts {
     unsigned long long assignments=0, checked=0, draw=0, discard=0, exhaust=0, grows=0;
     unsigned long long monsters=0, hand=0, callbacks=0, cardQueue=0;
@@ -36,7 +41,7 @@ inline void check(const State &d, const State &s) {
 }
 '''
 header += 'inline void assign(State &d, const State &s, Site site) {\n'
-if not profile:
+if audit:
     header += '''    auto &c=sites[site];
     ++c.assignments;
     c.grows += (d.cards.drawPile.capacity() < s.cards.drawPile.size())
@@ -50,8 +55,13 @@ if not profile:
     c.callbacks += s.actionQueue.size;
     c.cardQueue += s.cardQueue.size;
 '''
-header += assignments(profile) + '\n'
-if not profile:
+body = assignments(profile)
+if same:
+    for i, field in enumerate(('cards.exhaustPile', 'player.powerOrder', 'player.bombs')):
+        body = rep(body, f'd.{field} = s.{field};',
+                   f'same::assign(d.{field}, s.{field}, site, {i});')
+header += body + '\n'
+if audit:
     header += '''    if ((c.assignments - 1) % 4093 == 0) {
         check(d,s);
         ++c.checked;
@@ -64,7 +74,22 @@ beam = rep(beam, '*p = src;', 'copy_parts::assign(*p, src, copy_parts::Beam);')
 tree = rep(tree, 'state = *start;', 'copy_parts::assign(state, *start, copy_parts::Restore);')
 tree = rep(tree, '*saveSlot->state = state;', 'copy_parts::assign(*saveSlot->state, state, copy_parts::Save);')
 
-if not profile:
+if variant == 'same_audit':
+    native = rep(native, 'PYBIND11_MODULE(overlay_search, m) {', '''PYBIND11_MODULE(overlay_search, m) {
+    m.def("_same_test", &same::selfTest);''')
+    native = rep(native, 'progressIndex=index;', 'progressIndex=index; same::counts = {};')
+    native = rep(native, '        out["loop_beam_ran"]', '''        py::dict audit;
+        const char *names[]={"beam","restore","save"};
+        for (int i=0; i<3; ++i) {
+            py::list rows;
+            for (const auto &c : same::counts[i])
+                rows.append(py::make_tuple(c.visits, c.nonempty, c.length, c.identical,
+                                           c.equal, c.elements, c.skipped));
+            audit[py::str(names[i])] = rows;
+        }
+        out["_stats"]=audit;
+        out["loop_beam_ran"]''')
+if audit:
     native = rep(native, 'PYBIND11_MODULE(overlay_search, m) {', '''PYBIND11_MODULE(overlay_search, m) {
     m.def("_copy_test", [](const BattleContext &s) {
         BattleContext d(s);

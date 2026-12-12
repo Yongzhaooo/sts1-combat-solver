@@ -28,6 +28,7 @@ python tools/performance/verify.py p5 --compare ../reference.jsonl --out ../prob
 | replay | 在 writes 基础上记录树路径摘要及前缀缓存跳过的动作数 |
 | breakdown / breakdown_k1 | [按阶段划分独占周期](breakdown.md)，使用原始键或 K1 |
 | copy_members / copy_audit | [拆分状态赋值成本，独立核对复制内容与容器容量](copy_parts.md) |
+| same_direct / same_skip / same_audit | [对照直接复制和先判等，另测三个列表的相等率](same.md) |
 | hash_only / pack_only | K1 的两个独立对照，仅替换散列或仅压缩卡牌字段 |
 | k1 | 紧凑键、独立解码和碰撞测试 |
 | k2 | 同一父状态分批处理动作，减少复制 |

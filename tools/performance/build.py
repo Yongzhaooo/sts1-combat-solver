@@ -15,7 +15,7 @@ if variant == 'breakdown_k1':
     name = 'breakdown'
 if variant in ('hash_only', 'pack_only'):
     name = 'k1'
-if variant in ('copy_members', 'copy_audit'):
+if variant in ('copy_members', 'copy_audit', 'same_direct', 'same_skip', 'same_audit'):
     name = 'copy_parts'
 cm = read(gen/'CMakeLists.txt')
 assert cm.count('set_target_properties')==1
