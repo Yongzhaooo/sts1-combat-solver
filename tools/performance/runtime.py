@@ -35,9 +35,9 @@ def load(mode, runtime=root):
                                        'tree.select', 'tree.prefix', 'plan.rest']
     if mode == 'hash_only':
         assert ext._collide() and not hasattr(ext, '_keys')
-    if mode in ('stream_key','stream_fast'):
+    if mode in ('stream_key','stream_fast','scope_key'):
         assert ext._stream_check()
-    if mode in ('k1','k2','audit','breakdown_k1','pack_only','stream_key','stream_fast'):
+    if mode in ('k1','k2','audit','breakdown_k1','pack_only','stream_key','stream_fast','scope_key'):
         from check_keys import self_test
         self_test()
         assert ext._collide()
