@@ -19,6 +19,8 @@ def load(mode, runtime=root):
         ext._p3(15)
     if mode=='p4':
         ext._p4(15)
+    if mode=='turns':
+        assert ext._turn_tags() == [0, 17, 1, 17, 0]
     if mode=='p5':
         from limits import check
         check()

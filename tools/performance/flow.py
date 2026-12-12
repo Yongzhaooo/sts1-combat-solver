@@ -1,37 +1,15 @@
 """Count actual queue dispatches by native search site and action, without timing each event."""
-from common import gen, ov, read, rep, write
+from common import rep, write
+from dispatch_sites import battle, beam, native, tree
 
 header = '#include "counters.h"\n'
 
 
-def instrument(text, action, method, state, site, count=1):
-    line = f'{action}.{method}({state});'
-    scope = f'flow::Scope measure(flow::{site}, unsigned({action}.getActionType()));'
-    return rep(text, line, '{ ' + scope + ' ' + line + ' }', count)
-
-
-beam = instrument(read(ov/'loop_beam.h'), 'a', 'execute', '*child.state', 'Beam')
-beam = instrument(beam, 'action', 'execute', 'b', 'Beam')
-tree = read(gen/'BattleScumSearcher2.cpp')
-for action, state, site, count in [('actionStack.front()', '*next', 'Tree', 1),
-                                   ('actionStack[skipped]', 'state', 'Tree', 2),
-                                   ('edge.action', 'state', 'Tree', 1),
-                                   ('action', 'state', 'Random', 1)]:
-    # Match the standalone action separately from edge.action.
-    if action == 'action':
-        tree = rep(tree, '        action.executeEnumerated(state);',
-                   '        ' + instrument('action.executeEnumerated(state);', action,
-                                            'executeEnumerated', state, site))
-    else:
-        tree = instrument(tree, action, 'executeEnumerated', state, site, count)
-tree = instrument(tree, 'action', 'execute', 'bc', 'Other')
-battle = read(gen/'BattleContext.cpp')
 for statement, counter in [('actionQueue.executeFront(*this);', 'flow::current->observe(actionQueue.size);'),
                            ('playCardQueueItem(item);', '++flow::current->cards;'),
                            ('monsters.doMonsterTurn(*this);', '++flow::current->monsters;')]:
     battle = rep(battle, statement, '{ ' + counter + ' ' + statement + ' }')
 
-native = instrument(read(ov/'native.cpp'), 'action', 'execute', 'replay', 'Other')
 native = rep(native, 'progressIndex=index;', '''progressIndex=index;
         if (flow::current != &flow::record.outside) throw std::logic_error("nested plan");
         flow::record = {};''')
