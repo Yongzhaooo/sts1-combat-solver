@@ -32,6 +32,7 @@ python tools/performance/verify.py p5 --compare ../reference.jsonl --out ../prob
 | overlap | [P5-B 普通束搜索跨预算和跨束宽重复推进抽样](overlap.md) |
 | width_cost / width_cases | [P5-C 分束宽采样耗时，另计父状态分组、连续出牌和排除原因](width.md) |
 | stream_key / stream_fast | [P5-C 在 K1 上合并复制与散列，分别用于抽样回放和无采样交叉计时](width.md) |
+| scope_key | [P5-D 在同一扩展比较 SIMD 启用范围，另测原版精简与推荐的等待时间](wait.md) |
 | hash_only / pack_only | K1 的两个独立对照，仅替换散列或仅压缩卡牌字段 |
 | k1 | 紧凑键、独立解码和碰撞测试 |
 | k2 | 同一父状态分批处理动作，减少复制 |
