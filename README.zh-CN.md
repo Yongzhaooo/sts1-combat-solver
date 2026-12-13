@@ -45,6 +45,6 @@
 
 ## 致谢
 
-感谢七月流火（猫火）长期测试与反馈；感谢[有事问春风](https://github.com/yang6688866)完成并维护故障机器人引擎和观者姿态引擎；感谢 @vey-1、@IgnotusJee、@lifuxiaojiedegou、@Maryi79 的修复与报告。
+感谢[七月流火（猫火，@vey-1）](https://github.com/vey-1)长期参与测试、提供反馈，并贡献四职业共享求解框架和修复。感谢[有事问春风](https://github.com/yang6688866)完成并维护故障机器人引擎和观者姿态引擎。感谢 @IgnotusJee、@lifuxiaojiedegou、@Maryi79 的修复与报告。
 
 感谢 [gamerpuppy/sts_lightspeed](https://github.com/gamerpuppy/sts_lightspeed) 的 C++ 战斗模拟与搜索，[destire-mio/sts-ironclad-agent](https://github.com/destire-mio/sts-ironclad-agent) 的 `combat4r` 与 Python 绑定以及 sts-silent-gpu 的静默猎手对照轨迹，[ForgottenArbiter/CommunicationMod](https://github.com/ForgottenArbiter/CommunicationMod) 的通信桥；版本与许可见[第三方声明](THIRD_PARTY_NOTICES.md)。《杀戮尖塔 2》项目 [StS2.RandomForeseer](https://github.com/hotwords123/StS2.RandomForeseer) 和 [CombatSolver](https://github.com/Torch1230/CombatSolver) 提供了思路参考，本仓库未包含它们的代码。
