@@ -5,6 +5,7 @@
 // end-state value, no witness / human actions. Potion permissions come from the overlay's shared enumerator.
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -170,14 +171,16 @@ inline std::vector<const Path *> cycle(const Node &node) {
     std::vector<const Path *> motif;
     const auto *last = node.path.get();
     if (!last || last->card < 0 || last->turn != node.state->turn) return motif;
-    for (auto p = last; p && motif.size() < 12; p = p->parent.get()) {
+    int length = 0;
+    for (auto p = last; p && length < 12; p = p->parent.get(), ++length) {
         if (p->card < 0 || p->turn != last->turn) break;
         if (p != last && p->card == last->card && p->id == last->id
                 && search::Action(p->bits).getTargetIdx() == search::Action(last->bits).getTargetIdx()) {
-            std::reverse(motif.begin(), motif.end());
+            // Most paths have no cycle. Allocate only after finding a matching earlier play.
+            motif.resize(length);
+            for (auto q = last; q != p; q = q->parent.get()) motif[--length] = q;
             return motif;
         }
-        motif.push_back(p);
     }
     return {};
 }
@@ -282,7 +285,7 @@ inline std::string_view bucketView(const BattleContext &b) {
     static thread_local struct { std::vector<char> buffer; std::vector<std::uint64_t> discard; } scratch;
     std::vector<char> &buffer = scratch.buffer;
     const std::size_t bound = 256 + 16 * b.player.powerOrder.size() + 80 * std::size_t(b.monsters.monsterCount)
-        + 20 * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size());
+        + sizeof(std::uint64_t) * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size());
     if (buffer.size() < bound) buffer.resize(bound);
     char *out = buffer.data();
     const auto scalar = [&](auto value) { std::memcpy(out, &value, sizeof(value)); out += sizeof(value); };
@@ -307,24 +310,19 @@ inline std::string_view bucketView(const BattleContext &b) {
             | std::uint64_t(std::int32_t(c.cost) + 128) << 24 | std::uint64_t(std::int32_t(c.costForTurn) + 128) << 16
             | std::uint64_t(std::int32_t(c.specialData) + 32768);
     };
-    const auto write = [&](std::uint64_t k) {
-        const int key[5] = {int(k >> 33 & 0xFFFF), int(k >> 32 & 1), int(k >> 24 & 0xFF) - 128, int(k >> 16 & 0xFF) - 128, int(k & 0xFFFF) - 32768};
-        std::memcpy(out, key, sizeof(key));
-        out += sizeof(key);
-    };
     std::array<std::uint64_t,10> hand;
     for (int i = 0; i < b.cards.cardsInHand; ++i) hand[i] = pack(b.cards.hand[i]);
     std::sort(hand.begin(), hand.begin() + b.cards.cardsInHand);
     scalar(b.cards.cardsInHand);
-    for (int i = 0; i < b.cards.cardsInHand; ++i) write(hand[i]);
+    for (int i = 0; i < b.cards.cardsInHand; ++i) scalar(hand[i]);
     scalar(b.cards.drawPile.size());
-    for (const auto &c : b.cards.drawPile) write(pack(c));
+    for (const auto &c : b.cards.drawPile) scalar(pack(c));
     std::vector<std::uint64_t> &discard = scratch.discard;
     discard.clear();
     for (const auto &c : b.cards.discardPile) discard.push_back(pack(c));
     std::sort(discard.begin(), discard.end());
     scalar(discard.size());
-    for (const auto &c : discard) write(c);
+    for (const auto &c : discard) scalar(c);
     return std::string_view(buffer.data(), out - buffer.data());  // valid until the next call on this thread
 }
 inline std::string bucket(const BattleContext &b) { return std::string(bucketView(b)); }
@@ -374,13 +372,35 @@ inline bool better(const Best &best, double v, const std::shared_ptr<const Path>
     return !best.found || v > best.value || (v == best.value && shorter);
 }
 
+// Word hash from vey-1, #201. Only the private membership table uses this hash.
+// Byte equality remains authoritative. memcpy handles unaligned keys.
+inline std::size_t hashWords(std::string_view key) {
+    constexpr std::uint64_t mul = 0x9e3779b185ebca87ULL;
+    std::uint64_t h = key.size() * mul;
+    const char *p = key.data();
+    std::size_t remaining = key.size();
+    for (; remaining >= 8; p += 8, remaining -= 8) {
+        std::uint64_t word;
+        std::memcpy(&word,p,8);
+        h ^= word;
+        h = ((h << 27) | (h >> 37)) * mul;
+    }
+    if (remaining) {
+        std::uint64_t tail = 0;
+        std::memcpy(&tail,p,remaining);
+        h = (h ^ tail) * mul;
+    }
+    h ^= h >> 33;
+    h *= 0xff51afd7ed558ccdULL;
+    return h ^ (h >> 33);
+}
 inline const std::string_view &bucketKey(Node &n) {
     if (n.key.empty()) {
         const std::string_view view = bucketView(*n.state);
         char *copy = keyArena.take(view.size());
         std::memcpy(copy, view.data(), view.size());
         n.key = std::string_view(copy, view.size());
-        n.keyHash = std::hash<std::string_view>{}(n.key);
+        n.keyHash = hashWords(n.key);
     }
     return n.key;
 }
@@ -457,10 +477,10 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     };
     std::vector<Node> frontier{{std::make_shared<BattleContext>(root), nullptr, 0}};
     // Buffers reused by every layer and every compaction.
-    std::vector<Node> candidates, survivors, next;
+    std::vector<Node> candidates, survivors, next, pending;
     std::vector<std::size_t> order;
     std::vector<char> keep;
-    struct Ranked { double score; std::uint32_t pos, index; };
+    struct Ranked { double score; std::size_t index; };
     std::vector<Ranked> keyed;
     KeySet seen;
     // Damage caps, Intangible and revival phases need an exit from the current turn even while loop lanes score well.
@@ -477,13 +497,12 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
         // attack and always ranks below another loop in the old turn. With an unbounded loop past the Heart's damage cap
         // every kept state then stays in that turn until its HP runs out. So under a damage cap each later turn also keeps
         // its own leaders, ranked on lane 0 against states of the same turn only.
-        // Stable sort of an index list by one lane's score, on packed (score, index) pairs: the same permutation as sorting the indices.
-        // The position in the incoming order breaks score ties, which is what the stable sort did; std::sort needs no temporary buffer.
-        auto sortByLane = [&](std::vector<std::size_t> &idx, int lane) {
-            keyed.resize(idx.size());
-            for (std::size_t i = 0; i < idx.size(); ++i) keyed[i] = {candidates[idx[i]].scores[lane], std::uint32_t(i), std::uint32_t(idx[i])};
-            std::sort(keyed.begin(), keyed.end(), [](const Ranked &x, const Ranked &y) { return x.score > y.score || (x.score == y.score && x.pos < y.pos); });
-            for (std::size_t i = 0; i < idx.size(); ++i) idx[i] = keyed[i].index;
+        // A tie keeps the incoming order, including the previous lane's ranking.
+        auto sortByLane = [&](std::vector<std::size_t> &idx, int lane, std::size_t first = 0) {
+            keyed.resize(idx.size() - first);
+            for (std::size_t i = 0; i < keyed.size(); ++i) keyed[i] = {candidates[idx[first + i]].scores[lane], idx[first + i]};
+            std::stable_sort(keyed.begin(), keyed.end(), [](const Ranked &x, const Ranked &y) { return x.score > y.score; });
+            for (std::size_t i = 0; i < keyed.size(); ++i) idx[first + i] = keyed[i].index;
         };
         auto byTurn = [&]() {
             std::map<int, std::vector<std::size_t>> groups;
@@ -545,16 +564,21 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
                     }
                 }
             }
-            std::vector<Node> pending{parent};
+            pending.clear();
+            pending.push_back(std::move(parent));
             while (!pending.empty() && !stop()) {
                 auto current = std::move(pending.back()); pending.pop_back();
-                for (auto edge : legal(*current.state)) {
+                const auto &edges = legal(*current.state);
+                for (const auto &edge : edges) {
                     if (stop()) break;
                     const auto a = edge.action;
-                    Node child{pool.clone(*current.state), nullptr, current.powers};
+                    Node child{nullptr, nullptr, current.powers};
                     child.base = current.path; child.step = stepOf(current, a); child.deferred = true;
                     if (a.getActionType() == search::ActionType::CARD &&
                         current.state->cards.hand[a.getSourceIdx()].getType() == CardType::POWER) child.powers += 1;
+                    // The final sibling can consume the parent once all reads above are complete.
+                    child.state = &edge == &edges.back() && current.state.use_count() == 1
+                        ? std::move(current.state) : pool.clone(*current.state);
                     a.execute(*child.state); ++stats.transitions;
                     auto &b = *child.state;
                     if (b.outcome == Outcome::PLAYER_VICTORY && b.player.curHp > 0) {
@@ -580,13 +604,43 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
         next.clear();
         // Only survivors get a Path; the next layer needs neither their scores nor their keys.
         const auto advance = [&](Node &n) { materialize(n); next.push_back(Node{n.state, n.path, n.powers}); };
+        // Every scanned bucket stays in seen. Stable sorting the suffix preserves all remaining tie breaks.
+        std::size_t first = 0;
+#ifdef STS_VERIFY_BEAM_PROMOTION
+        auto full = order;
+        KeySet reference;
+#endif
         for (int lane = 0; lane < lanes; ++lane) {
-            sortByLane(order, lane);
-            int kept = 0;
-            for (std::size_t k = 0; k < order.size() && kept < laneWidth(lane); ++k) {
-                auto &n = candidates[order[k]];
-                if (seen.insert(keyRef(n)).second) { advance(n); ++kept; }
+#ifdef STS_VERIFY_BEAM_PROMOTION
+            // Independently reproduce the previous full sort with explicit tie positions.
+            auto positions = full;
+            for (std::size_t i = 0; i < full.size(); ++i) positions[full[i]] = i;
+            std::sort(full.begin(), full.end(), [&](auto i, auto j) {
+                const auto x = candidates[i].scores[lane], y = candidates[j].scores[lane];
+                return x > y || (x == y && positions[i] < positions[j]);
+            });
+            std::vector<std::size_t> expected;
+            for (auto index : full) {
+                if (reference.insert(keyRef(candidates[index])).second) expected.push_back(index);
+                if (expected.size() == std::size_t(laneWidth(lane))) break;
             }
+#endif
+            sortByLane(order, lane, first);
+            int kept = 0;
+            while (first < order.size() && kept < laneWidth(lane)) {
+                const auto index = order[first++];
+                auto &n = candidates[index];
+                if (seen.insert(keyRef(n)).second) {
+#ifdef STS_VERIFY_BEAM_PROMOTION
+                    assert(std::size_t(kept) < expected.size() && expected[kept] == index);
+#endif
+                    advance(n);
+                    ++kept;
+                }
+            }
+#ifdef STS_VERIFY_BEAM_PROMOTION
+            assert(std::size_t(kept) == expected.size());
+#endif
         }
         if (turnExits && !candidates.empty()) {
             auto groups = byTurn();
@@ -604,11 +658,26 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     }
 }
 
+// Only completed widths survive a refinement. A stored victory owns its state outside the pass pool.
+struct Prefix {
+    int width = 0;
+    Stats spent{};
+    Best best{};
+};
+
 // Widths 32, 128, 512, 2048 in turn (Codex v2 schedule plus one wider pass) until the transition cap is spent; returns the best victory
 // found. Stops early once a pass has found a win that loses no combat HP (no later pass can do better on HP).
 template <class Value, class Cancel>
-Best portfolio(const BattleContext &root, long long cap, Value value, Cancel cancelled, Best best = {}, Stats prior = {}, const BattleContext *mctsEnd = nullptr, int growthTarget = -1) {
+Best portfolio(const BattleContext &root, long long cap, Value value, Cancel cancelled, Best best = {}, Stats prior = {}, const BattleContext *mctsEnd = nullptr, int growthTarget = -1,
+               Prefix *save = nullptr, const Prefix *resume = nullptr) {
     stats = prior;
+    // The growth gate depends on the deeper MCTS result and the preceding two plateaus.
+    if (mctsEnd || rescuePlateau) { save = nullptr; resume = nullptr; }
+    if (resume && resume->spent.transitions >= cap) resume = nullptr;
+    if (resume) {
+        stats = resume->spent;
+        best = resume->best;
+    }
     if (best.found && best.state->player.curHp >= root.player.curHp) return best;
     const bool macros = cyclePotential(root);
     auto available = [&]() -> const BattleContext * {
@@ -617,6 +686,7 @@ Best portfolio(const BattleContext &root, long long cap, Value value, Cancel can
     };
     bool plateau128 = false, plateau512 = false;
     for (int width : {32, 128, 512, 2048}) {
+        if (resume && width <= resume->width) continue;
         if (stats.transitions >= cap || cancelled() || width > rescueMaxWidth) break;
         const auto *before = available();
         const double beforeValue = before ? value(*before) : -1e300;
@@ -642,6 +712,7 @@ Best portfolio(const BattleContext &root, long long cap, Value value, Cancel can
         if (width == 512) plateau512 = plateau;
         if (rescuePlateau && width >= 128 && (!after || (before && value(*after) <= beforeValue))) break;
         ++stats.passes;
+        if (save && stats.transitions < cap && !cancelled()) *save = {width, stats, best};
         if (best.found && best.state->player.curHp >= root.player.curHp) break;
     }
     return best;

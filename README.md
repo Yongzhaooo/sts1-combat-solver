@@ -45,6 +45,6 @@ Fixes for divergences, tests and outside-combat autopilot for other characters a
 
 ## Thanks
 
-Thanks to 七月流火（猫火） for long-term testing and feedback; to [有事问春风](https://github.com/yang6688866) for building and maintaining the Defect engine and the Watcher stance engine; and to @vey-1, @IgnotusJee, @lifuxiaojiedegou and @Maryi79 for fixes and reports.
+Thanks to [七月流火 (猫火, @vey-1)](https://github.com/vey-1) for long-term testing, feedback, the shared planner and bug fixes. Thanks to [有事问春风](https://github.com/yang6688866) for building and maintaining the Defect engine and the Watcher stance engine, and to @IgnotusJee, @lifuxiaojiedegou and @Maryi79 for fixes and reports.
 
 Thanks to [gamerpuppy/sts_lightspeed](https://github.com/gamerpuppy/sts_lightspeed) for the C++ combat simulator and search, [destire-mio/sts-ironclad-agent](https://github.com/destire-mio/sts-ironclad-agent) for `combat4r` and its Python bindings and to sts-silent-gpu for the Silent reference traces, and [ForgottenArbiter/CommunicationMod](https://github.com/ForgottenArbiter/CommunicationMod) for the communication bridge; versions and licenses are in [Third-party notices](THIRD_PARTY_NOTICES.md). The *Slay the Spire 2* projects [StS2.RandomForeseer](https://github.com/hotwords123/StS2.RandomForeseer) and [CombatSolver](https://github.com/Torch1230/CombatSolver) informed the design; their code is not included here.

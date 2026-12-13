@@ -12,6 +12,8 @@ import copy
 import json
 from pathlib import Path
 import sys
+import struct
+import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "overlay"))
@@ -58,6 +60,23 @@ def refused(search, view, why):
     raise AssertionError("unsafe picker accepted: " + why)
 
 
+def check_prior_layout(native, battle, legal):
+    # With x = 10 * selection feature 30, the two hidden layers give
+    # [x, 1-x, 0] and [1-x, 5-x]. Non-square weights catch swapped strides.
+    first = [0.] * (3 * 42)
+    first[30], first[42 + 30] = 10., -10.
+    weights = ([0.] * (512 + 64) + first + [0., 1., -1.]
+               + [1., 2., 3., 4., 5., 6.] + [-1., 0.] + [3., 1., 7.])
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / 'picker.bin'
+        path.write_bytes(struct.pack(f'<6i{len(weights)}f', 0x4e4e5031, 40, 1, 1, 3, 2, *weights))
+        try:
+            native.nn_load(str(path))
+            assert native.nn_logits(battle, [a.bits for a in legal]) == [15., 11.]
+        finally:
+            native.nn_load(str(REPO / 'overlay/nn/scorer-v2.bin'))
+
+
 def main():
     advisor = Advisor()
     s = advisor.search
@@ -87,6 +106,10 @@ def main():
     assert not s.comparator.compare_battle(scry, battle)["differences"]
     legal = sts.get_legal_actions(battle)
     assert len(legal) == 8 and all(a.action_type == sts.SearchActionType.MULTI_CARD_SELECT for a in legal), len(legal)
+    # The scorer-v2 ordering shortcut relies on identical inputs for every subset.
+    bits, dense, cards, potions = advisor.native_search.nn_candidates(battle)
+    assert set(bits) == {a.bits for a in legal}
+    assert len({(tuple(row), c, p) for row, c, p in zip(dense, cards, potions)}) == 1
 
     # The picks leave as clicks on the grid, top card first, then the grid's own confirmation; the queued draw follows.
     mapper = ActionMapper(s.comparator, battle, scry)
@@ -131,6 +154,7 @@ def main():
     assert not s.comparator.compare_battle(stance, battle)["differences"]
     legal = sts.get_legal_actions(battle)
     assert [int(a.select_idx) for a in legal] == [0, 1], legal
+    assert len({tuple(row) for row in advisor.native_search.nn_candidates(battle)[1]}) == 2
     info = s.native.selection_info(battle)
     assert info["option_ids"] == ["Wrath", "Calm"] and "source_pile" not in info, info
     s.battle, s.mapper, s.pending_multi = battle, ActionMapper(s.comparator, battle, stance), None

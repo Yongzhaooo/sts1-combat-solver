@@ -1,6 +1,6 @@
 # STS1 Combat Solver product spec
 
-Last confirmed: 2026-11-07 (character support, potion re-search and open questions)
+Character support reviewed on 2026-12-12. Potion re-search and open questions last reviewed on 2026-11-07.
 
 This spec states the destination for the four-character version and the player's control modes. The released coverage is in the [README](../README.md); the structure and route are in [Architecture](architecture.md); the current simulator inventory is in [Multi-character scope](multi-character.md).
 
@@ -12,13 +12,13 @@ Players of *Slay the Spire 1* install one local Mod and get bounded combat plann
 
 ### Character support
 
-- A character is shown as supported in both READMEs and in the panel only after its acceptance set passes: every native parity fixture for that character passes in public CI, the maintainer's private truth recheck of those fixtures passes, and one live run of that character's combat completes without a verification stop caused by the solver (proposed).
+- The maintainer uses the [combat acceptance criteria in section 4](multi-character.md#4-验证方式). A separate proposal would require public native parity checks, private fixture rechecks and one live run without a solver verification stop before announcing support in both READMEs and the panel.
 - In a run with a character that is not yet supported, the panel says the combat engine does not support that character yet. No search starts and nothing crashes.
 - In a supported character's combat, a card, relic, power or potion the simulator does not implement is reported as a limitation, naming the item, before search starts. The simulator never reaches an unimplemented branch mid-search.
 - Ironclad behavior does not regress. Every existing Ironclad check and fixture keeps passing on each change.
-- Ironclad, Defect, Silent and Watcher combat are supported (Defect since v0.9.8; Silent and Watcher once their release is cut). Outside-combat autopilot stays Ironclad-only.
+- Ironclad, Defect, Silent and Watcher support combat planning and Combat auto. Outside-combat autopilot stays Ironclad-only.
 - Combat support and full autopilot are separate claims. A new character gets Standby and Combat auto first; AI autopilot stays Ironclad only until that character has its own outside-combat model and rules, and the mode switch says so.
-- Before a character's Combat auto opens, the automatic choice prices that character's own bottles; it does not fall back to treating them as ordinary bottles (proposed). Today the keep costs list Ironclad and shared bottles only, so Defect's Focus, Capacity and Essence of Darkness bottles count as ordinary.
+- The original proposal called for character-specific potion pricing before Combat auto opened. Pricing remains open. The shared table in `overlay/auto_policy.py` treats Focus, Capacity and Essence of Darkness as ordinary bottles.
 
 ### Combat solving
 
@@ -88,8 +88,7 @@ Maintainer decisions of 2026-10-23: the combat panel shows as little as possible
 ## Open questions
 
 - Whether Watcher and Silent ever get full autopilot, and with what evaluation. Blocks outside-combat rule and model work for them.
-- The bottle keep costs for Watcher and Silent potions. Blocks their Combat auto.
-- Size and composition of each character's acceptance set. Blocks turning on that character's support switch.
+- How to price Watcher and Silent potions in Combat auto.
 - Scope of the Combat auto "no potions" switch: this fight or the whole run, and whether it covers elites and Bosses. Blocks where the switch lives and whether it is saved.
 - Which constraints Standby plans vary beyond potion use (relic counters, Feed, fewest turns, keeping a bottle). Each adds a search before the fight starts. Blocks the size of the Standby plan list.
 - Whether a re-plan after a divergence needs a new approval. Blocks the Standby execution flow.

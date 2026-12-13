@@ -1,9 +1,10 @@
-// Self-check for the rescue beam's execution shortcuts (overlay/loop_beam.h): bucket keys must keep their bytes, state recycling
+// Self-check for the rescue beam's execution shortcuts (overlay/loop_beam.h): bucket keys must preserve all fields, state recycling
 // must be indistinguishable from a fresh copy, the shared score features must equal the one-shot score, and a pass must be
 // repeatable and replayable.
 #include <cassert>
 #include <iostream>
 #include "combat/BattleContext.h"
+#include "combat/StateDigest.h"
 #include "game/GameContext.h"
 #include "sim/search/BattleScumSearcher2.h"
 
@@ -11,7 +12,7 @@ using namespace sts;
 #include "../../../../overlay/growth_gate.h"
 #include "../../../../overlay/loop_beam.h"
 
-// bucket() as released in v0.9.4 (5b672b4): the byte layout the faster version must reproduce.
+// Independent lexicographic order and five-field representation from v0.9.4, packed only after sorting.
 static std::string referenceBucket(const BattleContext &b) {
     std::string s;
     s.reserve(128 + 20 * (b.cards.cardsInHand + b.cards.drawPile.size() + b.cards.discardPile.size()));
@@ -34,7 +35,13 @@ static std::string referenceBucket(const BattleContext &b) {
     const auto card = [](const CardInstance &c) -> CardKey {
         return {int(c.getId()), int(c.isUpgraded()), int(c.cost), int(c.costForTurn), int(c.specialData)};
     };
-    const auto write = [&](const CardKey &c) { s.append(reinterpret_cast<const char *>(c.data()), 5 * sizeof(int)); };
+    const auto write = [&](const CardKey &c) {
+        std::uint64_t key = static_cast<std::uint16_t>(c[0]);
+        key = key * 2 + c[1];
+        key = key * 256 + (c[2] + 128);
+        key = key * 256 + (c[3] + 128);
+        scalar(key * 65536 + (c[4] + 32768));
+    };
     std::array<CardKey,10> hand;
     for (int i = 0; i < b.cards.cardsInHand; ++i) hand[i] = card(b.cards.hand[i]);
     std::sort(hand.begin(), hand.begin() + b.cards.cardsInHand);
@@ -76,6 +83,16 @@ int main() {
     std::vector<BattleContext> trail;
     const auto a = advanced(MonsterEncounter::CULTIST, 5, trail), b = advanced(MonsterEncounter::CULTIST, 9, trail);
     for (const auto &state : trail) assert(loop_beam::bucket(state) == referenceBucket(state));
+    // Even forced hash collisions must retain distinct keys across table growth.
+    loop_beam::KeySet keys;
+    std::array<std::string, 128> values;
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        values[i] = std::string(32, 'x') + char(i);
+        assert(keys.insert({values[i], 0}).second);
+    }
+    for (const auto &v : values) assert(!keys.insert({v, 0}).second);
+    keys.clear();
+    assert(keys.insert({values[0], 0}).second);
     loop_beam::StatePool pool(8);
     // A recycled object (dirtied by a different state first) equals a plain copy.
     for (int round = 0; round < 3; ++round) {
@@ -90,9 +107,34 @@ int main() {
         loop_beam::Node nx{x, nullptr, 1}, ny{y, nullptr, 1};
         for (int lane = 0; lane < 3; ++lane) assert(loop_beam::score(nx, lane) == loop_beam::score(ny, lane, loop_beam::features(*y)));
     }
+    // A motif starts after the previous matching play and ends at the newest one.
+    loop_beam::Node chain{std::make_shared<BattleContext>(a), nullptr, 0};
+    const auto play = [&](int id) {
+        chain.path = loop_beam::makePath(chain.path, {0, id, a.turn, CardId::STRIKE_RED});
+    };
+    for (int i = 0; i < 12; ++i) play(i);
+    assert(loop_beam::cycle(chain).empty());
+    play(1);
+    const auto motif = loop_beam::cycle(chain);
+    assert(motif.size() == 11 && motif.back() == chain.path.get());
+    for (int i = 0; i < 10; ++i) assert(motif[i]->card == i + 2);
+    play(0);
+    assert(loop_beam::cycle(chain).empty());  // The earlier play is just outside the lookback.
+    play(0);
+    assert(loop_beam::cycle(chain).size() == 1);
+    ++chain.state->turn;
+    assert(loop_beam::cycle(chain).empty());
     // A pass is repeatable and its win replays on a fresh copy to the same outcome.
     const auto value = [](const BattleContext &s) { return double(s.player.curHp); };
     const auto never = [] { return false; };
+    // Stop between siblings. A fresh pass must see the original root and no retained pool states.
+    const auto initial = digest::stateDigest(a);
+    const auto pooled = loop_beam::poolStates;
+    loop_beam::Best interrupted;
+    loop_beam::stats = {};
+    loop_beam::pass(a, 32, 20000, value, [] { return loop_beam::stats.transitions == 3; }, interrupted);
+    assert(loop_beam::stats.transitions == 3 && loop_beam::poolStates == pooled);
+    assert(digest::stateDigest(a) == initial);
     loop_beam::Best first, second;
     loop_beam::stats = {};
     loop_beam::pass(a, 32, 20000, value, never, first);
@@ -100,6 +142,7 @@ int main() {
     loop_beam::stats = {};
     loop_beam::pass(a, 32, 20000, value, never, second);
     assert(transitions == loop_beam::stats.transitions && transitions > 0);
+    assert(digest::stateDigest(a) == initial && loop_beam::poolStates == pooled);
     assert(first.found == second.found && first.actions == second.actions);
     if (first.found) {
         BattleContext replay(a);

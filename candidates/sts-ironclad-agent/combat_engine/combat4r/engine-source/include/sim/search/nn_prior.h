@@ -76,6 +76,16 @@ inline void load(const std::string &path) {
     m.b3 = last[0];
     char extra;
     if (in.read(&extra, 1)) throw std::runtime_error("nn_prior: trailing bytes in " + path);
+    // Store adjacent outputs together. Inference still adds each input in file order.
+    const auto transpose = [](std::vector<float> &weights, int inputs, int outputs) {
+        std::vector<float> columns(weights.size());
+        for (int j = 0; j < outputs; ++j)
+            for (int i = 0; i < inputs; ++i)
+                columns[std::size_t(i) * outputs + j] = weights[std::size_t(j) * inputs + i];
+        weights.swap(columns);
+    };
+    transpose(m.w1, m.inputs(), m.h1);
+    transpose(m.w2, m.h1, m.h2);
     m.loaded = true;
     model() = std::move(m);
 }
@@ -170,18 +180,17 @@ inline float score(const Model &m, const Encoded &e, std::vector<float> &buf) {
     std::copy(e.dense, e.dense + DENSE, in);
     std::copy_n(m.card.data() + static_cast<std::size_t>(e.card) * m.cardEmb, m.cardEmb, in + DENSE);
     std::copy_n(m.potion.data() + static_cast<std::size_t>(e.potion) * m.potionEmb, m.potionEmb, in + DENSE + m.cardEmb);
-    for (int j = 0; j < m.h1; ++j) {
-        const float *w = m.w1.data() + static_cast<std::size_t>(j) * n;
-        float s = m.b1[j];
-        for (int i = 0; i < n; ++i) s += w[i] * in[i];
-        a1[j] = s > 0 ? s : 0;
-    }
-    for (int j = 0; j < m.h2; ++j) {
-        const float *w = m.w2.data() + static_cast<std::size_t>(j) * m.h1;
-        float s = m.b2[j];
-        for (int i = 0; i < m.h1; ++i) s += w[i] * a1[i];
-        a2[j] = s > 0 ? s : 0;
-    }
+    const auto layer = [](const float *x, int inputs, const float *w, const std::vector<float> &bias, float *y) {
+        const auto outputs = bias.size();
+        std::copy(bias.begin(), bias.end(), y);
+        for (int i = 0; i < inputs; ++i, w += outputs) {
+            const float value = x[i];
+            for (std::size_t j = 0; j < outputs; ++j) y[j] += w[j] * value;
+        }
+        for (std::size_t j = 0; j < outputs; ++j) y[j] = y[j] > 0 ? y[j] : 0;
+    };
+    layer(in, n, m.w1.data(), m.b1, a1);
+    layer(a1, m.h1, m.w2.data(), m.b2, a2);
     float s = m.b3;
     for (int i = 0; i < m.h2; ++i) s += m.w3[i] * a2[i];
     return s;

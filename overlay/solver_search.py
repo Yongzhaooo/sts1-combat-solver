@@ -116,6 +116,14 @@ def finalize_plan(root, plan):
                                       seconds=reduced['seconds'])
     return result
 
+
+def opening_plan(native, *args):
+    # Older engines and standalone callers only implement plan().
+    if hasattr(native, '_BeamOpening'):
+        return dict(native.plan(*args, capture_beam=True))
+    return dict(native.plan(*args))
+
+
 def search_plan(native, root, budget, slots, credit, index, kill_thieves, generated,
                 *, game, interrupt, initial_plan=None, deep_gate=None):
     fast_boss = not slots and game.get('solver_auto_context', {}).get('boss_fast_finish') is True
@@ -124,8 +132,13 @@ def search_plan(native, root, budget, slots, credit, index, kill_thieves, genera
     initial_budget = 2000 if fast_boss else budget
     args = (root, initial_budget, slots, credit, index, kill_thieves, generated)
     began = time.monotonic()
-    best = dict(initial_plan) if initial_plan is not None else dict(
-        native.plan(*args, True) if fast_boss else native.plan(*args))
+    if initial_plan is not None:
+        best = dict(initial_plan)
+    elif budget == 8000 and not fast_boss:
+        best = opening_plan(native, *args)
+    else:
+        best = dict(native.plan(*args, True) if fast_boss else native.plan(*args))
+    opening = best.pop('_beam_opening', None)
     seconds = None if initial_plan is not None else time.monotonic() - began
     if boss_fast_plan(game, best, slots):
         best['boss_fast_finish'] = True
@@ -145,7 +158,8 @@ def search_plan(native, root, budget, slots, credit, index, kill_thieves, genera
             or best.get('used_tail') or best.get('used_fairy')) and not (
             deep_gate is not None and deep_gate(best, slots, seconds))):
         try:
-            refined = dict(native.plan(root, DEEP_BUDGET, slots, credit, index, kill_thieves, generated, fast_boss))
+            refined = dict(native.plan(root, DEEP_BUDGET, slots, credit, index, kill_thieves, generated, fast_boss,
+                                       **({'beam_opening': opening} if opening is not None else {})))
         except RuntimeError:
             if not interrupt.is_set():
                 raise

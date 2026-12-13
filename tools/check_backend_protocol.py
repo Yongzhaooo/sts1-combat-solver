@@ -145,6 +145,10 @@ def main():
                     reply = replies.get(timeout=30)
                 assert reply.get('status') == 'ready' and reply.get('interrupted') and reply.get('command'), reply
                 assert time.monotonic() - started < 10, 'active cancellation timed out'
+                resumed = send({'id': 7, 'op': 'solve', 'state': state, 'budget': 2000})
+                assert resumed['id'] == 7 and resumed['status'] == 'ready' and not resumed.get('interrupted'), resumed
+                for key in ('outcome', 'hp', 'loss', 'command', 'route', 'remaining'):
+                    assert resumed.get(key) == first_plan.get(key), key
                 reply = send({'op': 'export_run', 'directory': str(data / 'export'),
                               'metadata': {'test': 'native-protocol'}})
                 assert reply.get('status') == 'debug_run_export', reply

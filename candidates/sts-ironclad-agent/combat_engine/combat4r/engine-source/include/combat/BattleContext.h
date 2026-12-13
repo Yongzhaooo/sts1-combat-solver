@@ -52,7 +52,7 @@ namespace sts {
         static constexpr int ACTION_EXECUTION_LIMIT = 1000000;
 
         // begin for debugging purposes
-        inline static std::uint64_t sum = 0; // for preventing optimization in benchmarks
+        inline static thread_local std::uint64_t sum = 0; // for preventing optimization in benchmarks
         bool haveUsedDiscoveryAction = false;
         // Replay profile: DiscoveryAction regenerates choices on animation updates.
         // Exact RNG parity assumes this fixed frame interval throughout the action.

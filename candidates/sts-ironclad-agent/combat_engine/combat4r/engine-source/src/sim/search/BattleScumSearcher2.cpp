@@ -142,6 +142,10 @@ void search::BattleScumSearcher2::search(int64_t simulations) {
 
 // Research: learned ordering of a freshly expanded node's edges (children carry no statistics yet).
 static void nnOrderEdges(search::BattleScumSearcher2::Node &node, const BattleContext &bc) {
+    // scorer-v2 omits subset masks, so a stable sort of only multi-picks is the identity.
+    if (std::all_of(node.edges.begin(), node.edges.end(), [](const auto &edge) {
+            return edge.action.getActionType() == search::ActionType::MULTI_CARD_SELECT;
+        })) return;
     std::vector<search::Action> actions;
     actions.reserve(node.edges.size());
     for (auto &edge : node.edges) actions.push_back(edge.action);
