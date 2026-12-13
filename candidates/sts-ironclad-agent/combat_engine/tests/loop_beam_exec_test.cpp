@@ -107,6 +107,23 @@ int main() {
         loop_beam::Node nx{x, nullptr, 1}, ny{y, nullptr, 1};
         for (int lane = 0; lane < 3; ++lane) assert(loop_beam::score(nx, lane) == loop_beam::score(ny, lane, loop_beam::features(*y)));
     }
+    // A motif starts after the previous matching play and ends at the newest one.
+    loop_beam::Node chain{std::make_shared<BattleContext>(a), nullptr, 0};
+    const auto play = [&](int id) {
+        chain.path = loop_beam::makePath(chain.path, {0, id, a.turn, CardId::STRIKE_RED});
+    };
+    for (int i = 0; i < 12; ++i) play(i);
+    assert(loop_beam::cycle(chain).empty());
+    play(1);
+    const auto motif = loop_beam::cycle(chain);
+    assert(motif.size() == 11 && motif.back() == chain.path.get());
+    for (int i = 0; i < 10; ++i) assert(motif[i]->card == i + 2);
+    play(0);
+    assert(loop_beam::cycle(chain).empty());  // The earlier play is just outside the lookback.
+    play(0);
+    assert(loop_beam::cycle(chain).size() == 1);
+    ++chain.state->turn;
+    assert(loop_beam::cycle(chain).empty());
     // A pass is repeatable and its win replays on a fresh copy to the same outcome.
     const auto value = [](const BattleContext &s) { return double(s.player.curHp); };
     const auto never = [] { return false; };

@@ -171,14 +171,16 @@ inline std::vector<const Path *> cycle(const Node &node) {
     std::vector<const Path *> motif;
     const auto *last = node.path.get();
     if (!last || last->card < 0 || last->turn != node.state->turn) return motif;
-    for (auto p = last; p && motif.size() < 12; p = p->parent.get()) {
+    int length = 0;
+    for (auto p = last; p && length < 12; p = p->parent.get(), ++length) {
         if (p->card < 0 || p->turn != last->turn) break;
         if (p != last && p->card == last->card && p->id == last->id
                 && search::Action(p->bits).getTargetIdx() == search::Action(last->bits).getTargetIdx()) {
-            std::reverse(motif.begin(), motif.end());
+            // Most paths have no cycle. Allocate only after finding a matching earlier play.
+            motif.resize(length);
+            for (auto q = last; q != p; q = q->parent.get()) motif[--length] = q;
             return motif;
         }
-        motif.push_back(p);
     }
     return {};
 }
@@ -478,7 +480,7 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
     std::vector<Node> candidates, survivors, next, pending;
     std::vector<std::size_t> order;
     std::vector<char> keep;
-    struct Ranked { double score; std::uint32_t pos, index; };
+    struct Ranked { double score; std::size_t index; };
     std::vector<Ranked> keyed;
     KeySet seen;
     // Damage caps, Intangible and revival phases need an exit from the current turn even while loop lanes score well.
@@ -495,12 +497,11 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
         // attack and always ranks below another loop in the old turn. With an unbounded loop past the Heart's damage cap
         // every kept state then stays in that turn until its HP runs out. So under a damage cap each later turn also keeps
         // its own leaders, ranked on lane 0 against states of the same turn only.
-        // Stable sort of an index list by one lane's score, on packed (score, index) pairs: the same permutation as sorting the indices.
-        // The position in the incoming order breaks score ties, which is what the stable sort did; std::sort needs no temporary buffer.
+        // A tie keeps the incoming order, including the previous lane's ranking.
         auto sortByLane = [&](std::vector<std::size_t> &idx, int lane, std::size_t first = 0) {
             keyed.resize(idx.size() - first);
-            for (std::size_t i = 0; i < keyed.size(); ++i) keyed[i] = {candidates[idx[first + i]].scores[lane], std::uint32_t(i), std::uint32_t(idx[first + i])};
-            std::sort(keyed.begin(), keyed.end(), [](const Ranked &x, const Ranked &y) { return x.score > y.score || (x.score == y.score && x.pos < y.pos); });
+            for (std::size_t i = 0; i < keyed.size(); ++i) keyed[i] = {candidates[idx[first + i]].scores[lane], idx[first + i]};
+            std::stable_sort(keyed.begin(), keyed.end(), [](const Ranked &x, const Ranked &y) { return x.score > y.score; });
             for (std::size_t i = 0; i < keyed.size(); ++i) idx[first + i] = keyed[i].index;
         };
         auto byTurn = [&]() {
@@ -611,7 +612,13 @@ void pass(const BattleContext &root, int width, long long cap, Value value, Canc
 #endif
         for (int lane = 0; lane < lanes; ++lane) {
 #ifdef STS_VERIFY_BEAM_PROMOTION
-            sortByLane(full, lane);
+            // Independently reproduce the previous full sort with explicit tie positions.
+            auto positions = full;
+            for (std::size_t i = 0; i < full.size(); ++i) positions[full[i]] = i;
+            std::sort(full.begin(), full.end(), [&](auto i, auto j) {
+                const auto x = candidates[i].scores[lane], y = candidates[j].scores[lane];
+                return x > y || (x == y && positions[i] < positions[j]);
+            });
             std::vector<std::size_t> expected;
             for (auto index : full) {
                 if (reference.insert(keyRef(candidates[index])).second) expected.push_back(index);
