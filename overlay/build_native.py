@@ -1,5 +1,6 @@
 """Build a small isolated search extension; never change the experiment runtime."""
 from pathlib import Path
+import os
 import subprocess
 import sysconfig
 import sys
@@ -236,6 +237,8 @@ binary=out/('overlay_search'+sysconfig.get_config_var('EXT_SUFFIX'))
 pending=binary.with_name(binary.name+'.pending')
 if sys.platform == 'win32':
     # Reuse CMake's installed MSVC toolchain; no developer shell required.
+    # CI may select Ninja inside a developer shell for its compiler cache; -A and /MP are MSBuild-only.
+    visual_studio='Visual Studio' in os.environ.get('CMAKE_GENERATOR','Visual Studio')
     def cmake_path(path):
         return '"' + str(path).replace('\\', '/') + '"'
     sources=[here/'native.cpp',patched,patched_game,patched_battle,patched_monster,patched_actions]
@@ -245,13 +248,13 @@ project(overlay_search LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 find_package(pybind11 CONFIG REQUIRED)
 pybind11_add_module(overlay_search '''+' '.join(map(cmake_path,sources))+''')
-target_compile_options(overlay_search PRIVATE /O2 /UNDEBUG /utf-8 /EHsc /bigobj /MP)
+target_compile_options(overlay_search PRIVATE /O2 /UNDEBUG /utf-8 /EHsc /bigobj'''+(' /MP' if visual_studio else '')+''')
 target_compile_definitions(overlay_search PRIVATE COMBAT3_TARGET_POLICY=1 NOMINMAX)
 target_include_directories(overlay_search PRIVATE '''+' '.join(map(cmake_path,includes))+''')
 target_link_libraries(overlay_search PRIVATE '''+cmake_path(core_archive())+''')
-set_target_properties(overlay_search PROPERTIES LIBRARY_OUTPUT_DIRECTORY_RELEASE '''+cmake_path(out)+''')
+set_target_properties(overlay_search PROPERTIES LIBRARY_OUTPUT_DIRECTORY '''+cmake_path(out)+''' LIBRARY_OUTPUT_DIRECTORY_RELEASE '''+cmake_path(out)+''')
 ''',encoding='utf-8')
-    subprocess.run(['cmake','-S',str(out),'-B',str(out/'cmake'),'-A','x64',
+    subprocess.run(['cmake','-S',str(out),'-B',str(out/'cmake'),*(['-A','x64'] if visual_studio else []),'-DCMAKE_BUILD_TYPE=Release',
         '-Dpybind11_DIR='+pybind11.get_cmake_dir(),'-DPython_EXECUTABLE='+sys.executable,
         '-DPYTHON_EXECUTABLE='+sys.executable],check=True)
     subprocess.run(['cmake','--build',str(out/'cmake'),'--config','Release','-j','4'],check=True)
