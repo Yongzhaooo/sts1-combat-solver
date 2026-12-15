@@ -2,7 +2,7 @@
 
 QQ community group: **232459269**. If you find it useful, please star the repository on [GitHub](https://github.com/Yongzhaooo/sts1-combat-solver).
 
-v1.1.1: Faster combat planning for all four characters. On one Windows PC with four workers, replaying 159 fights from eight A20 runs took 277.51 seconds of solver and recommendation time, down 25.59% from 372.94 seconds in v1.1.0. All recommended lines matched. Alternative lines changed in three elite fights. Fixed an error when continuing without a route and matched BaseMod’s first orb slot rule. Thanks to 七月流火 (猫火, @vey-1) for testing, feedback, the shared planner and fixes.
+v1.1.2: Fixed The Specimen not moving poison when a Darkling goes half dead from poison, which stopped execution with state_divergence. The same transfer in the Awakened One’s first phase is fixed too. Thanks to Maryi79 for the detailed report and diagnostic log.
 
 You build the deck and pick the path; it fights for the Ironclad, the Defect, the Silent and the Watcher: one step, one turn or the whole fight. It uses potions, swaps them after combat, and plans relic counters and kill timing. Search effort follows act and room; Settings offer High speed (1/20 search) and Streak (full search in acts 1-3).
 
