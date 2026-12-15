@@ -90,6 +90,24 @@ namespace sts {
         const auto t = bc.curCardQueueItem.target;
         const bool up = c.isUpgraded();
         switch (c.getId()) {
+            case CardId::PIERCING_WAIL:
+                // Match the two original enqueue loops. Artifact is checked before
+                // the queued Strength debuff consumes it, not after execution.
+                for (int i = 0; i < bc.monsters.monsterCount; ++i) {
+                    if (bc.monsters.arr[i].isTargetable())
+                        bc.addToBot(Actions::DebuffEnemy<MS::STRENGTH>(i, up ? -8 : -6, false));
+                }
+                for (int i = 0; i < bc.monsters.monsterCount; ++i) {
+                    if (bc.monsters.arr[i].isTargetable() && !bc.monsters.arr[i].hasStatus<MS::ARTIFACT>())
+                        bc.addToBot(Actions::BuffEnemy<MS::SHACKLED>(i, up ? 8 : 6));
+                }
+                return true;
+
+            case CardId::WRAITH_FORM:
+                bc.addToBot( Actions::BuffPlayer<PS::INTANGIBLE>(up ? 3 : 2) );
+                bc.addToBot( Actions::DebuffPlayer<PS::WRAITH_FORM>(1) );
+                return true;
+
             case CardId::NEUTRALIZE:
                 // Neutralize.java: damage, then WeakPower(m, magicNumber, false).
                 // The false keeps the Weak player-sourced: it decays this round.

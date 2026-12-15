@@ -14,6 +14,14 @@ namespace sts {
         if (useWatcherAttackCard(bc)) return true;
         if (useWatcherSkillsALCard(bc)) return true;
         switch (c.getId()) {
+            case CardId::VAULT:
+                bc.skipMonsterTurn = true;
+                // Vault.use queues SkipEnemiesTurnAction and PressEndTurnButtonAction; the latter calls callEndTurnEarlySequence, whose
+                // UseCardActions for the queued autoplay cards go to the bottom, behind Vault's own UseCardAction. Doing it inline queued them
+                // ahead of OnAfterCardUsed, which then filed the last of them (a Power, already emptied) as Vault.
+                bc.addToBot({[](BattleContext &bc) { bc.callEndTurnEarlySequence(); }});
+                return true;
+
             case CardId::ERUPTION:
                 // Eruption.java: the attack is queued before the stance change, so its own damage is
                 // still calculated in the stance the card is leaving. upgrade() only calls
