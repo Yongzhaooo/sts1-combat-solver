@@ -148,6 +148,24 @@ int main() try {
         bc.executeActions();
         check(m[1].hasStatus<MS::POISON>() && m[1].getStatus<MS::POISON>() == 7, "the Specimen passed 7 poison on");
     }
+    {
+        // Issue #205: poison sends a Darkling half dead. Darkling.damage calls onMonsterDeath before
+        // powers.clear(), so The Specimen moves its 12 poison (13 with Snake Skull) to a living Darkling.
+        BattleContext bc = freshBattle(MonsterEncounter::THREE_DARKLINGS);
+        bc.player.setHasRelic<RelicId::THE_SPECIMEN>(true);
+        bc.player.setHasRelic<RelicId::SNECKO_SKULL>(true);
+        auto &m = bc.monsters.arr;
+        const int hp[] = {7, 35, 35}, poison[] = {12, 8, 12};
+        for (int i = 0; i < 3; ++i) {
+            m[i].curHp = hp[i];
+            m[i].addDebuff<MS::POISON>(poison[i], false);
+            m[i].setMove(MonsterMoveId::DARKLING_NIP);
+        }
+        search::Action(search::ActionType::END_TURN).execute(bc);
+        check(m[0].halfDead && !m[0].hasStatus<MS::POISON>(), "the left Darkling is half dead without poison");
+        check(m[1].curHp == 27 && m[2].curHp == 23, "the others took their own poison");
+        check(m[1].getStatus<MS::POISON>() + m[2].getStatus<MS::POISON>() == 7 + 11 + 13, "the Specimen passed 13 poison on");
+    }
     std::cout << "Silent acceptance cases passed\n";
 } catch (const std::exception &error) {
     std::cerr << "FAILED: " << error.what() << std::endl;

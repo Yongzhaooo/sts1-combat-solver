@@ -282,6 +282,9 @@ void Monster::die(BattleContext &bc) {
         return;
     }
 
+    // Darkling.damage runs relic onMonsterDeath before powers.clear(), so The Specimen reads poison first.
+    const int specimenPoison = getStatus<MS::POISON>();
+
     if (hasStatus<MS::SPORE_CLOUD>()) {
         // spore cloud always has a value of 2 in game
         bc.addToTop( Actions::DebuffPlayer<PS::VULNERABLE>(2, bc.turnHasEnded) );
@@ -311,10 +314,10 @@ void Monster::die(BattleContext &bc) {
         bc.addToBot( Actions::DrawCards(1) );
     }
 
-    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>() && hasStatus<MS::POISON>()) {
+    if (bc.player.hasRelic<RelicId::THE_SPECIMEN>() && specimenPoison > 0) {
         // Java TheSpecimen.onMonsterDeath: the dead monster's poison moves to a random living enemy (cardRandomRng).
         // The all-dead case already returned above.
-        const int amount = getStatus<MS::POISON>();
+        const int amount = specimenPoison;
         bc.addToBot(Action{[amount](BattleContext &next) {
             const int target = next.monsters.getRandomMonsterIdx(next.cardRandomRng, true);
             if (target >= 0) next.addToTop(Actions::DebuffEnemy<MS::POISON>(target, amount, false));
