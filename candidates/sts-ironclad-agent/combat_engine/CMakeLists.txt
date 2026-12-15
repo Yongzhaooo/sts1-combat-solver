@@ -17,6 +17,8 @@ endif()
 # Asserts stay on: the search relies on them for invariant checks.
 if(MSVC)
   set(CMAKE_CXX_FLAGS_RELEASE "/O2 /UNDEBUG /utf-8 /EHsc /bigobj")
+  # MSBuild otherwise compiles the files of one target, such as sts_core, one at a time.
+  add_compile_options(/MP)
   add_compile_definitions(NOMINMAX)
 else()
   set(CMAKE_CXX_FLAGS_RELEASE "-O3 -UNDEBUG")
