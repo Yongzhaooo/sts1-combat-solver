@@ -14,7 +14,8 @@ repo = root / 'candidates/sts-ironclad-agent'
 runtime = repo / 'runtime'
 build = repo / 'build/engine'
 platform_options = []
-if sys.platform == 'win32':
+# -A applies to Visual Studio generators only; CI may select Ninja for its compiler cache.
+if sys.platform == 'win32' and 'Visual Studio' in os.environ.get('CMAKE_GENERATOR', 'Visual Studio'):
     platform_options.extend(['-A', 'x64'])
 if sys.platform == 'darwin':
     # Keep the core archive and the separately linked overlay on the same deployment target.
