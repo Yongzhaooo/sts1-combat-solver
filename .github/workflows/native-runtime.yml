@@ -8,6 +8,11 @@ on:
     paths: ['overlay/**', 'tools/**', 'candidates/**', 'fixtures/**', 'reports/**', 'evidence/**', '.github/workflows/native-runtime.yml']
 permissions:
   contents: read
+# A new push to a PR cancels that PR's older run. Pushes to main and manual runs
+# get a group of their own, so nothing cancels them.
+concurrency:
+  group: native-runtime-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 env:
   PYTHONUTF8: '1'
   PYTHONIOENCODING: utf-8
