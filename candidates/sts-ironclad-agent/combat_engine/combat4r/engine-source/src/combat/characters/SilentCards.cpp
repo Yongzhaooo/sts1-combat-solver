@@ -35,8 +35,16 @@ namespace sts {
         // DiscardAction (manual, not random) for a hand no larger than the amount: the whole
         // hand goes, top card first, each with its own discard hook.
         void discardWholeHand(BattleContext &bc) {
+            const auto firstNewDiscard = bc.cards.discardPile.size();
             while (bc.cards.cardsInHand > 0) {
                 bc.chooseDiscardOneCard(bc.cards.cardsInHand - 1);
+            }
+            // Soul.update resets the newly discarded cards after the whole batch's didDiscard calls.
+            for (auto i = firstNewDiscard; i < bc.cards.discardPile.size(); ++i) {
+                auto &card = bc.cards.discardPile[i];
+                if (card.getId() == CardId::EVISCERATE) {
+                    CardManager::resetCostForTurn(card);
+                }
             }
         }
 
