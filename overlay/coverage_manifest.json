@@ -132,6 +132,24 @@
       "missing": []
     }
   },
+  "potions": {
+    "engine_id": {
+      "total": 42,
+      "implemented": 42,
+      "missing": []
+    },
+    "effect": {
+      "total": 42,
+      "implemented": 42,
+      "missing": []
+    },
+    "reward_value": {
+      "total": 42,
+      "implemented": 42,
+      "missing": []
+    },
+    "unknown_ids": []
+  },
   "missing_cards": {},
   "missing_relics": {}
 }

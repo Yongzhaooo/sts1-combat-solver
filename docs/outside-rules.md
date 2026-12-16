@@ -439,7 +439,15 @@ Boss 遗物按手写评分强制选最高分，只有全部低于 2 分时才强
 | 万灵药水（ElixirPotion） | 18 | 无 | 0 | PotionRewards:88 |  |
 | 烟雾弹（SmokeBomb） | 12 | 无 | 0 | PotionRewards:89 |  |
 | 熔炉的祝福（BlessingOfTheForge） | 9 | 无 | 0 | PotionRewards:90 |  |
-| 其他未列出的药水 | −1（未知） | 有空栏时照样领取；满栏时不换入；在库存里时不会被换掉 | 0 | PotionRewards:91 |  |
+| 集中药水（FocusPotion） | 28 | 无 | 0 | PotionRewards.baseValue |  |
+| 暗之精华（EssenceOfDarkness） | 20 | 无 | 0 | PotionRewards.baseValue |  |
+| 扩容药水（PotionOfCapacity） | 16 | 无 | 0 | PotionRewards.baseValue |  |
+| 狡诈药水（CunningPotion） | 20 | 无 | 0 | PotionRewards.baseValue |  |
+| 毒药水（Poison Potion） | 20 | 无 | 0 | PotionRewards.baseValue |  |
+| 仙馔密酒（Ambrosia） | 42 | 无 | 0 | PotionRewards.baseValue |  |
+| 姿态药水（StancePotion） | 22 | 无 | 0 | PotionRewards.baseValue |  |
+| 瓶装奇迹（BottledMiracle） | 20 | 无 | 0 | PotionRewards.baseValue |  |
+| 其他未列出的药水（只剩模组药水） | −1（未知） | 有空栏时照样领取；满栏时不换入；在库存里时不会被换掉 | 0 | PotionRewards:91 |  |
 
 ## 路线规划
 

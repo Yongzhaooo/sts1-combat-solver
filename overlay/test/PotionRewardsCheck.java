@@ -31,8 +31,9 @@ public final class PotionRewardsCheck {
         check(PotionRewards.value("UnknownPotion",game)==-1,"unknown remains manual");
         check(PotionRewards.value("GamblersBrew",game)==60,"Gambler's Brew under its game id");
         check(PotionRewards.value("BlessingOfTheForge",game)==9,"Blessing of the Forge: low value, no late bonus");
-        for(String id:new String[]{"FocusPotion","EssenceOfDarkness","PotionOfCapacity"})
-            check(PotionRewards.value(id,game)>0,id+" is a known Defect bottle, not manual");
+        JsonObject ids=new JsonParser().parse(new String(Files.readAllBytes(Paths.get(args[0]).resolveSibling("original-game-ids.json")),StandardCharsets.UTF_8)).getAsJsonObject();
+        for(JsonElement id:ids.getAsJsonArray("potions"))if(!"Potion Slot".equals(id.getAsString()))
+            check(PotionRewards.value(id.getAsString(),game)>0,id+" is an original-game bottle, not manual");
         game.addProperty("act",2);game.addProperty("floor",50);
         for(int i=0;i<priority.length;i++)check(PotionRewards.value(priority[i],game)==early[i],"Act 2 unchanged");
         game.addProperty("act",4);game.addProperty("floor",54);
@@ -53,6 +54,11 @@ public final class PotionRewardsCheck {
         check(PotionRewards.advise(game).actionable() && PotionRewards.advise(game).slot==0,"late power replaces generic stat bottle");
         reward.add("potion",bottle("Swift Potion"));
         check(PotionRewards.advise(game).actionable() && PotionRewards.advise(game).slot==0,"late draw replaces generic stat bottle");
+        // A full belt must swap class bottles in and out like any other (Cunning Potion used to read as unknown).
+        inventory.set(0,bottle("BlessingOfTheForge"));reward.add("potion",bottle("CunningPotion"));
+        check(PotionRewards.advise(game).actionable() && PotionRewards.advise(game).slot==0,"Cunning Potion replaces a weak bottle");
+        inventory.set(0,bottle("CunningPotion"));reward.add("potion",bottle("Swift Potion"));
+        check(PotionRewards.advise(game).actionable() && PotionRewards.advise(game).slot==0,"a held Cunning Potion can be replaced");
         game.addProperty("floor",42);
         inventory.set(0,bottle("CultistPotion"));
         check(!PotionRewards.advise(game).actionable(),"early draw does not replace scaling at equal value");

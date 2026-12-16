@@ -6,8 +6,10 @@ Reads the engine sources only (no build, no game):
   - hooked class relics = relic ids named in combat sources (src/combat, include/combat)
   - tested class relics = hooked relics whose id also appears in a test registered by the
     engine CMakeLists, so a name alone no longer counts as done
+  - potions = the original-game IDs in overlay/test/original-game-ids.json, checked against the
+    engine ID table, the effect switch, the reward values and the bottle names overlay code uses
 Writes overlay/coverage_manifest.json. With --check it fails if the committed file is stale or if
-a character that overlay/backend.py supports has any gap. Untested relics are reported as a note
+a character that overlay/backend.py supports, or any original-game potion, has a gap. Untested relics are reported as a note
 instead of a failure, because they say nothing about whether another character's PR is sound. The
 backend loads the file to refuse a combat that contains a missing item before search starts.
 """
@@ -22,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = 'candidates/sts-ironclad-agent/combat_engine/combat4r/engine-source'
 TESTS_CMAKE = 'candidates/sts-ironclad-agent/combat_engine/CMakeLists.txt'
 MANIFEST = 'overlay/coverage_manifest.json'
+GAME_IDS = 'overlay/test/original-game-ids.json'  # read from the game's own classes, not from the engine
+PASSIVE_POTIONS = {'FairyPotion'}  # cannot be drunk; its effect is the revive in Player.cpp
 CHARACTERS = ['IRONCLAD', 'THE_SILENT', 'DEFECT', 'WATCHER']  # CharacterClass / CardColor order
 # Generated cards are not in any pool, so which character makes them is declared here. Each
 # name must be a SPECIAL-rarity card of the engine; add the owner when a character gains one.
@@ -112,6 +116,37 @@ def enum_names(text, name):
 
 def strings(text, name):
     return re.findall(r'"((?:[^"\\]|\\.)*)"', ','.join(array(text, name)))
+
+
+def potion_section():
+    """Every original-game potion against each hand-written table it has to appear in."""
+    potions_h = read(ENGINE + '/include/constants/Potions.h')
+    enums = enum_names(potions_h, 'Potion')
+    engine_ids = strings(potions_h, 'potionIds')
+    assert len(enums) == len(engine_ids) == len(strings(potions_h, 'potionEnumNames')), 'potion tables disagree'
+    enum_of = dict(zip(engine_ids, enums))
+    drink = re.search(r'void BattleContext::drinkPotion\([^)]*\)\s*\{', battle := read(ENGINE + '/src/combat/BattleContext.cpp'))
+    body = block(battle, drink.end() - 1)
+    # A label shared with `default:` is the engine's "cannot be drunk" group.
+    drinkable = set(re.findall(r'case\s+Potion::(\w+)\s*:', re.split(r'case\s+Potion::INVALID\s*:', body)[0]))
+    rewards = read('overlay/src/sts1solver/PotionRewards.java')
+    values = block(rewards, rewards.index('{', rewards.index('int baseValue(')))
+    valued = set(re.findall(r'case\s+"([^"]+)"\s*:', values))
+    names = [n for n in json.loads((ROOT / GAME_IDS).read_text(encoding='utf-8'))['potions'] if n != 'Potion Slot']
+
+    def section(check):
+        missing = sorted(n for n in names if not check(n))
+        return {'total': len(names), 'implemented': len(names) - len(missing), 'missing': missing}
+
+    # A bottle named by an ID the game does not have is a rule that never fires.
+    used = set()
+    for path in [*sorted((ROOT / 'overlay').glob('*.py')), ROOT / 'overlay/src/sts1solver/PotionRewards.java',
+                 ROOT / 'overlay/src/sts1solver/OutsidePacket.java']:
+        used |= set(re.findall(r"""['"]([A-Z][A-Za-z' ]*(?:Potion|Brew))['"]""", path.read_text(encoding='utf-8')))
+    return {'engine_id': section(lambda n: n in enum_of),
+            'effect': section(lambda n: n in PASSIVE_POTIONS or enum_of.get(n) in drinkable),
+            'reward_value': section(lambda n: n in valued),
+            'unknown_ids': sorted((used | valued) - set(names))}
 
 
 def derive():
@@ -222,6 +257,7 @@ def derive():
             'class_relic_tests': section(relic_names, lambda r: r in hooks and r in tested),
         }
     result['colorless'] = {'reward_pool': section(colorless)}
+    result['potions'] = potion_section()
     cards_missing = sorted({n for c in result['characters'].values() for s in (c['reward_pool'], c['starter'], c['generated'])
                             for n in s['missing']} | set(result['colorless']['reward_pool']['missing']))
     relics_missing = sorted({n for c in result['characters'].values() for n in c['class_relics']['missing']})
@@ -265,9 +301,11 @@ def main():
             bucket = advisory if name == 'class_relic_tests' else gaps
             bucket += [f'{character} {name}: {item}' for item in section['missing']]
     gaps += [f'colorless: {item}' for item in manifest['colorless']['reward_pool']['missing']]
+    for name, section in manifest['potions'].items():
+        gaps += [f'potion {name}: {item}' for item in (section if name == 'unknown_ids' else section['missing'])]
     if gaps:
-        sys.exit('FAIL: a supported character has gaps:\n  ' + '\n  '.join(gaps))
-    print('PASS: manifest is current;', ', '.join(supported_characters()), 'has no gaps')
+        sys.exit('FAIL: a supported character or an original-game potion has gaps:\n  ' + '\n  '.join(gaps))
+    print('PASS: manifest is current;', ', '.join(supported_characters()), 'has no gaps;', manifest['potions']['engine_id']['total'], 'potions covered')
     if advisory:
         print('NOTE: implemented but untested:\n  ' + '\n  '.join(advisory))
 

@@ -39,6 +39,17 @@
 | `LiquidBronze` | 16 |  |
 | `EssenceOfSteel`（甲壳） | 12 |  |
 | `SmokeBomb` | 12 |  |
+| `BlessingOfTheForge`（熔炉的祝福） | 9 |  |
+| `FocusPotion`（集中） | 28 | 故障机器人 |
+| `EssenceOfDarkness`（暗之精华） | 20 | 故障机器人 |
+| `PotionOfCapacity`（扩容） | 16 | 故障机器人 |
+| `CunningPotion`（狡诈） | 20 | 静默猎手；3 张升级小刀，伤害与火焰药水相当 |
+| `Poison Potion`（毒） | 20 | 静默猎手 |
+| `Ambrosia`（仙馔密酒） | 42 | 观者；直接进入神格 |
+| `StancePotion`（姿态） | 22 | 观者 |
+| `BottledMiracle`（瓶装奇迹） | 20 | 观者；2 张奇迹，与能量药水相当 |
+
+原版 42 瓶药水都必须有分数，`tools/coverage_manifest.py --check` 会检查；新增分数时同时改本表。
 
 ## 换药怎么算
 
