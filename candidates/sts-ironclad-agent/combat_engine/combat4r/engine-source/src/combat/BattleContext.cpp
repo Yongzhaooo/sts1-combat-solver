@@ -897,6 +897,12 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
         item.target = monsters.getRandomMonsterIdx(cardRandomRng);
     }
 
+    // Java GameActionManager sets ignoreEnergyOnUse for autoplay: X stays the energy held when the card was queued,
+    // even if a drawn Void drains some before it plays (Mayhem).
+    if (item.autoplay) {
+        item.ignoreEnergyTotal = true;
+    }
+
     // Java SpotWeakness targets SELF_AND_ENEMY. GameActionManager fades only an ENEMY card whose queued monster is
     // null or dead/escaped; this one is still used with that monster (or none) and SpotWeaknessAction then does nothing.
     const bool selfAndEnemy = c.getId() == CardId::SPOT_WEAKNESS;

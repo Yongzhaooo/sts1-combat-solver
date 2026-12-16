@@ -109,6 +109,25 @@ namespace {
               "free Transmutation should not spend the pool");
     }
 
+    // Mayhem queues the top card after the turn draw, with X = the energy held then. A Void among the drawn cards
+    // takes its energy later, before the card plays; the autoplayed X card keeps the queued X (issue #213).
+    void mayhemWhirlwind(bool drawVoid) {
+        BattleContext battle = freshBattle(CharacterClass::IRONCLAD);
+        battle.player.buff<PlayerStatus::MAYHEM>(1);
+        battle.cards.createTempCardInDrawPile(0, CardInstance(CardId::WHIRLWIND, false));
+        for (int i = 1; i <= 5; ++i) { // the last index is the top of the pile
+            battle.cards.createTempCardInDrawPile(i, CardInstance(
+                    drawVoid && i == 3 ? CardId::VOID : CardId::DEFEND_RED, false));
+        }
+        search::Action(search::ActionType::END_TURN).execute(battle);
+
+        check(battle.cards.cardsInHand == 5 && battle.cards.drawPile.empty(),
+              "the turn draw should leave only Whirlwind for Mayhem");
+        check(damageDealt(battle) == 5 * 3, "Mayhem's Whirlwind should keep the X it was queued with, but dealt "
+              + std::to_string(damageDealt(battle)));
+        check(battle.player.energy == (drawVoid ? 2 : 3), "only the Void should cost energy");
+    }
+
     // The three Defect X cards drain through Actions::EmptyEnergy, which has to
     // carry the same guard.
     void defectXCost(CardId id, int energy) {
@@ -144,6 +163,9 @@ int main() {
             check(!search::Action(search::ActionType::CARD, idx, 0).isValidAction(battle),
                   "an unaffordable Whirlwind should not be playable");
         }
+
+        mayhemWhirlwind(false);
+        mayhemWhirlwind(true);
 
         for (int energy = 1; energy <= 3; ++energy) {
             defectXCost(CardId::TEMPEST, energy);
