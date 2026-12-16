@@ -109,22 +109,6 @@ battle=battle[:begin]+'''    // DiscoveryAction.update() generates choices every
     }
 '''+battle[end:]
 patched_battle=out/'BattleContext.cpp'
-marker='        case CardId::DARK_SHACKLES:'
-assert battle.count(marker)==1,'upstream skill switch changed'
-battle=battle.replace(marker,'''        case CardId::PIERCING_WAIL:
-            // Match the two original enqueue loops. Artifact is checked before
-            // the queued Strength debuff consumes it, not after execution.
-            for (int i = 0; i < monsters.monsterCount; ++i) {
-                if (monsters.arr[i].isTargetable())
-                    addToBot(Actions::DebuffEnemy<MS::STRENGTH>(i, up ? -8 : -6, false));
-            }
-            for (int i = 0; i < monsters.monsterCount; ++i) {
-                if (monsters.arr[i].isTargetable() && !monsters.arr[i].hasStatus<MS::ARTIFACT>())
-                    addToBot(Actions::BuffEnemy<MS::SHACKLED>(i, up ? 8 : 6));
-            }
-            break;
-
-'''+marker,1)
 early_end='''    addToTopCard(CardQueueItem::endTurnItem());
     endTurnQueued = true;
 }'''

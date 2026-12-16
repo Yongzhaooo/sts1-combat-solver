@@ -2,7 +2,7 @@
 
 四个职业均已开放战斗求解和战斗全自动。故障机器人自 v0.9.8 开放，静默猎手和观者在 #183 通过验收。局外全自动仍只支持战士。产品范围见 [产品说明](product.md)，模块职责见 [架构](architecture.md)。
 
-职业卡牌从 `ES/src/combat/characters/CharacterCards.cpp` 分发到 `SilentCards.cpp`、`DefectCards.cpp` 和 `WatcherCards.cpp`。观者的具体实现按牌型分在 `WatcherAttacks.cpp`、`WatcherSkillsAL.cpp`、`WatcherSkillsMZ.cpp` 和 `WatcherPowers.cpp`。铁甲战士和共用牌仍可在 `BattleContext.cpp` 查找。覆盖范围以 `overlay/coverage_manifest.json` 为准。
+职业卡牌由 `ES/src/combat/characters/CharacterCards.cpp` 按牌本身的颜色分发到 `IroncladCards.cpp`、`SilentCards.cpp`、`DefectCards.cpp` 和 `WatcherCards.cpp`，跨职业拿牌也沿用原效果。四职业基础打击、防御由 `SharedCards.cpp` 处理。无色牌依次尝试共用、猎手、观者、机器人模块，命中即停止，均未命中则抛出异常。新增无色生成牌时应同时核对分发路径与 `tools/coverage_manifest.py` 的 GENERATED 登记。覆盖范围以 `overlay/coverage_manifest.json` 为准。
 
 路径缩写：`ES/` = `candidates/sts-ironclad-agent/combat_engine/combat4r/engine-source/`，`AG/` = `candidates/sts-ironclad-agent/`。
 
@@ -180,7 +180,7 @@
 | 区域 | 说明 | 建议 |
 | --- | --- | --- |
 | `Cards.h` 的属性表 | 每个数组按枚举顺序排列 | 只改自己职业的牌的数值，不重排枚举 |
-| `BattleContext.cpp` 的三个 `use*Card` 分支 | 多个职业共用入口 | 职业牌沿用 `useCharacterCard` 分发，文件见本文开头 |
+| `BattleContext.cpp` 的 `useCard` | 处理费用与队列 | 通过 `useCardEffect` 分发，职业牌修改对应模块，文件见本文开头 |
 | `PlayerStatusEffects.h` 的状态枚举 | `Player.h` 在编译时检查位掩码容量 | 由维护者统一在末尾追加 |
 | `Player.cpp` 的回合钩子 | 多个职业改同一个 switch | 每次小改动前先同步基线 |
 | 搜索枚举 `BattleScumSearcher2.cpp`、`Action.cpp` | 新输入状态（预见、姿态选择；弃牌选择已在 M1c 加入） | 状态由先到的职业添加，后来者复用 |
