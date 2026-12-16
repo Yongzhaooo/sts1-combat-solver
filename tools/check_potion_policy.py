@@ -365,6 +365,21 @@ assert recorded.calls[0][0][1] == 128, recorded.calls[0][0][1]
 advisor.native_search = native
 print('PASS: actual backend automatic bounded probe keeps low-loss victory or immediately chooses Smoke without deep/other-potion calls')
 
+# The escape line may drink Strength or Flex before Reaper; Flex is SteroidPotion to the game, FLEX_POTION to the engine.
+for game_id, engine_name in (('Strength Potion', 'STRENGTH_POTION'), ('SteroidPotion', 'FLEX_POTION')):
+    advisor.root = advisor.search.battle = battle(snapshot(['REAPER'], potions=('SMOKE_BOMB', engine_name, 'FAIRY_POTION')))
+    advisor.search.actions.clear()
+    advisor.root_game = {**game, 'current_hp': 20,
+        'solver_auto_context': {'run_auto': True, 'smoke_opening': True, 'smoke_probe_budget': 128},
+        'potions': [{'id': 'SmokeBomb', 'can_use': True}, {'id': game_id, 'can_use': True}, {'id': 'FairyPotion'}]}
+    advisor.native_search = recorded = Calls()
+    native.resume()
+    advisor.solve_smoke_opening({'game': advisor.root_game}, 0, 0, time.monotonic(), advisor.search.comparator.clone_fingerprint(advisor.root))
+    assert recorded.calls[1][0][2] == [0, 1], (game_id, recorded.calls[1][0][2])
+    assert [u['slot'] for u in advisor.branch_info[-1]['potion_uses']] == [0, 1], advisor.branch_info[-1]
+advisor.native_search = native
+print('PASS: a smoke escape authorizes a held Strength or Flex bottle under its game id')
+
 # Implant is a permanent-deck choice, including the tempting Darkstone/Feed reward.
 def parasite_plan(*, darkstone=True, omamori=False, implanted=False, rescue=False, feed=False):
     snap = snapshot(['FEED' if feed else 'STRIKE_RED'] if not rescue else [], hp=1,

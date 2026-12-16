@@ -92,6 +92,13 @@ final class PotionRewards {
             case "FocusPotion": return 28;
             case "EssenceOfDarkness": return 20;
             case "PotionOfCapacity": return 16;
+            // Silent: three upgraded Shivs or 6 Poison, about one Fire Potion of damage.
+            case "CunningPotion": return 20;
+            case "Poison Potion": return 20;
+            // Watcher: two Miracles are an Energy Potion that can wait; Ambrosia is a full Divinity turn.
+            case "BottledMiracle": return 20;
+            case "StancePotion": return 22;
+            case "Ambrosia": return 42;
             default: return -1; // Unknown/modded bottles need manual comparison.
         }
     }

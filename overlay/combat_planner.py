@@ -19,6 +19,7 @@ from solver_search import (DEEP_BUDGET, MULTI_POTION_LOSS, add_follow_ups, clean
 # A Heart win longer than this many actions is searched again at the deep budget, past the loop macro shortcut, and the
 # shorter win is kept: any Heart win ends the run, and hundreds of plays are a poor watch (user, 2026-10-24).
 LONG_HEART_ACTIONS = 150
+STRENGTH_POTIONS = ('Strength Potion', 'SteroidPotion')  # game IDs; SteroidPotion is the Flex Potion
 # After a Boss the next act heals (boss_heal): bottles are searched only past this loss or without a win.
 BOSS_HEAL_POTION_LOSS = 50
 
@@ -180,7 +181,7 @@ class CombatPlanner:
                                         len(potions) - len(smoke_slots))
         slots_all = [slot for slot, _ in potions]
         strength_slots = [slot for slot in slots_all
-                          if view['game']['potions'][slot]['id'] in ('Strength Potion', 'FlexPotion')]
+                          if view['game']['potions'][slot]['id'] in STRENGTH_POTIONS]
         stages = first_stage(slots_all, smoke_slots, strength_slots, fast_boss, clean_regular, brew_order)
         if parallel_brew:
             # The only pair contains Brew regardless of the singles' loss. Keep its normal collection order.
@@ -330,7 +331,7 @@ class CombatPlanner:
             self.selected_branch, self.plan = 'no-potion', baseline
             if not keep and not self.interrupt.is_set():
                 strength_slots = [i for i, p in enumerate(view['game'].get('potions', []))
-                                  if p.get('can_use') and p['id'] in ('Strength Potion', 'FlexPotion')]
+                                  if p.get('can_use') and p['id'] in STRENGTH_POTIONS]
                 plan = dict(self.native_search.plan(self.root, 1, [slot, *strength_slots], credit, 1,
                     False, False, False, True))
                 plan['seconds'] = round(time.monotonic() - started, 2)
