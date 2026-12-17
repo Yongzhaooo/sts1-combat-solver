@@ -121,17 +121,18 @@ int main() {
     }
 
     {
-        // Cables must trigger orbs.get(0) in a *separate* deferred action, so the
-        // first pass's damage resolves first and a monster it kills is already
-        // out of the random-target pool when the relic rolls.
+        // Cables must queue the extra orbs.get(0) passive after the first pass,
+        // while leaving target selection deferred until each passive resolves.
+        // This lets the first pass's damage resolve first and removes a killed
+        // monster from the random-target pool before the relic rolls.
         //
         // Floor 39 (seed -1208793710291554246) is the live case: the relic rolled
         // inside the original action, monstersAlive was still 4 instead of 3, and
         // the draw landed on the corpse's neighbour, so the engine predicted
         // Exploder1 21 / Spiker 38 against the game's 24 / 35.
         //
-        // The observable contract is the queue: the end-of-turn trigger leaves the
-        // Cables hit behind as its own action instead of having already rolled.
+        // The observable contract is the queue: the end-of-turn trigger leaves
+        // both passive hits queued instead of resolving or rolling either one.
         BattleContext bc = freshBattle();
         bc.player.setHasRelic<R::GOLD_PLATED_CABLES>(true);
         bc.player.orbs.clear();
