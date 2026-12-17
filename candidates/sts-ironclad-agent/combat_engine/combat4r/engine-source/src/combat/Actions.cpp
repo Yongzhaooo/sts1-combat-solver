@@ -639,18 +639,12 @@ Action Actions::TriggerEndOfTurnOrbsAction() {
             triggerOrbEndOfTurnPassive(bc, bc.player.orbs[i], bc.player.focus);
         }
         // GoldPlatedCables lives inside TriggerEndOfTurnOrbsAction in the game:
-        // after the full pass it triggers orbs.get(0) - the orb evokeOrb removes
-        // first, index 0 here - one more time. The game queues that second
-        // TriggerEndOfTurnOrbsAction to the bottom, so the first pass's damage
-        // resolves and can kill a monster before the second pass picks its
-        // target. Rolling the target here instead would see a corpse as alive
-        // and draw from the wrong range.
+        // after the full pass it invokes orbs.get(0) - the orb evokeOrb removes
+        // first, index 0 here - one more time in the same update. The passive's
+        // effects are still queued at the bottom, so target selection remains
+        // deferred until each effect runs while preserving the vanilla order.
         if (bc.player.hasRelic<R::GOLD_PLATED_CABLES>() && bc.player.orbs.size() > 0) {
-            bc.addToBot({[] (BattleContext &bc) {
-                if (bc.player.orbs.size() > 0) {
-                    triggerOrbEndOfTurnPassive(bc, bc.player.orbs[0], bc.player.focus);
-                }
-            }});
+            triggerOrbEndOfTurnPassive(bc, bc.player.orbs[0], bc.player.focus);
         }
     }};
 }

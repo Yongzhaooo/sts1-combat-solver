@@ -1732,11 +1732,11 @@ void BattleContext::afterMonsterTurns() {
 
     player.applyStartOfTurnPowers(*(this));
 
-    // player.applyStartOfTurnOrbs()
-    //for each orb : OnStartOfTurn
-    //if have relic cables: apply orb[0].OnStartOfTurn again
+    // AbstractPlayer.applyStartOfTurnOrbs invokes each orb synchronously. The
+    // Plasma-triggered GainEnergyAction therefore joins the queue before the
+    // DrawCardAction below, rather than being delayed until after the draw.
     if (player.cc == CharacterClass::DEFECT) { // Ironclad queues nothing here, as before.
-        addToBot(Actions::TriggerStartOfTurnOrbsAction());
+        Actions::TriggerStartOfTurnOrbsAction().actFunc(*this);
     }
 
     if (player.hasStatus<PS::BARRICADE>()) {
