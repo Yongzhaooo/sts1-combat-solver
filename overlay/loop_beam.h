@@ -151,7 +151,9 @@ private:
 };
 
 // Root gate (layer 1): a known loop family is present (loop_gate.h). Off means no quick loop pass and no macros.
-inline bool cyclePotential(const BattleContext &b) { return loop_gate::matches(b) != 0; }
+inline bool cyclePotential(const BattleContext &b) {
+    return !loop_gate::timeWarp(b) && loop_gate::matches(b) != 0;
+}
 
 inline bool hasTarget(const BattleContext &b) {
     for (int i = 0; i < b.monsters.monsterCount; ++i)
@@ -188,6 +190,7 @@ inline std::vector<const Path *> cycle(const Node &node) {
 template <class Cancel, class Exit>
 Node repeatCycle(const Node &start, const std::vector<const Path *> &motif, long long cap, Cancel cancelled, Exit checkpoint,
                  bool payHp = false) {
+    if (loop_gate::timeWarp(*start.state)) return Node{start.state, start.path, start.powers};
     Node out{std::make_shared<BattleContext>(*start.state), start.path, start.powers};
     ++stats.macroAttempts;
     int played = 0;
@@ -452,6 +455,7 @@ template <class Value, class Cancel>
 void pass(const BattleContext &root, int width, long long cap, Value value, Cancel cancelled, Best &best, bool macros = false,
           double playWeight = 0, int winFloor = -1, SameVictory sameVictory = nullptr, NearVictory near = {}) {
     if (root.loopCount >= BattleContext::ACTION_EXECUTION_LIMIT) return;
+    if (macros && loop_gate::timeWarp(root)) macros = false;
     StatePool pool(16 * std::size_t(width) + 1024);  // declared first: it outlives every state cloned from it
     struct KeysDone { ~KeysDone() { keyArena.release(); } } keysDone;  // a pass hands its key memory back on every exit
     search::BattleScumSearcher2 enumerator(root);
