@@ -58,7 +58,7 @@ static void cablesSecondPassivePrecedesDeathHooks() {
     check(firstTarget >= 0 && firstTarget < 2, "two-louse fixture should have two targets");
     const int secondTarget = 1 - firstTarget;
     battle.monsters.arr[firstTarget].curHp = 1;
-    battle.monsters.arr[firstTarget].setStatus<MS::POISON>(3);
+    battle.monsters.arr[firstTarget].addDebuff<MS::POISON>(3, false);
     battle.monsters.arr[secondTarget].curHp = 1;
 
     Actions::TriggerEndOfTurnOrbsAction().actFunc(battle);
