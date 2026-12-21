@@ -10,7 +10,7 @@ steps after it.
 
 With no arguments, every fixture under `fixtures/native/` whose `source.upstream` is set (the
 traces of destire-mio/sts-silent-gpu, see tools/truth_calibration/upstream_traces.py) or whose first
-checkpoint carries `rng_state` (the maintainer-truth single-card cases of Silent and Watcher) is graded;
+checkpoint carries `rng_state` (the maintainer-truth cases: Silent and Watcher cards, and every original-game potion) is graded;
 named fixtures are always graded.
 
 A step ends at the next checkpoint that is not a card selection: Java shows the half-resolved
@@ -47,7 +47,7 @@ from sim_patch.parity.adapter import RNG_NAMES  # noqa: E402
 MATCH, DIFFERS, BLOCKED, ENV, ENDED = 'match', 'differs', 'blocked', 'env', 'ended'
 NOT_OBSERVED = ('/cards_drawn', '/energy_wasted')
 ENV_UNALIGNED = ('/end_turn_shuffle',)
-AUTOPLAYS = ('Omniscience',)
+AUTOPLAYS = ('Omniscience', 'DistilledChaos')
 HISTORY = ('/player/last_card_type_played', '/player/previous_card_type_played')
 BASE_COST = re.compile(r'/piles/\w+/\d+/base_cost$')
 UNKNOWN_NAME = re.compile(r'unknown enum name: (\w+)')
@@ -145,6 +145,10 @@ def sim_action(sts, action):
     kind = action['kind']
     if kind == 'play':
         return sts.SearchAction(sts.SearchActionType.CARD, action['hand'], action.get('target', 0))
+    if kind == 'potion':
+        return sts.SearchAction(sts.SearchActionType.POTION, action['slot'], action.get('target', 0))
+    if kind == 'discard_potion':
+        return sts.SearchAction(sts.SearchActionType.POTION, action['slot'], 6)  # a target above 5 discards
     if kind == 'end':
         return sts.SearchAction(sts.SearchActionType.END_TURN)
     if kind == 'hand_select':
@@ -310,8 +314,9 @@ def grade_step(case, k, end):
             row['status'] = ENDED
             return row
         found, env, row['unobserved'] = kept(comparator.compare_battle(step_view(case, end), battle)['differences'])
-        if any(a.get('card') in AUTOPLAYS for a in case['actions'][k:end]):
-            # The cards a card plays by itself join the played history, and the recording does not say which type
+        if any(a.get('card') in AUTOPLAYS or (a['kind'] == 'potion' and obs['potions'][a['slot']] in AUTOPLAYS)
+               for a in case['actions'][k:end]):
+            # The cards a card or potion plays by itself join the played history, and the recording does not say which type
             # they were; card_history cannot rebuild it, so the history fields are not compared after such a step.
             found = [d for d in found if not d['path'].startswith(HISTORY)]
         if click_order:
