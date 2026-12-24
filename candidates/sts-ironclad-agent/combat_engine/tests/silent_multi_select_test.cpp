@@ -108,6 +108,56 @@ int main() try {
         check(picking(four, CardSelectTask::DISCARD_MANY), "one card over N opens the screen");
     }
 
+    // Eviscerate discarded in a batch lands at its own cost; a copy already in the pile keeps
+    // the discount from every card of the batch.
+    {
+        const auto checkBatch = [](const BattleContext &bc, int discards, const char *why) {
+            const auto &pile = bc.cards.discardPile;
+            check(pile[0].getId() == CardId::EVISCERATE && pile[0].costForTurn == 3 - discards, why);
+            int landed = 0;
+            for (std::size_t i = 1; i < pile.size(); ++i) {
+                if (pile[i].getId() != CardId::EVISCERATE) continue;
+                ++landed;
+                check(pile[i].costForTurn == 3, why);
+            }
+            check(landed == 1 && bc.player.cardsDiscardedThisTurn == discards, why);
+        };
+        for (bool up : {false, true}) {
+            // The Eviscerate must leave the hand first: pickers go left to right, whole hands and
+            // Gambling Chip from the right.
+            const auto withEviscerate = [&](int before, int after) {
+                BattleContext bc = freshBattle();
+                bc.cards.createTempCardInDiscard(CardInstance(CardId::EVISCERATE));
+                fillDraw(bc, CardId::DEFEND_GREEN, 6);
+                give(bc, CardId::STRIKE_GREEN, before);
+                give(bc, CardId::EVISCERATE, 1, up);
+                give(bc, CardId::STRIKE_GREEN, after);
+                return bc;
+            };
+            BattleContext picked = withEviscerate(0, 3);
+            play(picked, CardId::CONCENTRATE, false);
+            search::Action(search::ActionType::MULTI_CARD_SELECT, 0b0111).execute(picked);
+            checkBatch(picked, 3, "Concentrate picks land at full cost");
+
+            BattleContext whole = withEviscerate(2, 0);
+            play(whole, CardId::CONCENTRATE, false);
+            check(whole.inputState == InputState::PLAYER_NORMAL, "Concentrate takes a three-card hand whole");
+            checkBatch(whole, 3, "Concentrate whole hand lands at full cost");
+
+            BattleContext prepared = withEviscerate(0, 1);
+            play(prepared, CardId::PREPARED, true);
+            search::Action(search::ActionType::MULTI_CARD_SELECT, 0b0011).execute(prepared);
+            checkBatch(prepared, 2, "Prepared+ picks land at full cost");
+
+            BattleContext gamble = withEviscerate(1, 0);
+            fixed_list<int, 10> idxs;
+            idxs.push_back(0);
+            idxs.push_back(1);
+            gamble.chooseGambleCards(idxs);
+            checkBatch(gamble, 2, "Gambling Chip picks land at full cost");
+        }
+    }
+
     // Discard hooks: Reflex and Tactician fire for picked cards, in the picked order.
     {
         BattleContext bc = freshBattle();

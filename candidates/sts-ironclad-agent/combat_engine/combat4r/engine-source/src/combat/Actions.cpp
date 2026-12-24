@@ -1639,7 +1639,9 @@ Action Actions::DiscardCards(int amount) {
     return {[=] (BattleContext &bc) {
         if (bc.monsters.areMonstersBasicallyDead() || bc.cards.cardsInHand == 0) return;
         if (bc.cards.cardsInHand <= amount) {
+            const auto firstNewDiscard = bc.cards.discardPile.size();
             while (bc.cards.cardsInHand > 0) bc.chooseDiscardOneCard(bc.cards.cardsInHand - 1);
+            bc.landDiscardBatch(firstNewDiscard);
         } else {
             bc.openSimpleCardSelectScreen(amount == 1 ? CardSelectTask::DISCARD_ONE : CardSelectTask::DISCARD_MANY, amount);
         }

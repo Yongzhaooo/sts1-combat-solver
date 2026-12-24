@@ -39,13 +39,7 @@ namespace sts {
             while (bc.cards.cardsInHand > 0) {
                 bc.chooseDiscardOneCard(bc.cards.cardsInHand - 1);
             }
-            // Soul.update resets the newly discarded cards after the whole batch's didDiscard calls.
-            for (auto i = firstNewDiscard; i < bc.cards.discardPile.size(); ++i) {
-                auto &card = bc.cards.discardPile[i];
-                if (card.getId() == CardId::EVISCERATE) {
-                    CardManager::resetCostForTurn(card);
-                }
-            }
+            bc.landDiscardBatch(firstNewDiscard);
         }
 
         // DiscardAction(p, p, 1, false): a one-card hand goes without a screen.

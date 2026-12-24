@@ -3568,6 +3568,16 @@ void BattleContext::chooseNightmareCard(int handIdx) {
     applyNightmare(chosen, 3);
 }
 
+void BattleContext::landDiscardBatch(std::size_t firstNewDiscard) {
+    // DiscardAction and GamblingChipAction (manual discards) move the whole batch in one update, so every didDiscard
+    // runs before any card lands. Soul.update then resets each new discard to its own cost.
+    // Copies that were already in the pile (before firstNewDiscard) keep their discount.
+    for (auto i = firstNewDiscard; i < cards.discardPile.size(); ++i) {
+        auto &card = cards.discardPile[i];
+        if (card.getId() == CardId::EVISCERATE) CardManager::resetCostForTurn(card);
+    }
+}
+
 void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
     if (idxs.empty()) {
         return;
@@ -3577,6 +3587,7 @@ void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
 
     // assume idxs is sorted in descending order
     addToTop( Actions::DrawCards(listCopy.size()) );
+    const auto firstNewDiscard = cards.discardPile.size();
     for (const auto handIdx : listCopy) {
         auto c = cards.hand[handIdx];
         cards.removeFromHandAtIdx(handIdx);
@@ -3584,6 +3595,7 @@ void BattleContext::chooseGambleCards(const fixed_list<int, 10> &idxs) {
         ++player.cardsDiscardedThisTurn;
         onManualDiscard(c);
     }
+    landDiscardBatch(firstNewDiscard);
 }
 
 
@@ -3593,11 +3605,13 @@ void BattleContext::chooseDiscardCards(const fixed_list<int, 10> &picked) {
     // DiscardAction (manual) with a hand picker: each selected card, in click order,
     // goes to the discard pile, then its own hook, then the per-turn discard count.
     // Picks come in ascending hand order (the mask), so the live transport clicks that order.
+    const auto firstNewDiscard = cards.discardPile.size();
     int removedBefore = 0;
     for (const auto handIdx : idxs) {
         chooseDiscardOneCard(handIdx - removedBefore);
         ++removedBefore;
     }
+    landDiscardBatch(firstNewDiscard);
 }
 
 void BattleContext::chooseRetainCards(const fixed_list<int, 10> &picked) {
