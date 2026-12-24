@@ -1,4 +1,4 @@
-"""A scry grid or a choose-one screen that is already open is searched from that screen.
+"""Search from a scry grid, choose-one screen or Tools of the Trade discard already open.
 
 The live game can ask for a plan while a picker is open: Foresight and Melange open a scry at the start of a
 turn, Wish and Stance Potion open the choose-one screen. This builds those boards from the recorded live root,
@@ -18,7 +18,7 @@ import tempfile
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "overlay"))
 sys.path.insert(0, str(REPO / "tools"))
-from backend import Advisor, start_selection  # noqa: E402
+from backend import Advisor, start_selection, view_from_state  # noqa: E402
 import check_coverage_gaps as gaps  # noqa: E402
 import check_watcher_parity as parity  # noqa: E402
 from sim_patch.parity.adapter import ActionMapper  # noqa: E402
@@ -77,12 +77,75 @@ def check_prior_layout(native, battle, legal):
             native.nn_load(str(REPO / 'overlay/nn/scorer-v2.bin'))
 
 
+def check_tools_discard(advisor, root):
+    # F39, seed 4398009646825897501: the extra draw is already in hand, no card is resolving.
+    state = copy.deepcopy(root)
+    s = advisor.search
+    game = state["game_state"]
+    game["class"] = "THE_SILENT"
+    combat = game["combat_state"]
+    hand = [card("Defend_G", 1), card("Backflip", 2), card("Defend_G", 3), card("Deflect", 4, cost=0)]
+    combat.update(turn=2, cards_played_this_turn=0, hand=hand, discard_pile=[], draw_pile=[card("Defend_G", 5)])
+    combat["player"].update(energy=3, powers=[dict(id="Tools Of The Trade", amount=1)])
+    game["screen_type"] = "HAND_SELECT"
+    screen = game["screen_state"] = dict(hand=hand, selected=[], max_cards=1, can_pick_zero=False)
+    state["available_commands"] = ["choose"]
+    common = "com.megacrit.cardcrawl.actions.common."
+    action = {"class": "DiscardAction", "class_full": common + "DiscardAction", "amount": 1,
+              "source": {"kind": "player"}, "target": {"kind": "player"}}
+    enable = {"class": "EnableEndTurnButtonAction", "class_full": common + "EnableEndTurnButtonAction"}
+    live = game["solver_selection"] = dict(queued_cards=[], pending_actions=[enable], current_action=action)
+    view = view_from_state(state)
+    advisor.solve(view, 2000)
+    reply = advisor.result(view)
+    assert reply["status"] == "ready" and reply["branch_current"] and reply["command"].startswith("choose "), reply
+    assert s.native.selection_info(s.battle)["task"] == "DISCARD_ONE"
+    chosen = hand[int(reply["command"].split()[1])]
+    combat["hand"] = screen["hand"] = [c for c in hand if c != chosen]
+    screen["selected"] = [chosen]
+    view["available_commands"] = ["confirm"]
+    advisor.advance(view, 2000)
+    assert advisor.result(view)["command"] == "confirm"
+    game.update(screen_type="NONE", screen_state={})
+    combat["discard_pile"] = [chosen]
+    combat["cards_discarded_this_turn"] += 1
+    view["available_commands"] = ["play", "end"]
+    advisor.advance(view, 2000)
+    assert s.battle.input_state == s.sts.InputState.PLAYER_NORMAL
+    assert not s.comparator.compare_battle(view, s.battle)["differences"]
+
+    # Stacked powers require exactly two cards, without another draw.
+    game["screen_type"], game["screen_state"] = "HAND_SELECT", screen
+    combat["hand"] = screen["hand"] = hand
+    combat["discard_pile"], screen["selected"] = [], []
+    combat["cards_discarded_this_turn"] -= 1
+    action["amount"] = screen["max_cards"] = combat["player"]["powers"][0]["amount"] = 2
+    view["available_commands"] = ["choose"]
+    battle = s.comparator.import_battle(imported(view), require_search_state=True)
+    s.native.import_start_selection(battle, start_selection(s.comparator, view))
+    assert s.native.selection_info(battle)["task"] == "DISCARD_MANY"
+    picks = s.sts.get_legal_actions(battle)
+    assert len(picks) == 6 and all(len(pick.selected_idxs) == 2 for pick in picks)
+    picks[0].execute(battle)
+    assert (len(battle.hand), len(battle.discard_pile), len(battle.draw_pile)) == (2, 2, 1)
+
+    for change in (dict(selected=[hand[0]]), dict(max_cards=1), dict(can_pick_zero=True),
+                   dict(hand=[hand[2], hand[1], hand[0], hand[3]])):
+        refused(s, {**view, "game": {**game, "screen_state": dict(screen, **change)}}, str(change.keys()))
+    for change in (dict(queued_cards=["card"]), dict(pending_actions=[{"class": "UnknownAction"}]),
+                   dict(current_action=dict(action, class_full="mod.DiscardAction"))):
+        refused(s, {**view, "live_run": dict(live, **change)}, str(change.keys()))
+    combat["player"]["powers"] = []
+    refused(s, view, "discard without Tools of the Trade")
+
+
 def main():
     advisor = Advisor()
     s = advisor.search
     sts = s.sts
     root = json.loads((REPO / "overlay/test/live-root.json").read_text(encoding="utf-8"))
     neutral = sts.STANCE_NAMES[0]
+    check_tools_discard(advisor, root)
 
     # ---- A scry open at the start of a turn (Foresight): top three of eight shown, the draw of 5 still queued ----
     names = ["Eruption", "Vigilance"] * 4
@@ -216,8 +279,7 @@ def main():
     refused(s, picker_view(root, s, "CARD_REWARD", dict(cards=[wrath, calm]), "ChooseOneAction", [finish], in_play=wish),
             "a stance choice while a card is resolving")
 
-    print("PASS: an open scry, Stance Potion and Wish choice are searched from their screens and sent as grid and "
-          "card-reward commands; unsafe pickers are refused")
+    print("PASS: Tools of the Trade, scry, Stance Potion and Wish resume from their screens; unsafe pickers refused")
 
 
 if __name__ == "__main__":
