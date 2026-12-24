@@ -74,6 +74,16 @@ PYBIND11_MODULE(live_combat_search, m) {
             b.cardSelectInfo.discoveryFrameRng=false;
         } else if(task=="GAMBLING_CHIP") {
             b.cardSelectInfo.cardSelectTask=CardSelectTask::GAMBLE;
+        } else if(task=="TOOLS_DISCARD") {
+            // ToolsOfTheTradePower has already drawn the extra cards. Resume only DiscardAction.
+            const int count=d["pick_count"].cast<int>();
+            const auto offered=d["cards"].cast<std::vector<CardId>>();
+            if(count<1||count>=b.cards.cardsInHand||(int)offered.size()!=b.cards.cardsInHand)
+                throw std::invalid_argument("invalid Tools of the Trade discard count or hand size");
+            for(int i=0;i<b.cards.cardsInHand;i++)
+                if(b.cards.hand[i].id!=offered[i])
+                    throw std::invalid_argument("discard picker differs from the imported hand");
+            b.openSimpleCardSelectScreen(count==1?CardSelectTask::DISCARD_ONE:CardSelectTask::DISCARD_MANY,count);
         } else if(task=="HEADBUTT") {
             b.cardSelectInfo.cardSelectTask=CardSelectTask::HEADBUTT;
             b.cardSelectInfo.pickCount=1;

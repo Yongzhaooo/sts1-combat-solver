@@ -194,10 +194,35 @@ def choose_one_selection(comparator, view):
     return dict(task='CHOOSE_ONE', kind=kind, queue=queue)
 
 
+def tools_discard_selection(comparator, view):
+    """ToolsOfTheTradePower.atStartOfTurnPostDraw has already resolved its draw."""
+    game, live = view['game'], view['live_run']
+    combat, screen = game['combat_state'], game['screen_state']
+    action = live['current_action']
+    count = action.get('amount')
+    stacks = [p['amount'] for p in combat['player']['powers'] if p['id'] == 'Tools Of The Trade']
+    if (action.get('class_full') != 'com.megacrit.cardcrawl.actions.common.DiscardAction'
+            or action.get('source') != {'kind': 'player'} or action.get('target') != {'kind': 'player'}
+            or combat.get('cards_played_this_turn') != 0 or combat.get('card_in_play')
+            or live.get('queued_cards') != [] or stacks != [count]):
+        raise ValueError('not an observed Tools of the Trade discard')
+    hand = combat['hand']
+    if (type(count) is not int or not 0 < count < len(hand) or screen.get('max_cards') != count
+            or screen.get('can_pick_zero') is not False or screen.get('selected') != []):
+        raise ValueError('Tools of the Trade requires an untouched exact-count discard')
+    uuids = [card.get('uuid') for card in hand]
+    if not all(uuids) or len(set(uuids)) != len(hand) or screen.get('hand') != hand:
+        raise ValueError('Tools of the Trade picker differs from the hand')
+    return dict(task='TOOLS_DISCARD', pick_count=count, queue=queued_effects(comparator, view),
+                cards=[comparator.sts.CardId(comparator.bridge.card_snapshot(c)['id']) for c in hand])
+
+
 def start_selection(comparator, view):
     g, r = view['game'], view['live_run']
     screen = g['screen_type']
     current = r.get('current_action', {}).get('class')
+    if screen == 'HAND_SELECT' and current == 'DiscardAction' and g.get('class') == 'THE_SILENT':
+        return tools_discard_selection(comparator, view)
     if screen == 'GRID' and current == 'DiscardPileToTopOfDeckAction':
         return headbutt_selection(comparator, view)
     if screen == 'GRID' and current == 'ScryAction':
