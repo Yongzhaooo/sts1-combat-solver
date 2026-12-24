@@ -35,9 +35,11 @@ namespace sts {
         // DiscardAction (manual, not random) for a hand no larger than the amount: the whole
         // hand goes, top card first, each with its own discard hook.
         void discardWholeHand(BattleContext &bc) {
+            const auto firstNewDiscard = bc.cards.discardPile.size();
             while (bc.cards.cardsInHand > 0) {
                 bc.chooseDiscardOneCard(bc.cards.cardsInHand - 1);
             }
+            bc.landDiscardBatch(firstNewDiscard);
         }
 
         // DiscardAction(p, p, 1, false): a one-card hand goes without a screen.

@@ -182,6 +182,36 @@ static int run() {
     }
 
 
+    // F22: batch discards finish before the discarded cards land.
+    {
+        BattleContext bc = freshBattle();
+        bc.cards.createTempCardInDiscard(CardInstance(CardId::EVISCERATE));
+        for (int i = 0; i < 3; ++i) {
+            bc.cards.createTempCardInHand(CardInstance(CardId::STRIKE_GREEN));
+        }
+        CardInstance eviscerate(CardId::EVISCERATE, true);
+        eviscerate.setCostForTurn(2);
+        bc.cards.createTempCardInHand(eviscerate);
+        bc.player.cardsDiscardedThisTurn = 1;
+        for (int i = 0; i < 4; ++i) {
+            bc.cards.createTempCardInDrawPile(0, CardInstance(CardId::DEFEND_GREEN));
+        }
+
+        play(bc, CardId::CALCULATED_GAMBLE, true);
+
+        check(bc.player.cardsDiscardedThisTurn == 5 && bc.cards.cardsInHand == 4,
+              "Calculated Gamble discards and redraws four cards");
+        const auto &newlyDiscarded = bc.cards.discardPile[1];
+        check(newlyDiscarded.getId() == CardId::EVISCERATE && newlyDiscarded.isUpgraded(),
+              "the upgraded Eviscerate is the first new discard");
+        std::cout << "Calculated Gamble: discarded Eviscerate+ costForTurn="
+                  << static_cast<int>(newlyDiscarded.costForTurn) << '\n';
+        check(newlyDiscarded.costForTurn == 3,
+              "Eviscerate discarded by Calculated Gamble resets when it lands");
+        check(bc.cards.discardPile[0].costForTurn == 0,
+              "Eviscerate already in the discard pile still discounts");
+    }
+
     // Grand Finale: only with an empty draw pile.
     {
         BattleContext bc = freshBattle();
