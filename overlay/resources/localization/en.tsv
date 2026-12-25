@@ -28,6 +28,8 @@ Boss 已有合格无药胜线 · 固定路线，结束搜索|Boss: accepted poti
 变化|Transform
 变化预览 · 点击此处打开试选列表|Transform preview · click to try picks
 后台求解器未响应，请重新计算。详情见数据目录中的 backend.log。|Backend not responding. Recalculate; see backend.log in the data directory.
+后台求解器已退出，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。|Backend exited; current route invalidated. Recalculate; see backend.log in the data directory.
+后台求解器已重启，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。|Backend restarted; current route invalidated. Recalculate; see backend.log in the data directory.
 后台连接中断：|Backend disconnected: 
 小精灵×|Fairy ×
 复活待核实|Revival unverified

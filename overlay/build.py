@@ -84,6 +84,7 @@ def main():
                         str(here / 'test/ReplayContractCheck.java'),
                         str(here / 'test/PolicyBoundaryCheck.java'),
                         str(here / 'test/ModeCheck.java'),
+                        str(here / 'test/BackendRestartCheck.java'),
                         str(here / 'test/BattleHistoryCheck.java'), str(here / 'test/ShopHistoryCheck.java'),
                         str(here / 'test/SearchStatusCheck.java'),
                         str(here / 'test/PanelBodyCheck.java')], check=True)
@@ -101,6 +102,8 @@ def main():
         subprocess.run(['java', '-cp', check_cp, 'sts1solver.RngModsCheck'], check=True)
         subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp, 'sts1solver.ReplayContractCheck'], check=True)
         subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp, 'sts1solver.ModeCheck'], check=True)
+        subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp,
+                        'sts1solver.BackendRestartCheck', str(Path(sys.executable).absolute())], check=True)
         subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp, 'sts1solver.BattleHistoryCheck'], check=True)
         subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp, 'sts1solver.ShopHistoryCheck'], check=True)
         subprocess.run(['java', '-Dfile.encoding=UTF-8', '-cp', check_cp, 'sts1solver.SearchStatusCheck'], check=True)
