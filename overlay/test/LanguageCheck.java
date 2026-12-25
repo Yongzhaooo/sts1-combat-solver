@@ -25,6 +25,8 @@ public class LanguageCheck {
         require(I18n.backend("搜索提前结束，未找到使用路线").equals("Search ended early; no potion-use route found"), "cut search reason");
         require(I18n.backend("T1 熔炉的祝福 · 爆炸药水 未用").equals("T1 熔炉的祝福 · 爆炸药水 unused"), "bottle set marks undrunk bottles");
         require(I18n.t("本轮无可选路线").equals("No selectable route this search"), "route availability is not bottle usability");
+        require(I18n.t("后台求解器已退出，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。").contains("Backend exited"), "backend exit message");
+        require(I18n.t("后台求解器已重启，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。").contains("Backend restarted"), "backend restart message");
         require(I18n.backend("Unexpected solver error: original details").equals("Unexpected solver error: original details"), "unknown route error remains intact");
         String longError = "Failed to validate potion route at turn 12: " + String.join(" ", java.util.Collections.nCopies(30, "original-error-detail"));
         java.util.List<String> reasonLines = PanelSize.wrap(I18n.backend(longError), text -> text.length(), 30);

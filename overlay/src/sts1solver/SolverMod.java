@@ -47,7 +47,7 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
     // SuperFastMode multiplies Gdx delta; the solver no longer depends on frame time.
     // x10 is the speed long runs were played at (the author's own setting).
     static final float SUPER_FAST_TESTED = 10f;
-    private long serial, activeId, sentAt;
+    private long serial, activeId, sentAt, routeInstanceId;
     private long searchTimeoutMillis = SearchStatus.timeoutMillis(8000);
     private JsonObject rootKey, lastKey, result;
     // The step being executed, kept for the panel only: the backend's answer to "advance" replaces `result`, and a
@@ -643,9 +643,26 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
         }
     }
 
+    /** Operations that continue a combat route already held in the current backend process. */
+    static boolean requiresRouteInstance(String op) {
+        return "advance".equals(op) || "choose".equals(op);
+    }
+
+    /** True when the Mod relies on a backend-held route whose process has exited or been replaced. */
+    static boolean routeInstanceLost(boolean busy, boolean hasResult, boolean awaitingAction,
+            long routeInstanceId, boolean backendAlive, long currentInstanceId) {
+        return (busy || hasResult || awaitingAction)
+            && (routeInstanceId == 0 || !backendAlive || currentInstanceId != routeInstanceId);
+    }
+
+    static String backendLostMessage(boolean backendAlive, long routeInstanceId, long currentInstanceId) {
+        if (backendAlive && routeInstanceId != 0 && currentInstanceId != routeInstanceId)
+            return I18n.t("后台求解器已重启，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。");
+        return I18n.t("后台求解器已退出，当前路线已失效，请重新计算。详情见数据目录中的 backend.log。");
+    }
+
     private void send(String op, JsonObject state) throws IOException {
         if (op.equals("solve")) TestRecorder.captureSolveRoot(state);
-        backend.start();
         JsonObject request = new JsonObject();
         request.addProperty("id", ++serial);
         request.addProperty("op", op);
@@ -660,7 +677,17 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
             phaseAt = lastProgressAt = System.currentTimeMillis();
         }
         if (state != null) request.add("state", state);
-        backend.write(request);
+        if (op.equals("solve")) {
+            routeInstanceId = backend.startAndWrite(request);
+        } else if (requiresRouteInstance(op) || op.equals("cancel")) {
+            if (!backend.writeIfInstance(routeInstanceId, request)) {
+                if (!op.equals("cancel"))
+                    fail(backendLostMessage(backend.alive(), routeInstanceId, backend.instanceId()));
+                return;
+            }
+        } else {
+            throw new IllegalArgumentException("Unknown backend operation: " + op);
+        }
         activeId = serial;
         if (!op.equals("cancel")) {
             rootKey = key(state);
@@ -674,7 +701,7 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
     }
 
     private void diagnostic(String event,String message,JsonObject state) {
-        if(!backend.started())return;
+        if(!backend.started() || !backend.alive())return;
         try {
             if(state==null && combat())state=capture();
             JsonObject record=new JsonObject();
@@ -716,7 +743,7 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
         rewardPotionPending=null;
         boolean pendingSearch = pause && busy && !awaitingAction;
         boolean keepResult = pause && result != null && !awaitingAction;
-        try { if (backend.alive() && (busy || awaitingAction)) send("cancel", null); }
+        try { if (busy || awaitingAction) send("cancel", null); }
         catch (IOException failure) { error = failure.getMessage(); }
         if (!pendingSearch) { ++serial; activeId = serial; }
         if (!pendingSearch) clickedBranch = null;
@@ -724,6 +751,7 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
         awaitingAction = auto = gamblingAuto = runAfterBranch = false;
         shownPlan = null;
         if (!keepResult) { branchPicker = branchConfirmed = false; branchInput = ""; result = null; }
+        if (!keepResult && !pendingSearch) routeInstanceId = 0;
         decisionDirty = true;
         paused = pause;
         status = pendingSearch ? I18n.t("正在停止搜索 · 保留已找到路线")
@@ -913,16 +941,20 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
                 } else if (routeChoice(reply, !fightAuto()) && !branchConfirmed) requestBranches();
                 decisionDirty=true;
             } else if (kind.equals("error")) fail(reply.get("message").getAsString());
-            else if (kind.equals("cancelled")) { busy=false; clickedBranch=null; status=I18n.t("已停止 · 尚无可执行路线"); }
+            else if (kind.equals("cancelled")) { busy=false; routeInstanceId=0; clickedBranch=null; status=I18n.t("已停止 · 尚无可执行路线"); }
             else if (kind.equals("complete")) {
                 auto = false;
                 paused = true;
+                routeInstanceId = 0;
                 status = I18n.t("路线已结束 · 可手动操作或重新计算");
             }
         }
         long now = System.currentTimeMillis();
-        if (busy && (!backend.alive()
-                || SearchStatus.expired(now, sentAt, searchTimeoutMillis))) {
+        if (routeInstanceLost(busy, result != null, awaitingAction, routeInstanceId, backend.alive(), backend.instanceId())) {
+            fail(backendLostMessage(backend.alive(), routeInstanceId, backend.instanceId()));
+            return;
+        }
+        if (busy && SearchStatus.expired(now, sentAt, searchTimeoutMillis)) {
             fail(I18n.t("后台求解器未响应，请重新计算。详情见数据目录中的 backend.log。"));
             return;
         }
@@ -975,6 +1007,10 @@ public class SolverMod implements PostUpdateSubscriber, PostRenderSubscriber, Po
 
     private void executeStep() {
         if (result == null || !ready() || busy || awaitingAction) return;
+        if (routeInstanceLost(busy, true, awaitingAction, routeInstanceId, backend.alive(), backend.instanceId())) {
+            fail(backendLostMessage(backend.alive(), routeInstanceId, backend.instanceId()));
+            return;
+        }
         if (branchPicker || captureBranchKeys) return;
         if (!approved(result,branchConfirmed,!fightAuto())) { requestBranches(); return; } // never an unpicked plan
         try {
