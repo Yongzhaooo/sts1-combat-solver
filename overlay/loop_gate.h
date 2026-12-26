@@ -130,8 +130,17 @@ inline std::vector<RelicId> relics(const BattleContext &b) {
 
 inline std::uint32_t matches(const BattleContext &b) { return matches(cards(b), relics(b)); }
 
+// Time Warp interrupts a repeated sequence on the twelfth play. Keep
+// matching deck families for diagnostics and search individual plays instead.
+inline bool timeWarp(const BattleContext &b) {
+    for (int i = 0; i < b.monsters.monsterCount; ++i)
+        if (b.monsters.arr[i].hasStatus<MS::TIME_WARP>()) return true;
+    return false;
+}
+
 // Layer 2: a loop can only run once its cards fit the 10-card hand, or the deck can still be thinned.
 inline bool runnable(const BattleContext &b) {
+    if (timeWarp(b)) return false;
     const auto pool = cards(b);
     if (!matches(pool, relics(b))) return false;
     if (pool.size() <= 10) return true;

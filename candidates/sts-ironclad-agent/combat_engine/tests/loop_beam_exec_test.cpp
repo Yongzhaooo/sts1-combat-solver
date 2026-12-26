@@ -149,5 +149,35 @@ int main() {
         for (int bits : first.actions) search::Action(static_cast<std::uint32_t>(bits)).execute(replay);
         assert(replay.outcome == Outcome::PLAYER_VICTORY && replay.player.curHp == first.state->player.curHp);
     }
+    // A matching deck should still get a normal beam against Time Eater.
+    auto eater = fresh(MonsterEncounter::TIME_EATER);
+    eater.executeActions();
+    auto control = fresh(MonsterEncounter::CULTIST);
+    control.executeActions();
+    for (auto *root : {&eater, &control}) {
+        root->cards = CardManager{};
+        for (int i = 0; i < 2; ++i) {
+            auto &card = root->cards.hand[root->cards.cardsInHand++];
+            card = CardInstance(CardId::FLASH_OF_STEEL);
+            card.uniqueId = i;
+        }
+        assert(loop_gate::matches(*root) != 0);
+    }
+    assert(loop_beam::cyclePotential(control) && loop_gate::runnable(control));
+    assert(loop_gate::timeWarp(eater));
+    assert(!loop_beam::cyclePotential(eater) && !loop_gate::runnable(eater));
+    const auto before = digest::stateDigest(eater);
+    loop_beam::stats = {};
+    loop_beam::Best ordinary;
+    loop_beam::pass(eater, 8, 128, value, never, ordinary, true);
+    assert(loop_beam::stats.transitions > 0 && loop_beam::stats.macroAttempts == 0);
+    assert(loop_beam::poolStates == pooled && digest::stateDigest(eater) == before);
+    loop_beam::Node node{std::make_shared<BattleContext>(eater), nullptr, 0};
+    node.path = loop_beam::makePath(nullptr, {0, 0, eater.turn, CardId::FLASH_OF_STEEL});
+    loop_beam::stats = {};
+    auto repeated = loop_beam::repeatCycle(node, {node.path.get()}, 100, never,
+                                           [](const loop_beam::Node &) { assert(false); });
+    assert(repeated.state == node.state && repeated.path == node.path);
+    assert(loop_beam::stats.macroAttempts == 0 && loop_beam::stats.transitions == 0);
     std::cout << "PASS: bucket bytes, state recycling, shared score features, repeatable replayable pass (" << trail.size() << " states)\n";
 }
